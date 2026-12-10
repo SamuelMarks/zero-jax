@@ -1,7 +1,10 @@
-"""Frontend API routing for jax.stages."""
+"""Frontend API routing for jax.stages backed by immutable FrozenLogicalGraph witnesses."""
 
 from __future__ import annotations
 
+from ml_switcheroo_ir import FrozenLogicalGraph
+
+from zero_jax._algebra.pipeline import estimate_frozen_graph_cost, render_frozen_graph_ir
 from zero_jax._types import ArrayLikeSpec, ConfigValue, DTypeSpec, ShapeTuple, VariadicCallable
 from zero_jax.sharding import Sharding
 
@@ -77,6 +80,7 @@ class Compiled:
         args_info: tuple[ArgInfo, ...] = (),
         out_info: OutInfo | None = None,
         text: str = "HloModule compiled_module",
+        frozen_graph: FrozenLogicalGraph | None = None,
     ) -> None:
         """Initialize ``Compiled``.
 
@@ -85,11 +89,13 @@ class Compiled:
             args_info: Tuple of ``ArgInfo`` metadata.
             out_info: Output ``OutInfo`` metadata.
             text: Textual representation of the compiled program.
+            frozen_graph: Optional verified immutable IR graph snapshot.
         """
         self._fun = fun
         self.args_info = args_info
         self.out_info = out_info if out_info is not None else OutInfo()
         self._text = text
+        self._frozen_graph = frozen_graph
 
     def as_text(self) -> str:
         """Return human-readable text of the compiled executable.
@@ -97,6 +103,8 @@ class Compiled:
         Returns:
             str: Textual representation.
         """
+        if self._frozen_graph is not None:
+            return render_frozen_graph_ir(self._frozen_graph, dialect="hlo")
         return self._text
 
     def cost_analysis(self) -> dict[str, float]:
@@ -105,6 +113,8 @@ class Compiled:
         Returns:
             dict[str, float]: Cost analysis dictionary.
         """
+        if self._frozen_graph is not None:
+            return estimate_frozen_graph_cost(self._frozen_graph)
         return {"flops": 0.0, "bytes accessed": 0.0}
 
     def memory_analysis(self) -> dict[str, int]:
@@ -113,6 +123,10 @@ class Compiled:
         Returns:
             dict[str, int]: Memory usage dictionary.
         """
+        if self._frozen_graph is not None:
+            cost = estimate_frozen_graph_cost(self._frozen_graph)
+            total_bytes = int(cost["bytes accessed"])
+            return {"temp_size_in_bytes": total_bytes, "output_size_in_bytes": total_bytes}
         return {"temp_size_in_bytes": 0, "output_size_in_bytes": 0}
 
     def __call__(self, *args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
@@ -139,6 +153,7 @@ class Lowered:
         args_info: tuple[ArgInfo, ...] = (),
         out_info: OutInfo | None = None,
         ir_text: str = "module @jit_lowered {}",
+        frozen_graph: FrozenLogicalGraph | None = None,
     ) -> None:
         """Initialize ``Lowered``.
 
@@ -147,11 +162,13 @@ class Lowered:
             args_info: Argument info descriptors.
             out_info: Output info descriptor.
             ir_text: Lowered StableHLO/IR text representation.
+            frozen_graph: Optional verified immutable IR graph snapshot.
         """
         self._fun = fun
         self.args_info = args_info
         self.out_info = out_info if out_info is not None else OutInfo()
         self._ir_text = ir_text
+        self._frozen_graph = frozen_graph
 
     def as_text(self, dialect: str | None = None) -> str:
         """Return textual IR representation of the lowered computation.
@@ -162,6 +179,8 @@ class Lowered:
         Returns:
             str: Textual IR string.
         """
+        if self._frozen_graph is not None:
+            return render_frozen_graph_ir(self._frozen_graph, dialect=dialect or "stablehlo")
         return self._ir_text
 
     def compile(self, compiler_options: CompilerOptions | None = None) -> Compiled:
@@ -173,7 +192,14 @@ class Lowered:
         Returns:
             Compiled: Compiled executable stage.
         """
-        return Compiled(fun=self._fun, args_info=self.args_info, out_info=self.out_info, text=self._ir_text)
+        _ = compiler_options
+        return Compiled(
+            fun=self._fun,
+            args_info=self.args_info,
+            out_info=self.out_info,
+            text=self.as_text(),
+            frozen_graph=self._frozen_graph,
+        )
 
     def cost_analysis(self) -> dict[str, float]:
         """Return pre-compilation cost analysis estimates.
@@ -181,6 +207,8 @@ class Lowered:
         Returns:
             dict[str, float]: Cost metrics.
         """
+        if self._frozen_graph is not None:
+            return estimate_frozen_graph_cost(self._frozen_graph)
         return {"flops": 0.0}
 
 
@@ -192,6 +220,7 @@ class Traced:
         fun: VariadicCallable[ArrayLikeSpec] | None = None,
         args_info: tuple[ArgInfo, ...] = (),
         out_info: OutInfo | None = None,
+        frozen_graph: FrozenLogicalGraph | None = None,
     ) -> None:
         """Initialize ``Traced``.
 
@@ -199,10 +228,12 @@ class Traced:
             fun: Traced callable.
             args_info: Argument metadata tuple.
             out_info: Output metadata descriptor.
+            frozen_graph: Optional verified immutable IR graph snapshot.
         """
         self._fun = fun
         self.args_info = args_info
         self.out_info = out_info if out_info is not None else OutInfo()
+        self._frozen_graph = frozen_graph
 
     def lower(self, *, lowering_platforms: tuple[str, ...] | None = None) -> Lowered:
         """Lower the traced representation to IR.
@@ -213,7 +244,13 @@ class Traced:
         Returns:
             Lowered: The lowered stage object.
         """
-        return Lowered(fun=self._fun, args_info=self.args_info, out_info=self.out_info)
+        _ = lowering_platforms
+        return Lowered(
+            fun=self._fun,
+            args_info=self.args_info,
+            out_info=self.out_info,
+            frozen_graph=self._frozen_graph,
+        )
 
 
 class Wrapped:
@@ -240,6 +277,7 @@ class Wrapped:
         Returns:
             Traced: Traced stage representation.
         """
+        _ = (args, kwargs)
         return Traced(fun=self._fun)
 
     def lower(self, *args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Lowered:

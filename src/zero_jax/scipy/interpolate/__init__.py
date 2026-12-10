@@ -82,7 +82,7 @@ class RegularGridInterpolator:
         for d, g in enumerate(self.grid):
             coord = asarray(q_coords[d], dtype=val_dtype)
             g_arr = asarray(g, dtype=val_dtype)
-            n = g_arr.shape[0]
+            n = int(g_arr.shape[0])
             g_min = g_arr[0]
             g_max = g_arr[-1]
             oob = oob | (coord < g_min) | (coord > g_max)

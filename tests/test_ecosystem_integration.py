@@ -184,12 +184,20 @@ def test_universal_pytree_protocols_and_containers() -> None:
             self.a = a
             self.b = b
 
-        def __chex_mappable_fields__(self) -> tuple[str, ...]:
-            """Return field names ``('a', 'b')``."""
+        def chex_mappable_fields(self) -> tuple[str, ...]:
+            """Return field names ``('a', 'b')``.
+
+            Returns:
+                tuple[str, ...]: Field names tuple.
+            """
             return ("a", "b")
 
-        def __chex_field_values__(self) -> tuple[PyTree, ...]:
-            """Return field values ``(self.a, self.b)``."""
+        def chex_field_values(self) -> tuple[PyTree, ...]:
+            """Return field values ``(self.a, self.b)``.
+
+            Returns:
+                tuple[PyTree, ...]: Field values tuple.
+            """
             return (self.a, self.b)
 
     um = _UnregisteredMappable(jnp.array(1.0), jnp.array(2.0))
@@ -227,7 +235,11 @@ def test_universal_pytree_protocols_and_containers() -> None:
 
         @property
         def var_type(self) -> str:
-            """Return variable container class name."""
+            """Return variable container class name.
+
+            Returns:
+                str: Variable container class name.
+            """
             return "_UnregisteredVariable"
 
         def replace(self, value: PyTree = None, **metadata: ConfigValue) -> _UnregisteredVariable:
@@ -254,7 +266,11 @@ def test_universal_pytree_protocols_and_containers() -> None:
             self._mapping = dict(mapping)
 
         def keys(self) -> Iterable[str]:
-            """Return mapping keys."""
+            """Return mapping keys.
+
+            Returns:
+                Iterable[str]: Mapping keys view.
+            """
             return self._mapping.keys()
 
         def __getitem__(self, key: str) -> PyTree:
@@ -639,7 +655,7 @@ def test_internal_helpers_coverage() -> None:
     from ml_switcheroo_ir import DType
 
     arr_in = _np.array([1.0, 2.0], dtype=_np.float32)
-    assert compiler_patches._np_cast(_np, arr_in, DType.Float64).dtype == _np.float64
+    assert compiler_patches._np_cast(_np, arr_in, DType.float64).dtype == _np.float64
     assert compiler_patches._np_cast(_np, arr_in, "bfloat16").dtype == _np.float32
     assert compiler_patches._np_cast(_np, arr_in, "int4").dtype == _np.int8
     assert compiler_patches._np_cast(_np, arr_in, dtype="float32").dtype == _np.float32

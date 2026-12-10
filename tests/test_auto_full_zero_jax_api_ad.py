@@ -21,6 +21,9 @@ def test_grad_and_value_and_grad() -> None:
         Args:
             x: Parameter ``x``.
             y: Parameter ``y``.
+
+        Returns:
+            tuple[PyTree, str]: Primary output and auxiliary tag.
         """
         return x * y + x, "aux_tag"
 
@@ -120,6 +123,9 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            PyTree: Squared value.
         """
         return x * x
 
@@ -130,6 +136,9 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
         Args:
             primals: Parameter ``primals``.
             tangents: Parameter ``tangents``.
+
+        Returns:
+            tuple[PyTree, PyTree]: Primal and scaled tangent pair.
         """
         (x,) = primals
         (t,) = tangents
@@ -147,6 +156,9 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            PyTree: Doubled value.
         """
         return x * 2.0
 
@@ -163,6 +175,9 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            tuple[PyTree, PyTree]: Primal output and VJP callable.
         """
         return x * 3.0, lambda g: g * 99.0
 

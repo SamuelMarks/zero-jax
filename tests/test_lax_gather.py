@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 from ml_switcheroo_compiler.tracing.state import global_tracing_state as _tracer
 from ml_switcheroo_compiler.tracing.tracer import ProxyTensor
 
@@ -38,15 +40,11 @@ def test_gather_scatter_dimension_numbers() -> None:
 
     # Just pass something that is not None
     # We don't care about correctness here for ops.gather_nd fallback, just coverage
-    try:
+    with contextlib.suppress(Exception):
         gather(operand, start_indices, dimension_numbers=True, slice_sizes=None)
-    except Exception:
-        pass
 
-    try:
+    with contextlib.suppress(Exception):
         scatter(operand, start_indices, updates, dimension_numbers=True)
-    except Exception:
-        pass
 
     res_sa = scatter_add(operand, start_indices, updates, dimension_numbers=True)
     assert res_sa.shape == (3,)

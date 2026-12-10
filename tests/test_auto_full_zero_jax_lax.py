@@ -120,6 +120,8 @@ def test_all_to_all() -> None:
 
 def test_approx_max_k() -> None:
     """Test approx_max_k."""
+    vals: jnp.ndarray
+    idx: jnp.ndarray
     vals, idx = mod.approx_max_k(jnp.array([1.0, 4.0, 2.0]), 2)
     assert vals.shape == (2,)
     assert idx.shape == (2,)
@@ -128,6 +130,8 @@ def test_approx_max_k() -> None:
 
 def test_approx_min_k() -> None:
     """Test approx_min_k."""
+    vals: jnp.ndarray
+    idx: jnp.ndarray
     vals, idx = mod.approx_min_k(jnp.array([1.0, 4.0, 2.0]), 2)
     assert vals.shape == (2,)
     assert idx.shape == (2,)
@@ -558,7 +562,7 @@ def test_dynamic_update_slice_in_dim() -> None:
 def test_eq() -> None:
     """Test eq."""
     res = mod.eq(jnp.array([0.5, 1.5]), jnp.array([0.5, 2.5]))
-    assert list(res.__array__()) == [True, False]
+    assert list(res.to_backend_array()) == [True, False]
 
 
 def test_erf() -> None:
@@ -645,13 +649,13 @@ def test_gather() -> None:
 def test_ge() -> None:
     """Test ge."""
     res = mod.ge(jnp.array([1.5, 0.5]), jnp.array([0.5, 1.5]))
-    assert list(res.__array__()) == [True, False]
+    assert list(res.to_backend_array()) == [True, False]
 
 
 def test_gt() -> None:
     """Test gt."""
     res = mod.gt(jnp.array([1.5, 0.5]), jnp.array([0.5, 1.5]))
-    assert list(res.__array__()) == [True, False]
+    assert list(res.to_backend_array()) == [True, False]
 
 
 def test_igamma() -> None:
@@ -714,13 +718,13 @@ def test_iota() -> None:
 def test_is_finite() -> None:
     """Test is_finite."""
     res = mod.is_finite(jnp.array([0.5, 1.5]))
-    assert list(res.__array__()) == [True, True]
+    assert list(res.to_backend_array()) == [True, True]
 
 
 def test_le() -> None:
     """Test le."""
     res = mod.le(jnp.array([0.5, 1.5]), jnp.array([0.5, 0.5]))
-    assert list(res.__array__()) == [True, False]
+    assert list(res.to_backend_array()) == [True, False]
 
 
 def test_lgamma() -> None:
@@ -750,7 +754,7 @@ def test_logistic() -> None:
 def test_lt() -> None:
     """Test lt."""
     res = mod.lt(jnp.array([0.5, 1.5]), jnp.array([1.5, 0.5]))
-    assert list(res.__array__()) == [True, False]
+    assert list(res.to_backend_array()) == [True, False]
 
 
 def test_map() -> None:
@@ -781,7 +785,7 @@ def test_mul() -> None:
 def test_ne() -> None:
     """Test ne."""
     res = mod.ne(jnp.array([0.5, 1.5]), jnp.array([0.5, 2.5]))
-    assert list(res.__array__()) == [False, True]
+    assert list(res.to_backend_array()) == [False, True]
 
 
 def test_neg() -> None:
@@ -1120,6 +1124,8 @@ def test_sort() -> None:
 
 def test_sort_key_val() -> None:
     """Test sort_key_val."""
+    keys: jnp.ndarray
+    vals: jnp.ndarray
     keys, vals = mod.sort_key_val(jnp.array([2.0, 1.0]), jnp.array([20.0, 10.0]))
     assert_allclose(keys, [1.0, 2.0])
     assert_allclose(vals, [10.0, 20.0])
@@ -1175,6 +1181,8 @@ def test_tanh() -> None:
 
 def test_top_k() -> None:
     """Test top_k."""
+    vals: jnp.ndarray
+    idx: jnp.ndarray
     vals, idx = mod.top_k(jnp.array([1.0, 4.0, 2.0]), 2)
     assert vals.shape == (2,)
     assert idx.shape == (2,)

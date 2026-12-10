@@ -85,6 +85,9 @@ def test_ad() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Result value.
         """
         return x * x
 
@@ -108,6 +111,9 @@ def test_more_misc() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Result value.
         """
         return x
 
@@ -141,6 +147,9 @@ def test_even_more_misc() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Result value.
         """
         return x
 

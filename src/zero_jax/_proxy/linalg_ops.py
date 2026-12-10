@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import ml_switcheroo_compiler.ops as _original_ops
-from ml_switcheroo_compiler.ops.base import OpDef, get_op
+
+from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
 
 cholesky_solve = _original_ops.cholesky_solve
 corrcoef = _original_ops.corrcoef
@@ -40,27 +41,27 @@ vdot = _original_ops.vdot
 vecdot = _original_ops.vecdot
 vector_norm = _original_ops.vector_norm
 
-block_diag: OpDef = get_op("BlockDiag")()
-cholesky: OpDef = get_op("Cholesky")()
-det: OpDef = get_op("Det")()
-eig: OpDef = get_op("Eig")()
-eigh: OpDef = get_op("Eigh")()
-eigvals: OpDef = get_op("Eigvals")()
-eigvalsh: OpDef = get_op("Eigvalsh")()
-hessenberg: OpDef = get_op("Hessenberg")()
-householder_product: OpDef = get_op("HouseholderProduct")()
-inv: OpDef = get_op("Inv")()
-lu_factor: OpDef = get_op("LuFactor")()
-lu_pivots_to_permutation: OpDef = get_op("LuPivotsToPermutation")()
-matrix_power: OpDef = get_op("MatrixPower")()
-pinv: OpDef = get_op("Pinv")()
-qdwh: OpDef = get_op("Qdwh")()
-qr: OpDef = get_op("Qr")()
-schur: OpDef = get_op("Schur")()
-slogdet: OpDef = get_op("Slogdet")()
-solve: OpDef = get_op("Solve")()
-svd: OpDef = get_op("Svd")()
-tridiagonal: OpDef = get_op("Tridiagonal")()
+block_diag: BoundRegisteredOp = bind_op("BlockDiag")
+cholesky: BoundRegisteredOp = bind_op("Cholesky")
+det: BoundRegisteredOp = bind_op("Det")
+eig: BoundRegisteredOp = bind_op("Eig")
+eigh: BoundRegisteredOp = bind_op("Eigh")
+eigvals: BoundRegisteredOp = bind_op("Eigvals")
+eigvalsh: BoundRegisteredOp = bind_op("Eigvalsh")
+hessenberg: BoundRegisteredOp = bind_op("Hessenberg")
+householder_product: BoundRegisteredOp = bind_op("HouseholderProduct")
+inv: BoundRegisteredOp = bind_op("Inv")
+lu_factor: BoundRegisteredOp = bind_op("LuFactor")
+lu_pivots_to_permutation: BoundRegisteredOp = bind_op("LuPivotsToPermutation")
+matrix_power: BoundRegisteredOp = bind_op("MatrixPower")
+pinv: BoundRegisteredOp = bind_op("Pinv")
+qdwh: BoundRegisteredOp = bind_op("Qdwh")
+qr: BoundRegisteredOp = bind_op("Qr")
+schur: BoundRegisteredOp = bind_op("Schur")
+slogdet: BoundRegisteredOp = bind_op("Slogdet")
+solve: BoundRegisteredOp = bind_op("Solve")
+svd: BoundRegisteredOp = bind_op("Svd")
+tridiagonal: BoundRegisteredOp = bind_op("Tridiagonal")
 
 __all__ = [
     "block_diag",

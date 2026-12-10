@@ -165,10 +165,10 @@ def put(
     if inplace:
         raise TypeError("jax.numpy.put requires inplace=False because JAX arrays are immutable.")
     arr_obj = asarray(a)
-    base = arr_obj.__array__().copy()
+    base = arr_obj.to_backend_array().copy()
     flat = base.ravel()
-    idx_np = asarray(ind).__array__().ravel()
-    val_np = asarray(v).__array__().ravel()
+    idx_np = asarray(ind).to_backend_array().ravel()
+    val_np = asarray(v).to_backend_array().ravel()
     for i, raw_idx in enumerate(idx_np):
         idx_int = int(raw_idx)
         if mode == "wrap":
@@ -208,17 +208,17 @@ def put_along_axis(
     if inplace:
         raise TypeError("jax.numpy.put_along_axis requires inplace=False because JAX arrays are immutable.")
     arr_obj = asarray(arr)
-    base = arr_obj.__array__().copy()
-    idx_np = asarray(indices).__array__()
-    val_np = asarray(values).__array__()
+    base = arr_obj.to_backend_array().copy()
+    idx_np = asarray(indices).to_backend_array()
+    val_np = asarray(values).to_backend_array()
     if axis is None:
         flat = base.ravel()
         flat[idx_np.ravel()] = val_np.ravel()
         return array(flat.reshape(base.shape), dtype=arr_obj.dtype)
     norm_ax = axis if axis >= 0 else arr_obj.ndim + axis
-    moved_base = swapaxes(arr_obj, norm_ax, -1).__array__().copy()
-    moved_idx = swapaxes(asarray(indices), norm_ax, -1).__array__()
-    moved_val = swapaxes(asarray(values), norm_ax, -1).__array__()
+    moved_base = swapaxes(arr_obj, norm_ax, -1).to_backend_array().copy()
+    moved_idx = swapaxes(asarray(indices), norm_ax, -1).to_backend_array()
+    moved_val = swapaxes(asarray(values), norm_ax, -1).to_backend_array()
     flat_base = moved_base.reshape(-1, moved_base.shape[-1])
     flat_idx = moved_idx.reshape(-1, moved_idx.shape[-1])
     flat_val = moved_val.reshape(-1, moved_val.shape[-1])
@@ -327,10 +327,10 @@ def place(
     if inplace:
         raise TypeError("jax.numpy.place requires inplace=False because JAX arrays are immutable.")
     arr_obj = asarray(arr)
-    base = arr_obj.__array__().copy()
+    base = arr_obj.to_backend_array().copy()
     flat = base.ravel()
-    mask_np = asarray(mask).__array__().ravel()
-    val_np = asarray(vals).__array__().ravel()
+    mask_np = asarray(mask).to_backend_array().ravel()
+    val_np = asarray(vals).to_backend_array().ravel()
     v_idx = 0
     for i, m in enumerate(mask_np):
         if builtins.bool(m):
@@ -489,9 +489,9 @@ def unravel_index(indices: ArrayLikeSpec, shape: ArrayLikeSpec) -> ArrayLikeSpec
     Returns:
         The operation result.
     """
-    from ml_switcheroo_compiler.ops.base import get_op
+    from zero_jax._proxy._binder import bind_op
 
-    res = get_op("UnravelIndex")()(_to_tensor(indices), shape)
+    res = bind_op("UnravelIndex")(_to_tensor(indices), shape)
     return _wrap(res)
 
 
@@ -747,7 +747,7 @@ def partition(a: ArrayLikeSpec, kth: ArrayLikeSpec, axis: int = -1) -> ArrayLike
     Returns:
         The operation result.
     """
-    from ml_switcheroo_compiler.ops.shape.frontend import partition as _partition
+    from ml_switcheroo_compiler.ops.shape.api import partition as _partition
 
     return _wrap(_partition(_to_tensor(a), kth=kth, axis=axis))
 

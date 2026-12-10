@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import ml_switcheroo_compiler.ops as _original_ops
-from ml_switcheroo_compiler.core.shape import TensorOrScalar
 from ml_switcheroo_compiler.core.tensor import Tensor
-from ml_switcheroo_compiler.ops.base import OpDef, get_op
+
+from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
+from zero_jax._types import TensorOrScalar
 
 
 def rrelu(x: Tensor, lower: float = 0.125, upper: float = 1.0 / 3.0) -> TensorOrScalar:
@@ -20,7 +21,7 @@ def rrelu(x: Tensor, lower: float = 0.125, upper: float = 1.0 / 3.0) -> TensorOr
         TensorOrScalar: Activated tensor.
     """
     slope = (lower + upper) / 2.0
-    return get_op("Where")()(_original_ops.greater(x, 0.0), x, _original_ops.multiply(x, slope))
+    return bind_op("Where")(_original_ops.greater(x, 0.0), x, _original_ops.multiply(x, slope))
 
 
 approx_max_k = _original_ops.approx_max_k
@@ -38,13 +39,13 @@ segment_sum = _original_ops.segment_sum
 sparse_plus = _original_ops.sparse_plus
 sparse_sigmoid = _original_ops.sparse_sigmoid
 
-conv_transpose: OpDef = get_op("ConvTranspose")()
-conv_transpose_shape_tuple: OpDef = get_op("ConvTransposeShapeTuple")()
-cumlogsumexp: OpDef = get_op("Cumlogsumexp")()
-hard_silu: OpDef = get_op("HardSilu")()
-logistic: OpDef = get_op("Logistic")()
-mish: OpDef = get_op("Mish")()
-top_k: OpDef = get_op("TopK")()
+conv_transpose: BoundRegisteredOp = bind_op("ConvTranspose")
+conv_transpose_shape_tuple: BoundRegisteredOp = bind_op("ConvTransposeShapeTuple")
+cumlogsumexp: BoundRegisteredOp = bind_op("Cumlogsumexp")
+hard_silu: BoundRegisteredOp = bind_op("HardSilu")
+logistic: BoundRegisteredOp = bind_op("Logistic")
+mish: BoundRegisteredOp = bind_op("Mish")
+top_k: BoundRegisteredOp = bind_op("TopK")
 
 __all__ = [
     "approx_max_k",

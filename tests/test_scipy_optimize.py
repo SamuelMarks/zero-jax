@@ -65,6 +65,9 @@ def test_minimize(mock_get_op: mock.MagicMock) -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            jnp.ndarray: Squared input array.
         """
         return x**2
 

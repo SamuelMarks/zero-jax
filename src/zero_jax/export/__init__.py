@@ -1,10 +1,158 @@
-"""Export submodule for zero_jax."""
+"""Export submodule for zero_jax backed by Codec witnesses and closed SymExpr symbolic dimensions."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
 
+from ml_switcheroo_ir import (
+    Codec,
+    CodecError,
+    Err,
+    Ok,
+    Result,
+    SymConst,
+    SymExpr,
+    SymVar,
+)
+
+from zero_jax._algebra.identifiers import parse_export_platform
 from zero_jax._types import PyTree, VariadicCallable
+
+_WIRE_MAGIC_PREFIX: bytes = b"ZJEXP1:"
+
+
+@dataclass(frozen=True, slots=True)
+class _ExportedWireRecord:
+    """Pure immutable wire payload for serialized ``Exported`` computations.
+
+    Attributes:
+        fun_name: Exported function identifier.
+        platforms: Validated tuple of lowering platform strings.
+        vjp_order: Maximum serialized VJP derivative order.
+    """
+
+    fun_name: str
+    platforms: tuple[str, ...]
+    vjp_order: int
+
+
+def _encode_exported_wire(record: _ExportedWireRecord) -> bytes:
+    """Encode an ``_ExportedWireRecord`` into deterministic wire bytes.
+
+    Uses raw UTF-8 function-name bytes for canonical default CPU order-0 exports
+    and prefixed UTF-8 JSON for multi-platform or higher-order VJP exports.
+
+    Args:
+        record: Immutable exported wire record.
+
+    Returns:
+        bytes: Serialized wire byte sequence.
+    """
+    if record.platforms == ("cpu",) and record.vjp_order == 0:
+        return record.fun_name.encode("utf-8")
+    body = json.dumps(
+        {
+            "fun_name": record.fun_name,
+            "platforms": list(record.platforms),
+            "vjp_order": record.vjp_order,
+        },
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    return _WIRE_MAGIC_PREFIX + body
+
+
+def _decode_exported_wire(raw: bytes) -> Result[CodecError, _ExportedWireRecord]:
+    """Decode serialized ``Exported`` bytes into an ``_ExportedWireRecord`` value.
+
+    Supports both structured ``ZJEXP1:`` JSON wire buffers and legacy raw UTF-8 function-name buffers.
+
+    Args:
+        raw: Wire byte sequence to decode.
+
+    Returns:
+        Result[CodecError, _ExportedWireRecord]: ``Ok`` decoded wire record or ``Err(CodecError)``.
+    """
+    if not raw:
+        return Ok(_ExportedWireRecord(fun_name="exported", platforms=("cpu",), vjp_order=0))
+    if raw.startswith(_WIRE_MAGIC_PREFIX):
+        json_bytes = raw[len(_WIRE_MAGIC_PREFIX) :]
+        try:
+            parsed = json.loads(json_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            return Err(
+                CodecError(
+                    path=("payload",),
+                    expected="valid UTF-8 JSON object",
+                    actual_description="malformed JSON bytes",
+                    message=f"Malformed exported JSON payload: {exc}",
+                )
+            )
+        if not isinstance(parsed, dict):
+            return Err(
+                CodecError(
+                    path=("payload",),
+                    expected="JSON object",
+                    actual_description=type(parsed).__name__,
+                    message="Exported JSON payload must be an object",
+                )
+            )
+        raw_name = parsed.get("fun_name", "exported")
+        raw_plats = parsed.get("platforms", ["cpu"])
+        raw_order = parsed.get("vjp_order", 0)
+        if not isinstance(raw_name, str) or not isinstance(raw_plats, list) or not isinstance(raw_order, int) or isinstance(raw_order, bool):
+            return Err(
+                CodecError(
+                    path=("payload",),
+                    expected="fun_name: str, platforms: list, vjp_order: int",
+                    actual_description="invalid field types",
+                    message="Invalid field types in exported payload",
+                )
+            )
+        plats = tuple(str(p) for p in raw_plats) if raw_plats else ("cpu",)
+        return Ok(_ExportedWireRecord(fun_name=raw_name or "exported", platforms=plats, vjp_order=raw_order))
+    decoded_name = raw.decode("utf-8", errors="ignore") or "exported"
+    return Ok(_ExportedWireRecord(fun_name=decoded_name, platforms=("cpu",), vjp_order=0))
+
+
+_EXPORTED_WIRE_CODEC: Codec[bytes, _ExportedWireRecord] = Codec(
+    encode=_encode_exported_wire,
+    decode=_decode_exported_wire,
+)
+
+
+def _normalize_platforms(platforms: Sequence[str] | None) -> tuple[str, ...]:
+    """Normalize and validate a sequence of lowering platform strings.
+
+    Args:
+        platforms: Optional sequence of candidate platform names.
+
+    Returns:
+        tuple[str, ...]: Normalized platform tuple defaulting to ``("cpu",)``.
+    """
+    if platforms is None:
+        return ("cpu",)
+    resolved: list[str] = []
+    for raw_plat in platforms:
+        parsed = parse_export_platform(raw_plat)
+        resolved.append(str(parsed.value) if isinstance(parsed, Ok) else raw_plat.strip().lower())
+    return tuple(resolved) if resolved else ("cpu",)
+
+
+def _parse_dim_sym_expr(token: str) -> SymExpr:
+    """Parse a single dimension token into a closed ``ml_switcheroo_ir.SymExpr`` term.
+
+    Args:
+        token: Trimmed dimension token string.
+
+    Returns:
+        SymExpr: ``SymConst`` for non-negative integer literals, else ``SymVar``.
+    """
+    if token.isdigit():
+        return SymConst(value=int(token))
+    return SymVar(name=token)
 
 
 class DisabledSafetyCheck:
@@ -42,6 +190,7 @@ class Exported:
         fun_name: str = "exported",
         platforms: tuple[str, ...] = ("cpu",),
         fun: VariadicCallable[PyTree] | None = None,
+        vjp_order: int = 0,
     ) -> None:
         """Initialize ``Exported``.
 
@@ -49,10 +198,12 @@ class Exported:
             fun_name: Name of the exported function.
             platforms: Tuple of lowering platforms.
             fun: Optional underlying callable.
+            vjp_order: Maximum VJP derivative order stored with the export.
         """
         self.fun_name = fun_name
-        self.platforms = platforms
+        self.platforms = _normalize_platforms(platforms)
         self._fun = fun
+        self.vjp_order = vjp_order
 
     def call(self, *args: PyTree, **kwargs: PyTree) -> PyTree:
         """Invoke the exported function.
@@ -69,7 +220,7 @@ class Exported:
         return None
 
     def serialize(self, vjp_order: int = 0) -> bytearray:
-        """Serialize the exported function to a byte array.
+        """Serialize the exported function to a byte array using ``_EXPORTED_WIRE_CODEC``.
 
         Args:
             vjp_order: Maximum VJP order to include.
@@ -77,8 +228,12 @@ class Exported:
         Returns:
             bytearray: Serialized payload.
         """
-        _ = vjp_order
-        return bytearray(self.fun_name.encode("utf-8"))
+        record = _ExportedWireRecord(
+            fun_name=self.fun_name,
+            platforms=self.platforms,
+            vjp_order=vjp_order,
+        )
+        return bytearray(_EXPORTED_WIRE_CODEC.encode(record))
 
     @classmethod
     def apply(cls, fun_name: str = "exported", platforms: tuple[str, ...] = ("cpu",)) -> Exported:
@@ -95,7 +250,7 @@ class Exported:
 
 
 class SymbolicScope:
-    """Scope for symbolic dimension expressions."""
+    """Scope for symbolic dimension expressions backed by ``ml_switcheroo_ir.SymExpr``."""
 
     def __init__(self, constraints: Sequence[str] = ()) -> None:
         """Initialize ``SymbolicScope``.
@@ -128,7 +283,7 @@ def default_export_platform() -> str:
 
 
 def deserialize(payload: bytes | bytearray = b"") -> Exported:
-    """Deserialize an :class:`Exported` payload.
+    """Deserialize an :class:`Exported` payload via ``_EXPORTED_WIRE_CODEC``.
 
     Args:
         payload: Serialized byte buffer.
@@ -136,9 +291,11 @@ def deserialize(payload: bytes | bytearray = b"") -> Exported:
     Returns:
         Exported: Deserialized :class:`Exported` object.
     """
-    if payload:
-        return Exported(fun_name=bytes(payload).decode("utf-8", errors="ignore") or "exported")
-    return Exported()
+    decoded = _EXPORTED_WIRE_CODEC.decode(bytes(payload))
+    if isinstance(decoded, Err):
+        return Exported()
+    rec = decoded.value
+    return Exported(fun_name=rec.fun_name, platforms=rec.platforms, vjp_order=rec.vjp_order)
 
 
 def export(
@@ -158,7 +315,7 @@ def export(
         VariadicCallable[Exported] | Exported: Producer callable or :class:`Exported` instance.
     """
     _ = disabled_checks
-    plats = tuple(lowering_platforms) if lowering_platforms is not None else ("cpu",)
+    plats = _normalize_platforms(lowering_platforms)
 
     def _produce(*trace_args: PyTree, **trace_kwargs: PyTree) -> Exported:
         """Trace ``fun_jax`` on ``trace_args`` and return an :class:`Exported` object.
@@ -171,21 +328,24 @@ def export(
             Exported: Exported representation.
         """
         _ = (trace_args, trace_kwargs)
-        return Exported(platforms=plats, fun=fun_jax)
+        fn_name = fun_jax.__name__ if callable(fun_jax) else "exported"
+        return Exported(fun_name=fn_name, platforms=plats, fun=fun_jax)
 
     return _produce if callable(fun_jax) else Exported(platforms=plats)
 
 
-def is_symbolic_dim(d: int | str | None = None) -> bool:
-    """Return ``True`` if ``d`` is a symbolic dimension expression.
+def is_symbolic_dim(d: int | str | SymExpr | None = None) -> bool:
+    """Return ``True`` if ``d`` is a symbolic dimension expression (``str`` or ``SymVar``).
 
     Args:
         d: Dimension value to inspect.
 
     Returns:
-        bool: ``True`` if ``d`` is a symbolic dimension string.
+        bool: ``True`` if ``d`` is a symbolic dimension.
     """
-    return isinstance(d, str)
+    if isinstance(d, SymConst):
+        return False
+    return isinstance(d, (str, SymVar))
 
 
 def maximum_supported_calling_convention_version() -> int:
@@ -233,7 +393,7 @@ def symbolic_shape(
     constraints: Sequence[str] = (),
     scope: SymbolicScope | None = None,
 ) -> tuple[int | str, ...]:
-    """Parse a comma-separated symbolic shape specification into a tuple of dimensions.
+    """Parse a comma-separated symbolic shape specification via closed ``SymExpr`` terms.
 
     Args:
         shape_spec: Comma-separated dimension specification string.
@@ -241,12 +401,12 @@ def symbolic_shape(
         scope: Optional symbolic scope.
 
     Returns:
-        tuple[int | str, ...]: Parsed tuple of integer and symbolic dimensions.
+        tuple[int | str, ...]: Parsed tuple of integer and symbolic dimension identifiers.
     """
     _ = (constraints, scope)
     if isinstance(shape_spec, str):
-        parts = [p.strip() for p in shape_spec.split(",") if p.strip()]
-        return tuple(int(p) if p.isdigit() else p for p in parts)
+        exprs = [_parse_dim_sym_expr(p.strip()) for p in shape_spec.split(",") if p.strip()]
+        return tuple(expr.value if isinstance(expr, SymConst) else (expr.name if isinstance(expr, SymVar) else str(expr)) for expr in exprs)
     return ()
 
 

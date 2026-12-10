@@ -7,7 +7,7 @@ import os
 from collections.abc import Iterator
 
 from ml_switcheroo_compiler.core.config import config as _compiler_config
-from ml_switcheroo_ir import DType
+from ml_switcheroo_compiler.core.dtype import DType
 
 from zero_jax._types import ArrayLikeSpec, ConfigValue
 
@@ -83,8 +83,8 @@ class Config:
         self.values[name] = val
         if key == "jax_enable_x64":
             enabled = bool(val)
-            _compiler_config.default_float_dtype = DType.Float64 if enabled else DType.Float32
-            _compiler_config.default_int_dtype = DType.Int64 if enabled else DType.Int32
+            _compiler_config.default_float_dtype = DType.float64 if enabled else DType.float32
+            _compiler_config.default_int_dtype = DType.int64 if enabled else DType.int32
 
     def read(self, name: str) -> ConfigValue:
         """Read the current value of configuration option ``name``.

@@ -7,10 +7,9 @@ from collections.abc import Sequence
 import ml_switcheroo_compiler.ops.creation as _original_creation
 from ml_switcheroo_compiler.core.device import Device
 from ml_switcheroo_compiler.core.dtype import DType
-from ml_switcheroo_compiler.core.shape import TensorOrScalar
 from ml_switcheroo_compiler.core.tensor import Tensor
 
-from zero_jax._types import RealScalar, ShapeSpec, ShapeTuple
+from zero_jax._types import RealScalar, ShapeSpec, ShapeTuple, TensorOrScalar
 
 
 def _validate_shape(shape: ShapeSpec) -> int | ShapeTuple:

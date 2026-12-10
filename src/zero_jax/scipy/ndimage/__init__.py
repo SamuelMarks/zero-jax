@@ -31,12 +31,13 @@ def map_coordinates(
     _ = (mode, cval)
     inp = asarray(input, dtype=float32)
     if order == 1 and len(coordinates) == 1 and inp.ndim == 1:
-        c = clip(asarray(coordinates[0], dtype=float32), 0.0, float(max(inp.shape[0] - 1, 0)))
-        idx0 = asarray(floor(maximum(0.0, clip(c, 0.0, float(max(inp.shape[0] - 2, 0))))), dtype=int32)
+        d0 = int(inp.shape[0])
+        c = clip(asarray(coordinates[0], dtype=float32), 0.0, float(max(d0 - 1, 0)))
+        idx0 = asarray(floor(maximum(0.0, clip(c, 0.0, float(max(d0 - 2, 0))))), dtype=int32)
         idx1 = idx0 + 1
         frac = c - asarray(idx0, dtype=float32)
         return inp[idx0] * (1.0 - frac) + inp[idx1] * frac
-    idx_tuple = tuple(asarray(clip(_round(asarray(c, dtype=float32)), 0, max(inp.shape[d] - 1, 0)), dtype=int32) for d, c in enumerate(coordinates))
+    idx_tuple = tuple(asarray(clip(_round(asarray(c, dtype=float32)), 0, max(int(inp.shape[d]) - 1, 0)), dtype=int32) for d, c in enumerate(coordinates))
     return inp[idx_tuple]
 
 

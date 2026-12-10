@@ -23,6 +23,9 @@ def test_check_and_checkify() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Validated input.
         """
         mod.check(x != 0, "zero division")
         return x

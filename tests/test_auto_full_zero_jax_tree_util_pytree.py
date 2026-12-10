@@ -97,7 +97,11 @@ def test_register_pytree_with_keys_variants() -> None:
             self.v = v
 
         def tree_flatten(self) -> tuple[list[ArrayLikeSpec], None]:
-            """Flatten FallbackClass."""
+            """Flatten FallbackClass.
+
+            Returns:
+                tuple[list[ArrayLikeSpec], None]: Children list and aux data.
+            """
             return [self.v], None
 
         @classmethod
@@ -107,6 +111,9 @@ def test_register_pytree_with_keys_variants() -> None:
             Args:
                 aux: Parameter ``aux``.
                 children: Parameter ``children``.
+
+            Returns:
+                FallbackClass: Reconstructed FallbackClass instance.
             """
             return cls(children[0])
 

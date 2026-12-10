@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import ml_switcheroo_compiler.ops as _original_ops
-from ml_switcheroo_compiler.ops.base import OpDef, get_op
+
+from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
 
 bessel_i0e = _original_ops.bessel_i0e
 bessel_i1e = _original_ops.bessel_i1e
@@ -58,15 +59,15 @@ xlog1py = _original_ops.xlog1py
 xlogy = _original_ops.xlogy
 zeta = _original_ops.zeta
 
-bessel_jn: OpDef = get_op("BesselJn")()
-fft: OpDef = get_op("Fft")()
-fft2: OpDef = get_op("Fft2")()
-fftfreq: OpDef = get_op("Fftfreq")()
-igamma_grad_a: OpDef = get_op("IgammaGradA")()
-ihfft: OpDef = get_op("Ihfft")()
-irfft: OpDef = get_op("Irfft")()
-rfft: OpDef = get_op("Rfft")()
-spence: OpDef = get_op("Spence")()
+bessel_jn: BoundRegisteredOp = bind_op("BesselJn")
+fft: BoundRegisteredOp = bind_op("Fft")
+fft2: BoundRegisteredOp = bind_op("Fft2")
+fftfreq: BoundRegisteredOp = bind_op("Fftfreq")
+igamma_grad_a: BoundRegisteredOp = bind_op("IgammaGradA")
+ihfft: BoundRegisteredOp = bind_op("Ihfft")
+irfft: BoundRegisteredOp = bind_op("Irfft")
+rfft: BoundRegisteredOp = bind_op("Rfft")
+spence: BoundRegisteredOp = bind_op("Spence")
 
 __all__ = [
     "bessel_i0e",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 
@@ -53,7 +54,5 @@ def test_random_added() -> None:
     ]
 
     for func, args in funcs:
-        try:
+        with contextlib.suppress(Exception):
             func(*args)
-        except Exception:
-            pass

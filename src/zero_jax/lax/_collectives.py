@@ -21,8 +21,8 @@ def pbkdf2(passphrase: ArrayLikeSpec, salt: ArrayLikeSpec, iterations: int = 100
     Returns:
         ndarray: Derived key array of shape ``(key_length,)`` and dtype ``uint8``.
     """
-    pass_arr = asarray(passphrase).__array__().ravel()
-    salt_arr = asarray(salt).__array__().ravel()
+    pass_arr = asarray(passphrase).to_backend_array().ravel()
+    salt_arr = asarray(salt).to_backend_array().ravel()
     state = 0x811C9DC5
     for val in pass_arr:
         state = ((state ^ int(val)) * 0x01000193) & 0xFFFFFFFF

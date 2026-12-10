@@ -163,7 +163,11 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
             self.val = val
 
         def tree_flatten(self) -> tuple[tuple[ArrayLikeSpec], None]:
-            """Flatten Box."""
+            """Flatten Box.
+
+            Returns:
+                tuple[tuple[ArrayLikeSpec], None]: Children tuple and aux data.
+            """
             return (self.val,), None
 
         @classmethod
@@ -173,6 +177,9 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
             Args:
                 aux: Parameter ``aux``.
                 children: Parameter ``children``.
+
+            Returns:
+                Box: Reconstructed Box instance.
             """
             return cls(children[0])
 
@@ -193,7 +200,11 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
             self.val = val
 
         def tree_flatten_with_keys(self) -> tuple[tuple[tuple[mod.GetAttrKey, ArrayLikeSpec]], None]:
-            """Flatten KeyedBox with keys."""
+            """Flatten KeyedBox with keys.
+
+            Returns:
+                tuple[tuple[tuple[mod.GetAttrKey, ArrayLikeSpec]], None]: Keyed children and aux data.
+            """
             return ((mod.GetAttrKey("val"), self.val),), None
 
         @classmethod
@@ -203,6 +214,9 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
             Args:
                 aux: Parameter ``aux``.
                 children: Parameter ``children``.
+
+            Returns:
+                KeyedBox: Reconstructed KeyedBox instance.
             """
             return cls(children[0])
 

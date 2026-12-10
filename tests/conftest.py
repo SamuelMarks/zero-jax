@@ -25,7 +25,7 @@ def _flatten_to_scalars(val: ArrayLikeSpec) -> list[float | int | bool | complex
     if isinstance(val, (ndarray, Tensor)):
         return _flatten_to_scalars(val.tolist())
     if isinstance(val, ArrayProtocol):
-        return _flatten_to_scalars(val.__array__().tolist())
+        return _flatten_to_scalars(val.to_backend_array().tolist())
     if isinstance(val, (list, tuple)):
         out: list[float | int | bool | complex] = []
         for item in val:

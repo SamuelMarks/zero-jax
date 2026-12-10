@@ -4065,8 +4065,9 @@ def test_generated_stubs(mod_name: ArrayLikeSpec, obj_name: ArrayLikeSpec, obj_t
     import inspect
 
     mod = importlib.import_module(mod_name)
-    assert obj_name in vars(mod)
-    obj = vars(mod)[obj_name]
+    members = dict(inspect.getmembers(mod))
+    assert str(obj_name) in members
+    obj = members[str(obj_name)]
     if callable(obj):
         if obj_type == "function":
             assert inspect.signature(obj) is not None

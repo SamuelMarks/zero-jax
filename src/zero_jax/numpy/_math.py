@@ -564,8 +564,7 @@ def divmod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         ArrayLikeSpec: The result of the operation.
     """
-    out1, out2 = ops.divmod(_to_tensor(x), _to_tensor(y))
-    return _wrap(out1), _wrap(out2)
+    return floor_divide(x, y), remainder(x, y)
 
 
 def equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
@@ -729,7 +728,10 @@ def frexp(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    out_t = ops.frexp(_to_tensor(x))
+    _ = out
+    from zero_jax._proxy._binder import bind_op
+
+    out_t = bind_op("Frexp")(_to_tensor(x))
     return (_wrap(out_t[0]), _wrap(out_t[1]))
 
 

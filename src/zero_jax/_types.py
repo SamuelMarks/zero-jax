@@ -1,19 +1,21 @@
-"""Canonical type definitions and aliases for zero-jax."""
+"""Canonical static type definitions, structural protocols, and aliases for zero-jax."""
 
 from __future__ import annotations
 
 import types
 import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import Protocol, TypeAlias, TypeVar, runtime_checkable
 
-from ml_switcheroo_compiler.core.shape import TensorOrScalar
+from ml_switcheroo_compiler.core.shape import TensorOperand
 from ml_switcheroo_compiler.core.tensor import Tensor
 from ml_switcheroo_ir import DType, LogicalGraph, LogicalMesh, PartitionSpec
 
 R = TypeVar("R")
 T = TypeVar("T")
 T_co = TypeVar("T_co", covariant=True)
+
+TensorOrScalar: TypeAlias = TensorOperand
 
 
 @runtime_checkable
@@ -72,9 +74,9 @@ class ToListProtocol(Protocol):
 
 @runtime_checkable
 class MappableDataclassProtocol(Protocol):
-    """Protocol for mappable dataclasses exposing ``__chex_mappable_fields__`` and ``__chex_field_values__``."""
+    """Protocol for mappable dataclasses exposing ``chex_mappable_fields`` and ``chex_field_values``."""
 
-    def __chex_mappable_fields__(self) -> tuple[str, ...]:
+    def chex_mappable_fields(self) -> tuple[str, ...]:
         """Return the ordered tuple of field names for PyTree traversal.
 
         Returns:
@@ -82,8 +84,8 @@ class MappableDataclassProtocol(Protocol):
         """
         ...
 
-    def __chex_field_values__(self) -> tuple[PyTree, ...]:
-        """Return the ordered tuple of field values matching ``__chex_mappable_fields__``.
+    def chex_field_values(self) -> tuple[PyTree, ...]:
+        """Return the ordered tuple of field values matching ``chex_mappable_fields``.
 
         Returns:
             tuple[PyTree, ...]: Ordered field values.
@@ -184,66 +186,66 @@ class VariadicCallable(Protocol[T_co]):
         ...
 
 
-if typing.TYPE_CHECKING:
-    NumericScalar = int | float | complex | bool
-    RealScalar = int | float | bool
-    ScalarNumeric = int | float | complex | bool
-    ShapeTuple = tuple[int, ...]
-    ShapeSpec = int | Sequence[int]
-    AxisIntOrTuple = int | Sequence[int] | None
-    AxisSpec = int | Sequence[int] | None
-    DTypeName = str
-    DTypeLike = DType | str | type[bool | int | float | complex] | NamedProtocol | None
-    DTypeSpec = DType | str | type[bool | int | float | complex] | NamedProtocol | None
-    PaddingSpec = str | Sequence[tuple[int, int]] | Sequence[tuple[int, int, int]]
-    PrecisionType = str | int | tuple[str, str] | tuple[int, int] | None
-    SliceSpec = slice[int | float | None, int | float | None, int | float | None]
-    IndexElement = int | SliceSpec | types.EllipsisType | Tensor | ArrayProtocol | None
-    IndexSpec = IndexElement | tuple[IndexElement, ...]
-    ArrayInput = Tensor | ArrayProtocol | ScalarNumeric | Sequence[ScalarNumeric] | Sequence[Sequence[ScalarNumeric]]
-    OptionalArrayInput = ArrayInput | None
-    BoolConfigValue = bool | None
-    StringConfigValue = str | None
-    IntConfigValue = int | None
-    EnumConfigValue = str | int | None
-    OptionalStringConfig = str | None
-    ConfigValue = bool | int | float | str | ShapeTuple | DType | TensorOrScalar | ArrayProtocol | None
-    PrimitiveParamValue = bool | int | float | str | ShapeTuple | DTypeSpec | None
-    ArrayLike = TensorOrScalar | ArrayProtocol
-    OptionalArrayLike = ArrayLike | None
-    ArrayLikeSpec = TensorOrScalar | ArrayProtocol | None
-    PyTreeLeaf = TensorOrScalar | ArrayProtocol | None
-    PyTree = PyTreeLeaf | Sequence["PyTree"] | Mapping[str, "PyTree"]
-else:
-    NumericScalar = TypeVar("NumericScalar", int, float, complex, bool)
-    RealScalar = TypeVar("RealScalar", int, float, bool)
-    ScalarNumeric = TypeVar("ScalarNumeric", int, float, complex, bool)
-    ShapeTuple = tuple[int, ...]
-    ShapeSpec = TypeVar("ShapeSpec")
-    AxisIntOrTuple = TypeVar("AxisIntOrTuple")
-    AxisSpec = TypeVar("AxisSpec")
-    DTypeName = str
-    DTypeLike = TypeVar("DTypeLike")
-    DTypeSpec = TypeVar("DTypeSpec")
-    PaddingSpec = TypeVar("PaddingSpec")
-    PrecisionType = TypeVar("PrecisionType")
-    SliceSpec = slice
-    IndexElement = TypeVar("IndexElement")
-    IndexSpec = TypeVar("IndexSpec")
-    ArrayInput = TypeVar("ArrayInput")
-    OptionalArrayInput = TypeVar("OptionalArrayInput")
-    BoolConfigValue = TypeVar("BoolConfigValue")
-    StringConfigValue = TypeVar("StringConfigValue")
-    IntConfigValue = TypeVar("IntConfigValue")
-    EnumConfigValue = TypeVar("EnumConfigValue")
-    OptionalStringConfig = TypeVar("OptionalStringConfig")
-    ConfigValue = TypeVar("ConfigValue")
-    PrimitiveParamValue = TypeVar("PrimitiveParamValue")
-    ArrayLike = TypeVar("ArrayLike")
-    OptionalArrayLike = TypeVar("OptionalArrayLike")
-    ArrayLikeSpec = TypeVar("ArrayLikeSpec")
-    PyTreeLeaf = TypeVar("PyTreeLeaf")
-    PyTree = TypeVar("PyTree")
+@runtime_checkable
+class SliceSpec(Protocol):
+    """Structural protocol for Python ``slice`` objects avoiding unparameterized generic ``Any``."""
+
+    @property
+    def start(self) -> int | float | None:
+        """Return the slice lower bound.
+
+        Returns:
+            int | float | None: Lower bound or ``None``.
+        """
+        ...
+
+    @property
+    def stop(self) -> int | float | None:
+        """Return the slice upper bound.
+
+        Returns:
+            int | float | None: Upper bound or ``None``.
+        """
+        ...
+
+    @property
+    def step(self) -> int | float | None:
+        """Return the slice stride step.
+
+        Returns:
+            int | float | None: Stride step or ``None``.
+        """
+        ...
+
+
+NumericScalar: TypeAlias = int | float | complex | bool
+RealScalar: TypeAlias = int | float | bool
+ScalarNumeric: TypeAlias = int | float | complex | bool
+ShapeTuple: TypeAlias = tuple[int, ...]
+ShapeSpec: TypeAlias = int | Sequence[int]
+AxisIntOrTuple: TypeAlias = int | Sequence[int] | None
+AxisSpec: TypeAlias = int | Sequence[int] | None
+DTypeName: TypeAlias = str
+DTypeLike: TypeAlias = DType | str | type[bool | int | float | complex] | NamedProtocol | None
+DTypeSpec: TypeAlias = DType | str | type[bool | int | float | complex] | NamedProtocol | None
+PaddingSpec: TypeAlias = str | Sequence[tuple[int, int]] | Sequence[tuple[int, int, int]]
+PrecisionType: TypeAlias = str | int | tuple[str, str] | tuple[int, int] | None
+IndexElement: TypeAlias = int | SliceSpec | types.EllipsisType | Tensor | ArrayProtocol | None
+IndexSpec: TypeAlias = IndexElement | tuple[IndexElement, ...]
+ArrayInput: TypeAlias = Tensor | ArrayProtocol | ScalarNumeric | Sequence[ScalarNumeric] | Sequence[Sequence[ScalarNumeric]]
+OptionalArrayInput: TypeAlias = ArrayInput | None
+BoolConfigValue: TypeAlias = bool | None
+StringConfigValue: TypeAlias = str | None
+IntConfigValue: TypeAlias = int | None
+EnumConfigValue: TypeAlias = str | int | None
+OptionalStringConfig: TypeAlias = str | None
+ConfigValue: TypeAlias = bool | int | float | str | ShapeTuple | DType | TensorOrScalar | ArrayProtocol | None
+PrimitiveParamValue: TypeAlias = bool | int | float | str | ShapeTuple | DTypeSpec | None
+ArrayLike: TypeAlias = TensorOrScalar | ArrayProtocol
+OptionalArrayLike: TypeAlias = ArrayLike | None
+ArrayLikeSpec: TypeAlias = TensorOrScalar | ArrayProtocol | None
+PyTreeLeaf: TypeAlias = TensorOrScalar | ArrayProtocol | None
+PyTree: TypeAlias = PyTreeLeaf | Sequence["PyTree"] | Mapping[str, "PyTree"]
 
 __all__ = [
     "ArrayInput",
@@ -292,6 +294,7 @@ __all__ = [
     "T",
     "T_co",
     "Tensor",
+    "TensorOperand",
     "TensorOrScalar",
     "ToListProtocol",
     "VariadicCallable",

@@ -26,6 +26,9 @@ def test_checkify_pass_and_fail() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Doubled input.
         """
         check(x > 0, "x must be positive, got {}", x)
         return x * 2
@@ -40,7 +43,8 @@ def test_checkify_pass_and_fail() -> None:
     assert err_bad.get() == "x must be positive, got -3"
     assert err_bad == Error(["x must be positive, got -3"])
     assert (err_bad == "invalid") is False
-    assert Error([]) == None  # noqa: E711
+    none_target: None = None
+    assert Error([]) == none_target
 
     with pytest.raises(JaxRuntimeError, match="x must be positive, got -3"):
         err_bad.throw()

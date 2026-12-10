@@ -6,6 +6,9 @@ import dataclasses
 from collections.abc import Callable, Iterable, Sequence
 from typing import Protocol, runtime_checkable
 
+from ml_switcheroo_ir import Eq, HashableWitness, Pretty
+from ml_switcheroo_ir.typeclasses import BOOL_ALL_MONOID, BOOL_ANY_MONOID
+
 from zero_jax._types import (
     ArrayLikeSpec,
     ConfigValue,
@@ -422,6 +425,28 @@ class PyTreeDef:
             return False
         return self.node_type == other.node_type and self.metadata == other.metadata and self.children_defs == other.children_defs
 
+    def __hash__(self) -> int:
+        """Compute structural hash of this ``PyTreeDef``.
+
+        Returns:
+            int: Structural hash integer.
+        """
+        meta_hash = hash(tuple(self.metadata)) if isinstance(self.metadata, list) else hash(repr(self.metadata))
+        return hash((self.node_type, tuple(self.children_defs), meta_hash))
+
+    def __repr__(self) -> str:
+        """Return deterministic human-readable representation of this ``PyTreeDef``.
+
+        Returns:
+            str: String representation of the PyTree structure.
+        """
+        return f"PyTreeDef({self.node_type.__name__}, children={len(self.children_defs)}, leaves={self.num_leaves})"
+
+
+_PYTREE_DEF_EQ: Eq[PyTreeDef] = Eq(eq=lambda lhs, rhs: lhs == rhs)
+_PYTREE_DEF_HASH: HashableWitness[PyTreeDef] = HashableWitness(eq_witness=_PYTREE_DEF_EQ, hash_value=hash)
+_PYTREE_DEF_PRETTY: Pretty[PyTreeDef] = Pretty(render=repr)
+
 
 def _flatten_with_path_recursive(
     tree: ArrayLikeSpec,
@@ -479,8 +504,8 @@ def _flatten_with_path_recursive(
         return c_leaves, PyTreeDef(node_type, [c_def], metadata=tree)
 
     if isinstance(tree, MappableDataclassProtocol):
-        fields = tuple(tree.__chex_mappable_fields__())
-        values = tuple(tree.__chex_field_values__())
+        fields = tuple(tree.chex_mappable_fields())
+        values = tuple(tree.chex_field_values())
         path_leaves = []
         children_defs = []
         for field_name, child in zip(fields, values):
@@ -685,7 +710,7 @@ def tree_map(f: ArrayLikeSpec, tree: ArrayLikeSpec, *rest: ArrayLikeSpec, is_lea
 
 
 def tree_all(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
-    """Check whether all leaves in a PyTree evaluate to ``True``.
+    """Check whether all leaves in a PyTree evaluate to ``True`` via ``BOOL_ALL_MONOID``.
 
     Args:
         tree: The PyTree to check.
@@ -695,11 +720,11 @@ def tree_all(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
         bool: ``True`` if all leaves are truthy.
     """
     leaves, _ = tree_flatten(tree, is_leaf=is_leaf)
-    return all(bool(leaf) for leaf in leaves)
+    return BOOL_ALL_MONOID.mconcat(bool(leaf) for leaf in leaves)
 
 
 def tree_any(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
-    """Check whether any leaf in a PyTree evaluates to ``True``.
+    """Check whether any leaf in a PyTree evaluates to ``True`` via ``BOOL_ANY_MONOID``.
 
     Args:
         tree: The PyTree to check.
@@ -709,7 +734,7 @@ def tree_any(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
         bool: ``True`` if at least one leaf is truthy.
     """
     leaves, _ = tree_flatten(tree, is_leaf=is_leaf)
-    return any(bool(leaf) for leaf in leaves)
+    return BOOL_ANY_MONOID.mconcat(bool(leaf) for leaf in leaves)
 
 
 def _patch_pytreedef() -> None:
@@ -726,6 +751,9 @@ __all__ = [
     "SequenceKey",
     "UnflattenFunc",
     "_HasFieldsProtocol",
+    "_PYTREE_DEF_EQ",
+    "_PYTREE_DEF_HASH",
+    "_PYTREE_DEF_PRETTY",
     "_TreeFlattenWithKeysProtocol",
     "_extract_key_child_pairs",
     "_flatten_with_path_recursive",

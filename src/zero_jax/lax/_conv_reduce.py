@@ -153,7 +153,7 @@ def conv_dimension_numbers(
     _ = rhs_shape
     if isinstance(dimension_numbers, ConvDimensionNumbers):
         return dimension_numbers
-    ndim = max(2, len(asarray(lhs_shape).__array__().ravel()))
+    ndim = max(2, len(asarray(lhs_shape).to_backend_array().ravel()))
     default_spec = tuple(range(ndim))
     return ConvDimensionNumbers(default_spec, default_spec, default_spec)
 
@@ -247,7 +247,7 @@ def conv_general_permutations(
             tuple(int(x) for x in dimension_numbers.rhs_spec),
             tuple(int(x) for x in dimension_numbers.out_spec),
         )
-    flat = tuple(int(x) for x in asarray(dimension_numbers).__array__().ravel())
+    flat = tuple(int(x) for x in asarray(dimension_numbers).to_backend_array().ravel())
     perm = flat if flat else (0, 1, 2)
     return perm, perm, perm
 
@@ -280,8 +280,8 @@ def conv_general_shape_tuple(
         tuple[int, ...]: Output shape tuple.
     """
     _ = (lhs_dilation, rhs_dilation, dimension_numbers, feature_group_count)
-    l_dims = [max(1, int(s)) for s in asarray(lhs_shape).__array__().ravel()]
-    r_dims = [max(1, int(s)) for s in asarray(rhs_shape).__array__().ravel()]
+    l_dims = [max(1, int(s)) for s in asarray(lhs_shape).to_backend_array().ravel()]
+    r_dims = [max(1, int(s)) for s in asarray(rhs_shape).to_backend_array().ravel()]
     if len(l_dims) <= 2 or len(r_dims) <= 2:
         return tuple(l_dims)
     batch_size = max(1, l_dims[0] // max(1, batch_group_count))
@@ -731,9 +731,9 @@ def reduce_window_shape_tuple(
     Returns:
         tuple[int, ...]: Output shape tuple.
     """
-    in_dims = [max(1, int(s)) for s in asarray(operand_shape).__array__().ravel()]
-    win_dims = [max(1, int(w)) for w in asarray(window_dimensions).__array__().ravel()]
-    str_dims = [max(1, int(st)) for st in asarray(window_strides).__array__().ravel()]
+    in_dims = [max(1, int(s)) for s in asarray(operand_shape).to_backend_array().ravel()]
+    win_dims = [max(1, int(w)) for w in asarray(window_dimensions).to_backend_array().ravel()]
+    str_dims = [max(1, int(st)) for st in asarray(window_strides).to_backend_array().ravel()]
     pads = padtype_to_pads(in_dims, win_dims, str_dims, padding)
     out_shape: list[int] = []
     for s, w, st, (lo, hi) in zip(in_dims, win_dims, str_dims, pads):

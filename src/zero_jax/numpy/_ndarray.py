@@ -43,9 +43,9 @@ class _IndexUpdateRef:
         """
         key = self._idx
         if isinstance(key, ndarray):
-            return key.__array__()
+            return key.to_backend_array()
         if isinstance(key, tuple):
-            return tuple(k.__array__() if isinstance(k, (ndarray, Tensor)) else k for k in key)
+            return tuple(k.to_backend_array() if isinstance(k, (ndarray, Tensor)) else k for k in key)
         return key
 
     def get(self) -> ndarray:
@@ -103,8 +103,8 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, _to_tensor(values))
-        base = self._array.__array__().copy()
-        val_arr = values.__array__() if isinstance(values, (ndarray, Tensor)) else values
+        base = self._array.to_backend_array().copy()
+        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
         base[self._unwrap_idx()] = val_arr
         return array(base, dtype=self._array.dtype)
 
@@ -122,8 +122,8 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.add(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
-        val_arr = values.__array__() if isinstance(values, (ndarray, Tensor)) else values
+        base = self._array.to_backend_array().copy()
+        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
         base[self._unwrap_idx()] = base[self._unwrap_idx()] + val_arr
         return array(base, dtype=self._array.dtype)
 
@@ -141,8 +141,8 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.multiply(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
-        val_arr = values.__array__() if isinstance(values, (ndarray, Tensor)) else values
+        base = self._array.to_backend_array().copy()
+        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
         base[self._unwrap_idx()] = base[self._unwrap_idx()] * val_arr
         return array(base, dtype=self._array.dtype)
 
@@ -160,8 +160,8 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.divide(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
-        val_arr = values.__array__() if isinstance(values, (ndarray, Tensor)) else values
+        base = self._array.to_backend_array().copy()
+        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
         base[self._unwrap_idx()] = base[self._unwrap_idx()] / val_arr
         return array(base, dtype=self._array.dtype)
 
@@ -179,8 +179,8 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.power(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
-        val_arr = values.__array__() if isinstance(values, (ndarray, Tensor)) else values
+        base = self._array.to_backend_array().copy()
+        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
         base[self._unwrap_idx()] = base[self._unwrap_idx()] ** val_arr
         return array(base, dtype=self._array.dtype)
 
@@ -199,10 +199,10 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.minimum(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
+        base = self._array.to_backend_array().copy()
         cur = array(base[self._unwrap_idx()])
         updated = minimum(cur, values)
-        base[self._unwrap_idx()] = updated.__array__() if isinstance(updated, ndarray) else updated
+        base[self._unwrap_idx()] = updated.to_backend_array() if isinstance(updated, ndarray) else updated
         return array(base, dtype=self._array.dtype)
 
     def max(self, values: ArrayLikeSpec) -> ndarray:
@@ -220,10 +220,10 @@ class _IndexUpdateRef:
         mask = self._traced_mask()
         if mask is not None:
             return self._traced_where(mask, ops.maximum(self._array._tensor, _to_tensor(values)))
-        base = self._array.__array__().copy()
+        base = self._array.to_backend_array().copy()
         cur = array(base[self._unwrap_idx()])
         updated = maximum(cur, values)
-        base[self._unwrap_idx()] = updated.__array__() if isinstance(updated, ndarray) else updated
+        base[self._unwrap_idx()] = updated.to_backend_array() if isinstance(updated, ndarray) else updated
         return array(base, dtype=self._array.dtype)
 
     def apply(self, func: Callable[[ndarray], ArrayLikeSpec]) -> ndarray:
@@ -343,7 +343,7 @@ class ndarray:
             ArrayLikeSpec: Python scalar value.
         """
         if args:
-            return self.__array__().item(*args)
+            return self.to_backend_array().item(*args)
         return self._tensor.item()
 
     def tolist(self) -> ArrayLikeSpec:
@@ -352,7 +352,7 @@ class ndarray:
         Returns:
             ArrayLikeSpec: Nested Python list or scalar.
         """
-        return self.__array__().tolist()
+        return self.to_backend_array().tolist()
 
     def astype(
         self,
@@ -657,7 +657,7 @@ class ndarray:
         """
         from zero_jax.numpy._creation import array
 
-        return array(self.__array__().byteswap(), dtype=self.dtype)
+        return array(self.to_backend_array().byteswap(), dtype=self.dtype)
 
     def choose(
         self,
@@ -1185,7 +1185,7 @@ class ndarray:
 
         _ = type
         if dtype is not None:
-            return array(self.__array__().view(dtype))
+            return array(self.to_backend_array().view(dtype))
         return self
 
     def mean(
@@ -1328,6 +1328,35 @@ class ndarray:
         """
         return self._tensor.dtype
 
+    def to_backend_array(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
+        """Convert this array into the underlying backend/NumPy array.
+
+        Args:
+            dtype: Optional dtype to convert to.
+            copy: Optional flag indicating whether a copy should be returned.
+
+        Returns:
+            ArrayLikeSpec: The converted backend array.
+        """
+        from zero_jax.numpy._dtypes import astype
+
+        _ = copy
+        if dtype is not None:
+            return _to_tensor(astype(self, dtype)).to_backend_array()
+        return self._tensor.to_backend_array()
+
+    def to_numpy(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
+        """Convert this array into a NumPy/backend array.
+
+        Args:
+            dtype: Optional dtype to convert to.
+            copy: Optional flag indicating whether a copy should be returned.
+
+        Returns:
+            ArrayLikeSpec: The converted array.
+        """
+        return self.to_backend_array(dtype=dtype, copy=copy)
+
     def __array__(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
         """Convert to a host array representation, optionally cast to ``dtype``.
 
@@ -1338,12 +1367,7 @@ class ndarray:
         Returns:
             ArrayLikeSpec: The result of the array operation.
         """
-        from zero_jax.numpy._dtypes import astype
-
-        _ = copy
-        if dtype is not None:
-            return _to_tensor(astype(self, dtype)).__array__()
-        return self._tensor.__array__()
+        return self.to_backend_array(dtype=dtype, copy=copy)
 
     def block_until_ready(self) -> ndarray:
         """Blocks until the array's value is available, and returns the array.
@@ -1359,7 +1383,7 @@ class ndarray:
         Returns:
             str: The result of the repr operation.
         """
-        inner_repr = repr(self.__array__())
+        inner_repr = repr(self.to_backend_array())
         inner_repr = inner_repr[6:-1] if inner_repr.startswith("array(") else inner_repr
         return f"Array({inner_repr}, dtype={self.dtype.name})"
 
@@ -1679,7 +1703,7 @@ class ndarray:
             ndarray: The operation result.
         """
         if config.eager_mode:
-            arr = self.__array__()
+            arr = self.to_backend_array()
             if isinstance(key, ndarray):
                 key = key._tensor.data
             elif isinstance(key, tuple):
@@ -1768,7 +1792,7 @@ class ndarray:
         """
         from zero_jax.numpy._creation import array
 
-        arr = self.__array__()
+        arr = self.to_backend_array()
         for i in range(arr.shape[0]):
             yield array(arr[i])
 
@@ -1794,7 +1818,7 @@ def _to_tensor(x: ArrayLikeSpec) -> Tensor:
         if _tracer.is_tracing and not isinstance(x.data, ProxyTensor):
             # lift eager tensor as constant
             out_id = str(uuid.uuid4())
-            val = x.__array__().tolist() if x.shape else x.item()
+            val = x.to_backend_array().tolist() if x.shape else x.item()
             node = LogicalNode(
                 id=out_id,
                 op_type="Constant",

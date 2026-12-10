@@ -30,6 +30,9 @@ def test_scan_eager() -> None:
         Args:
             carry: Parameter ``carry``.
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Next carry and scan output pair.
         """
         return carry + 1, carry * 2
 
@@ -47,6 +50,9 @@ def test_scan_eager_no_xs() -> None:
         Args:
             carry: Parameter ``carry``.
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Next carry and scan output pair.
         """
         return carry + 1, carry * 2
 

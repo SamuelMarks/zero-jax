@@ -15,6 +15,9 @@ def test_jit() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Transformed value.
         """
         return x + 1
 
@@ -30,6 +33,9 @@ def test_grad() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Transformed value.
         """
         return x * x
 
@@ -45,6 +51,9 @@ def test_value_and_grad() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Transformed value.
         """
         return x * 2
 
@@ -62,6 +71,9 @@ def test_vmap() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Transformed value.
         """
         return x
 
@@ -83,6 +95,9 @@ def test_pmap() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            ArrayLikeSpec: Transformed value.
         """
         return x
 

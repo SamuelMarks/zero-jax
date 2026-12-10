@@ -156,7 +156,7 @@ def sem(
     """
     _ = (axis, nan_policy, keepdims)
     arr = asarray(a, dtype=float32)
-    return std(arr, ddof=ddof) / sqrt(float(max(arr.size, 1)))
+    return std(arr, ddof=ddof) / sqrt(float(max(int(arr.size), 1)))
 
 
 __all__ = [

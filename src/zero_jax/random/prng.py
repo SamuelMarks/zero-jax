@@ -20,7 +20,7 @@ def split(key: ArrayLikeSpec, num: int = 2) -> ArrayLikeSpec:
     """
     if key is None:
         return None
-    from ml_switcheroo_compiler.ops import random_stateless
+    import ml_switcheroo_compiler.ops.random_stateless as random_stateless
 
     return _wrap(random_stateless.stateless_split(_to_tensor(key), num))
 
@@ -37,7 +37,7 @@ def fold_in(key: ArrayLikeSpec, data: ArrayLikeSpec) -> ArrayLikeSpec:
     """
     if key is None:
         return None
-    from ml_switcheroo_compiler.ops import random_stateless
+    import ml_switcheroo_compiler.ops.random_stateless as random_stateless
 
     key_t = _to_tensor(key)
     return _wrap(random_stateless.stateless_fold_in(key_t, data))

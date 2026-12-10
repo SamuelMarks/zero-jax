@@ -13,6 +13,9 @@ def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     Args:
         x: Parameter ``x``.
         y: Parameter ``y``.
+
+    Returns:
+        ArrayLikeSpec: Binary operation result.
     """
     return x + y
 
@@ -23,6 +26,9 @@ def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     Args:
         x: Parameter ``x``.
         y: Parameter ``y``.
+
+    Returns:
+        ArrayLikeSpec: Binary operation result.
     """
     return x * y
 
@@ -33,6 +39,9 @@ def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     Args:
         x: Parameter ``x``.
         y: Parameter ``y``.
+
+    Returns:
+        ArrayLikeSpec: Binary operation result.
     """
     return x if x > y else y
 
@@ -43,6 +52,9 @@ def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     Args:
         x: Parameter ``x``.
         y: Parameter ``y``.
+
+    Returns:
+        ArrayLikeSpec: Binary operation result.
     """
     return x if x < y else y
 

@@ -6,6 +6,7 @@ import dataclasses
 import functools
 import operator
 
+from zero_jax._algebra.errors import PyTreeStructureFault, to_jax_exception
 from zero_jax._types import ArrayLikeSpec, ConfigValue
 
 from .pytree import (
@@ -302,7 +303,13 @@ def tree_transpose(
     num_inner = inner_treedef.num_leaves
 
     if len(leaves) != num_outer * num_inner:
-        raise ValueError("Mismatch in leaves")
+        raise to_jax_exception(
+            PyTreeStructureFault(
+                expected_leaves=num_outer * num_inner,
+                actual_leaves=len(leaves),
+                context="tree_transpose",
+            )
+        )
 
     transposed_leaves = []
     for i in range(num_inner):

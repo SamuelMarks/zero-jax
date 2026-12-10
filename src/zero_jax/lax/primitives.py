@@ -993,7 +993,14 @@ def expand_dims(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeS
     Returns:
         ArrayLikeSpec: The result.
     """
-    return _wrap(ops.expand_dims(_to_tensor(operand), axis=dimensions))
+    cur = _to_tensor(operand)
+    if isinstance(dimensions, (tuple, list)):
+        out_ndim = len(cur.shape) + len(dimensions)
+        norm_axes = sorted(int(ax) if int(ax) >= 0 else out_ndim + int(ax) for ax in dimensions)
+        for ax in norm_axes:
+            cur = ops.expand_dims(cur, axis=ax)
+        return _wrap(cur)
+    return _wrap(ops.expand_dims(cur, axis=int(dimensions)))
 
 
 def expm1(x: ArrayLikeSpec) -> ArrayLikeSpec:

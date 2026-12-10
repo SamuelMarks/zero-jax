@@ -425,6 +425,9 @@ def test_jnp_batch2_eager() -> None:
 
         Args:
             a: Parameter ``a``.
+
+        Returns:
+            ArrayLikeSpec: Reduced array sum.
         """
         return jnp.sum(a, axis=0)
 

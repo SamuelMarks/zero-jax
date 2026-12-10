@@ -19,7 +19,6 @@ ALLOWED_INTERNAL_SRC: set[str] = {
     "cdd",
     "cdd_python",
     "ml_switcheroo_ir",
-    "ml_ecosystem_snapshots",
     "zero_jax",
     "zero_flax",
     "zero_chex",
@@ -62,6 +61,7 @@ EXCLUDED_SIGNATURE_NAMES: set[str] = {
     "AxisSpec",
     "ShapeTuple",
     "ShapeSpec",
+    "SliceSpec",
     "ScalarNumeric",
     "PyTree",
     "PyTreeLeaf",
@@ -151,9 +151,9 @@ def check_file_imports(filepath: str) -> bool:
     is_test = "tests" in parts
 
     if is_script:
-        allowed_all.add("scripts")
+        allowed_all.update({"scripts", "ml_ecosystem_snapshots"})
     elif is_test:
-        allowed_all.update({"pytest", "tests", "scripts", "conftest", "fuzz_utils"})
+        allowed_all.update({"pytest", "tests", "scripts", "conftest", "fuzz_utils", "ml_ecosystem_snapshots"})
 
     def _is_allowed_module(base_mod: str) -> bool:
         """Check whether a top-level module name is permitted for the current file.
@@ -258,10 +258,8 @@ def get_signatures(module: ModuleType, prefix: str = "") -> dict[str, str]:
         dict[str, str]: Mapping from public symbol name to stringified signature.
     """
     signatures: dict[str, str] = {}
-    mod_dict = module.__dict__
-    for name in sorted(mod_dict.keys()):
+    for name, obj in sorted(inspect.getmembers(module), key=lambda item: item[0]):
         if not name.startswith("_") and name not in EXCLUDED_SIGNATURE_NAMES:
-            obj = mod_dict[name]
             full_path = f"{prefix}.{name}" if prefix else name
             if any(
                 x in full_path.split(".")
@@ -322,32 +320,44 @@ def _resolve_zero_jax_endpoint(api_path: str) -> bool:
     target = mod_map.get(prefix)
     if target is None:
         return False
-    if isinstance(target, type):
-        return any(attr in base.__dict__ for base in target.__mro__)
-    return attr in target.__dict__
+    return any(member_name == attr for member_name, _ in inspect.getmembers(target))
 
 
 def verify_ecosystem_snapshot() -> bool:
-    """Verify ``ml-ecosystem-snapshots`` (v0.0.5) availability and 100% JAX GhostRef existence.
+    """Verify ``ml-ecosystem-snapshots`` (v0.0.9) ProvenSnapshot certification and 100% JAX GhostRef existence.
 
     Returns:
-        bool: ``True`` if snapshot hydration and endpoint resolution succeed, ``False`` otherwise.
+        bool: ``True`` if ProvenSnapshot hydration and endpoint resolution succeed, ``False`` otherwise.
     """
+    from ml_ecosystem_snapshots import Invalid, prove_envelope_valid, upgrade_to_hydrated
     from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
-    from ml_ecosystem_snapshots.serialization import hydrate_ghost_ref
+    from ml_ecosystem_snapshots.serialization import load_json_data
+    from ml_switcheroo_ir import Err
 
     cache_path = os.path.expanduser("~/.cache/ml_ecosystem_snapshots/snapshots/jax_v0.12.0.1.json")
-    snap_path = cache_path if os.path.exists(cache_path) else resolve_snapshot_path("jax_v0.12.0.1.json", must_exist=False)
-    if not os.path.exists(snap_path):
-        return True
+    if os.path.exists(cache_path):
+        snap_path = cache_path
+    else:
+        resolved = resolve_snapshot_path("jax_v0.12.0.1.json")
+        if isinstance(resolved, Err) or not os.path.exists(resolved.value):
+            return True
+        snap_path = resolved.value
 
-    with open(snap_path, encoding="utf-8") as f:
-        data = json.load(f)
+    loaded = load_json_data(snap_path)
+    if isinstance(loaded, Err) or not isinstance(loaded.value, dict):
+        return False
 
-    categories = data.get("categories", {})
-    for items in categories.values():
-        for item in items:
-            ref = hydrate_ghost_ref(item)
+    env_val = prove_envelope_valid(loaded.value)
+    if isinstance(env_val, Invalid):
+        return False
+
+    hyd_val = upgrade_to_hydrated(env_val.value)
+    if isinstance(hyd_val, Invalid):
+        return False
+
+    hydrated = hyd_val.value.hydrated_categories or ()
+    for _category_name, items in hydrated:
+        for ref in items:
             if not ref.name or not ref.api_path or not _resolve_zero_jax_endpoint(ref.api_path):
                 return False
     return True
@@ -366,7 +376,7 @@ def cmd_check_api_parity(args: argparse.Namespace) -> None:
     import zero_jax.random as random_zero
 
     if not verify_ecosystem_snapshot():
-        print("ml-ecosystem-snapshots v0.0.5 GhostRef verification failed.")
+        print("ml-ecosystem-snapshots v0.0.9 ProvenSnapshot GhostRef verification failed.")
         sys.exit(1)
 
     snapshot_path = os.path.join(os.path.dirname(__file__), "../tests/api_snapshot.json")
@@ -555,11 +565,18 @@ def check_file_strict_typing(filepath: str) -> list[str]:
 
     violations: list[str] = []
 
+    norm_path = filepath.replace("\\", "/")
+    is_src_file = norm_path.startswith("src/") or "/src/" in norm_path
+    is_test_file = norm_path.startswith("tests/") or "/tests/" in norm_path
+    is_stubs_test = norm_path.endswith("/test_stubs.py") or norm_path == "tests/test_stubs.py"
+
     for idx, line in enumerate(source.splitlines(), start=1):
         if ("pragma: " + "no cover") in line:
             violations.append(f"{filepath}:{idx}: Forbidden pragma-no-cover comment")
         if re.search(r"#\s*" + r"type:\s*ignore", line):
             violations.append(f"{filepath}:{idx}: Forbidden type-ignore comment")
+        if re.search(r"#\s*" + r"noqa\b", line):
+            violations.append(f"{filepath}:{idx}: Forbidden noqa suppression comment")
 
     try:
         tree = ast.parse(source, filename=filepath)
@@ -567,12 +584,12 @@ def check_file_strict_typing(filepath: str) -> list[str]:
         violations.append(f"{filepath}:{exc.lineno}: SyntaxError: {exc.msg}")
         return violations
 
-    norm_path = filepath.replace("\\", "/")
-    is_src_file = norm_path.startswith("src/") or "/src/" in norm_path
-    is_test_file = norm_path.startswith("tests/") or "/tests/" in norm_path
-    is_stubs_test = norm_path.endswith("/test_stubs.py") or norm_path == "tests/test_stubs.py"
-
     for node in ast.walk(tree):
+        if is_src_file and isinstance(node, ast.If):
+            is_tc_name = isinstance(node.test, ast.Name) and node.test.id == "TYPE_CHECKING"
+            is_tc_attr = isinstance(node.test, ast.Attribute) and node.test.attr == "TYPE_CHECKING"
+            if is_tc_name or is_tc_attr:
+                violations.append(f"{filepath}:{node.lineno}: Forbidden TYPE_CHECKING conditional block in src")
         if isinstance(node, ast.Name):
             if node.id in ("Any", "object", "getattr", "setattr", "delattr", "hasattr"):
                 violations.append(f"{filepath}:{node.lineno}: Forbidden '{node.id}' usage")
@@ -680,6 +697,9 @@ def check_file_docstrings(filepath: str) -> list[str]:
                         if not re.search(rf"\b{re.escape(pname)}\b", doc):
                             violations.append(f"{filepath}:{node.lineno}: Function '{node.name}' docstring is missing argument '{pname}'")
 
+            if node.returns is not None and ast.unparse(node.returns) not in ("None", "NoReturn") and "Returns:" not in doc and "Yields:" not in doc:
+                violations.append(f"{filepath}:{node.lineno}: Function '{node.name}' docstring is missing 'Returns:' section")
+
     return violations
 
 
@@ -748,7 +768,7 @@ def get_test_coverage() -> float:
         float: The test coverage percentage.
     """
     try:
-        subprocess.run(["coverage", "json", "-o", "coverage.json"], check=False)
+        subprocess.run([sys.executable, "-m", "coverage", "json", "-o", "coverage.json"], check=False)
         with open("coverage.json", encoding="utf-8") as f:
             data = json.load(f)
         return float(data["totals"]["percent_covered"])

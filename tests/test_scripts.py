@@ -122,10 +122,12 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
         tmp_path: Parameter ``tmp_path``.
     """
     mod = ModuleType("dummy_mod")
-    mod.__dict__["valid_fn"] = lambda x: x
-    mod.__dict__["_private"] = lambda x: x
-    mod.__dict__["xla"] = lambda x: x
-    mod.__dict__["not_callable"] = 42
+    from unittest.mock import patch as _patch
+
+    _patch.object(mod, "valid_fn", lambda x: x, create=True).start()
+    _patch.object(mod, "_private", lambda x: x, create=True).start()
+    _patch.object(mod, "xla", lambda x: x, create=True).start()
+    _patch.object(mod, "not_callable", 42, create=True).start()
 
     class _NoSigCallable:
         """Callable whose __signature__ property raises ValueError."""
@@ -138,7 +140,7 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
         def __call__(self) -> None:
             """Call dummy."""
 
-    mod.__dict__["no_sig"] = _NoSigCallable()
+    _patch.object(mod, "no_sig", _NoSigCallable(), create=True).start()
     sigs = run_checks.get_signatures(mod)
     assert "valid_fn" in sigs and sigs["no_sig"] == "(...)"
     assert run_checks.get_signatures(mod, prefix="xla_client") == {}
@@ -152,20 +154,88 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
     with patch("os.path.exists", return_value=False):
         assert run_checks.verify_ecosystem_snapshot() is True
 
-    valid_snap = tmp_path / "valid_snap.json"
-    valid_snap.write_text(
-        json.dumps({"categories": {"activation": [{"name": "sin", "api_path": "jax.numpy.sin", "kind": "function", "params": []}]}}),
-        encoding="utf-8",
-    )
+    from ml_ecosystem_snapshots.errors import SnapshotNotFoundFault
+    from ml_switcheroo_ir import Err as _IrErr
+    from ml_switcheroo_ir import Ok as _IrOk
+
+    with (
+        patch("os.path.exists", side_effect=lambda p: str(p).endswith("resolved_snap.json")),
+        patch("ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path", return_value=_IrErr(SnapshotNotFoundFault("jax", None, ()))),
+    ):
+        assert run_checks.verify_ecosystem_snapshot() is True
+
+    valid_snap = tmp_path / "resolved_snap.json"
+    valid_envelope = {
+        "__version__": "1.0.0",
+        "framework": "jax",
+        "version": "0.12.0.1",
+        "timestamp": "2026-01-01T00:00:00Z",
+        "categories": {
+            "activation": [
+                {
+                    "name": "sin",
+                    "api_path": "jax.numpy.sin",
+                    "kind": "function",
+                    "params": [],
+                }
+            ]
+        },
+    }
+    valid_snap.write_text(json.dumps(valid_envelope), encoding="utf-8")
     with patch("os.path.expanduser", return_value=str(valid_snap)):
         assert run_checks.verify_ecosystem_snapshot() is True
 
-    fake_snap = tmp_path / "bad_snap.json"
-    fake_snap.write_text(
-        json.dumps({"categories": {"activation": [{"name": "", "api_path": "", "kind": "function", "params": []}]}}),
+    with (
+        patch("os.path.expanduser", return_value=str(tmp_path / "no_cache.json")),
+        patch("ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path", return_value=_IrOk(str(valid_snap))),
+    ):
+        assert run_checks.verify_ecosystem_snapshot() is True
+
+    corrupt_json_snap = tmp_path / "corrupt.json"
+    corrupt_json_snap.write_text("{not-json", encoding="utf-8")
+    with patch("os.path.expanduser", return_value=str(corrupt_json_snap)):
+        assert run_checks.verify_ecosystem_snapshot() is False
+
+    invalid_env_snap = tmp_path / "invalid_env.json"
+    invalid_env_snap.write_text(json.dumps({"__version__": "999.0.0", "categories": "not-a-dict"}), encoding="utf-8")
+    with patch("os.path.expanduser", return_value=str(invalid_env_snap)):
+        assert run_checks.verify_ecosystem_snapshot() is False
+
+    from ml_ecosystem_snapshots import Invalid as _SnapInvalid
+    from ml_ecosystem_snapshots.errors import HydrationBatchFault
+    from ml_switcheroo_ir import NonEmpty as _IrNonEmpty
+
+    with (
+        patch("os.path.expanduser", return_value=str(valid_snap)),
+        patch(
+            "ml_ecosystem_snapshots.upgrade_to_hydrated",
+            return_value=_SnapInvalid(_IrNonEmpty(head=HydrationBatchFault("activation", _IrNonEmpty(head="bad")))),
+        ),
+    ):
+        assert run_checks.verify_ecosystem_snapshot() is False
+
+    missing_ep_snap = tmp_path / "missing_ep.json"
+    missing_ep_snap.write_text(
+        json.dumps(
+            {
+                "__version__": "1.0.0",
+                "framework": "jax",
+                "version": "0.12.0.1",
+                "categories": {
+                    "activation": [
+                        {
+                            "name": "does_not_exist_xyz",
+                            "api_path": "jax.numpy.does_not_exist_xyz",
+                            "kind": "function",
+                            "params": [],
+                        }
+                    ]
+                },
+            }
+        ),
         encoding="utf-8",
     )
-    with patch("os.path.expanduser", return_value=str(fake_snap)):
+    with patch("os.path.expanduser", return_value=str(missing_ep_snap)):
         assert run_checks.verify_ecosystem_snapshot() is False
 
     snap_file = tmp_path / "api_snapshot.json"
@@ -265,6 +335,14 @@ def test_strict_typing_and_docstring_auditors(tmp_path: Path) -> None:
     assert run_checks.check_file_imports("tests/test_reference_jnp.py") is True
     assert run_checks.check_file_imports("tests/test_stubs.py") is True
 
+    src_snap_leak = src_dir / "leak_snapshots.py"
+    src_snap_leak.write_text(NL.join(['"""Doc."""', "import ml_ecosystem_snapshots"]), encoding="utf-8")
+    assert run_checks.check_file_imports(str(src_snap_leak)) is False
+
+    src_switcheroo_leak = src_dir / "leak_switcheroo.py"
+    src_switcheroo_leak.write_text(NL.join(['"""Doc."""', "import ml_switcheroo"]), encoding="utf-8")
+    assert run_checks.check_file_imports(str(src_switcheroo_leak)) is False
+
     bad_src = src_dir / "bad_mod.py"
     bad_src.write_text(
         NL.join(
@@ -273,6 +351,13 @@ def test_strict_typing_and_docstring_auditors(tmp_path: Path) -> None:
                 "import typing",
                 "x = 1  # pragma: " + "no cover",
                 "y = 2  # " + "type: ignore",
+                "z = 3  # " + "noqa: F401",
+                "if TYPE_CHECKING:",
+                "    pass",
+                "if typing.TYPE_CHECKING:",
+                "    pass",
+                "if x > 0:",
+                "    pass",
                 "class UndocClass:",
                 "    def __init__(self, a, *args, **kwargs):",
                 '        """Doc.',
@@ -440,3 +525,14 @@ def test_badges_and_coverage_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyP
     updated_readme = readme.read_text(encoding="utf-8")
     assert "test_coverage-100%25-brightgreen.svg" in updated_readme
     assert "doc_coverage-100%25-brightgreen.svg" in updated_readme
+
+
+def test_lint_typing_entrypoint() -> None:
+    """Verify ``scripts/lint_typing.py`` delegates to ``cmd_check_strict_typing``."""
+    from unittest.mock import patch
+
+    import scripts.lint_typing as lt
+
+    with patch("scripts.lint_typing.cmd_check_strict_typing") as mock_cmd:
+        lt.main(["scripts/lint_typing.py"])
+        assert mock_cmd.called

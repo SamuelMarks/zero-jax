@@ -30,7 +30,7 @@ def dct(
     """
     _ = (type, n)
     arr = moveaxis(asarray(x, dtype=float32), axis, -1)
-    length = arr.shape[-1]
+    length = int(arr.shape[-1])
     k = arange(length, dtype=float32)[:, None]
     idx = arange(length, dtype=float32)[None, :]
     basis = cos(math.pi * (idx + 0.5) * k / float(max(length, 1)))
@@ -89,7 +89,7 @@ def idct(
     """
     _ = (type, n, norm)
     arr = moveaxis(asarray(x, dtype=float32), axis, -1)
-    length = arr.shape[-1]
+    length = int(arr.shape[-1])
     k = arange(length, dtype=float32)[None, :]
     idx = arange(length, dtype=float32)[:, None]
     basis = cos(math.pi * (idx + 0.5) * k / float(max(length, 1)))

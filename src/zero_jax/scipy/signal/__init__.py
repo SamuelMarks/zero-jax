@@ -288,7 +288,7 @@ def stft(
     """
     _ = (fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis)
     arr = asarray(x, dtype=float32)
-    n = arr.shape[-1]
+    n = int(arr.shape[-1])
     freqs = rfftfreq(n)
     times = arange(0, 1, dtype=float32)
     spec = rfft(arr)[..., :, None]
@@ -328,7 +328,7 @@ def welch(
     """
     _ = (fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average)
     arr = asarray(x, dtype=float32)
-    n = arr.shape[-1]
+    n = int(arr.shape[-1])
     freqs = rfftfreq(n)
     spec = _abs(rfft(arr))
     psd = (spec * spec) / float(max(n, 1))

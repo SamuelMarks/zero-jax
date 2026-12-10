@@ -347,7 +347,7 @@ def rng_bit_generator(key: ArrayLikeSpec, shape: ArrayLikeSpec) -> tuple[ndarray
     Returns:
         tuple[ndarray, ndarray]: Pair of ``(new_key, random_bits)``.
     """
-    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).__array__().ravel())
+    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).to_backend_array().ravel())
     key_t = _to_tensor(key)
     new_key = _wrap(ops.add(key_t, _to_tensor(1)))
     bits_out = _wrap(_compiler_random.randint(key_t, shape=target_shape, minval=0, maxval=65536, dtype=DType.Int32))
@@ -365,7 +365,7 @@ def rng_uniform(a: ArrayLikeSpec, b: ArrayLikeSpec, shape: ArrayLikeSpec) -> nda
     Returns:
         ndarray: Uniformly distributed samples in ``[a, b)``.
     """
-    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).__array__().ravel())
+    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).to_backend_array().ravel())
     a_t = _to_tensor(a)
     b_t = _to_tensor(b)
     u_t = _compiler_random.uniform(a_t, shape=target_shape, dtype=a_t.dtype, minval=0.0, maxval=1.0)

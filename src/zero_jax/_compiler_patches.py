@@ -5,17 +5,33 @@ from __future__ import annotations
 import math
 import random as _py_random
 
-import ml_switcheroo_compiler.backends.numpy.eager.linalg_advanced as _linalg_advanced
+import ml_switcheroo_compiler.backends.eager_registry as _eager_registry_mod
+import ml_switcheroo_compiler.backends.numpy.eager as _numpy_eager_mod
+import ml_switcheroo_compiler.core.shape as _core_shape_mod
+import ml_switcheroo_compiler.core.tensor as _core_tensor_mod
 from ml_switcheroo_compiler.backends.eager_registry import (
-    EagerValue,
-    as_float,
-    as_int,
-    as_opt_int,
-    as_shape,
+    BackendArg as EagerValue,
+)
+from ml_switcheroo_compiler.backends.eager_registry import (
+    BackendOperand,
     numpy_eager_registry,
 )
-from ml_switcheroo_compiler.backends.numpy.eager import as_ndarray
+from ml_switcheroo_compiler.backends.eager_registry import (
+    coerce_float as as_float,
+)
+from ml_switcheroo_compiler.backends.eager_registry import (
+    coerce_int as as_int,
+)
+from ml_switcheroo_compiler.backends.eager_registry import (
+    coerce_opt_int as as_opt_int,
+)
+from ml_switcheroo_compiler.backends.eager_registry import (
+    coerce_shape as as_shape,
+)
+from ml_switcheroo_compiler.backends.numpy.eager import ensure_ndarray as as_ndarray
 from ml_switcheroo_compiler.backends.protocols import BackendModuleProtocol
+from ml_switcheroo_compiler.core.shape import TensorOperand
+from ml_switcheroo_compiler.core.tensor import ensure_tensor
 from ml_switcheroo_compiler.transforms.autodiff import _VJP_REGISTRY, UnconnectedGradients, get_vjp
 from ml_switcheroo_ir import DType, LogicalGraph, LogicalNode
 
@@ -954,8 +970,26 @@ def _identity_vjp(graph: LogicalGraph, node: LogicalNode, adj_id: str) -> list[s
     return [adj_id, *[UnconnectedGradients.NONE for _ in node.inputs[1:]]]
 
 
+def _install_downstream_ecosystem_aliases() -> None:
+    """Expose v0.0.4 renamed type and coercion aliases for downstream ``zero-*`` sibling packages."""
+    _eager_registry_mod.EagerOperand = BackendOperand
+    _eager_registry_mod.EagerValue = EagerValue
+    _eager_registry_mod.ensure_float = as_float
+    _eager_registry_mod.ensure_int = as_int
+    _eager_registry_mod.ensure_opt_int = as_opt_int
+    _eager_registry_mod.ensure_shape = as_shape
+    _eager_registry_mod.as_float = as_float
+    _eager_registry_mod.as_int = as_int
+    _eager_registry_mod.as_opt_int = as_opt_int
+    _eager_registry_mod.as_shape = as_shape
+    _numpy_eager_mod.as_ndarray = as_ndarray
+    _core_shape_mod.TensorOrScalar = TensorOperand
+    _core_tensor_mod.as_tensor_obj = ensure_tensor
+
+
 def register_compiler_patches() -> None:
     """Register all eager fallback handlers into ``numpy_eager_registry`` and VJP rules."""
+    _install_downstream_ecosystem_aliases()
     numpy_eager_registry.register("Lgamma")(_np_lgamma)
     numpy_eager_registry.register("Digamma")(_np_digamma)
     numpy_eager_registry.register("Polygamma")(_np_polygamma)
@@ -1007,7 +1041,6 @@ __all__ = [
     "_VJP_REGISTRY",
     "_dot_vjp",
     "_identity_vjp",
-    "_linalg_advanced",
     "_mean_vjp",
     "_np_bessel_i0e",
     "_np_bessel_i1e",

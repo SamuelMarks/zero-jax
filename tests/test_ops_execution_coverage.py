@@ -107,6 +107,9 @@ def test_api_ad_and_misc_and_transformations_branches() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            tuple[zero_jax.Array, zero_jax.Array]: Duplicate tensor pair.
         """
         y = x + 1.0
         return y, y
@@ -170,7 +173,11 @@ def test_experimental_export_extend_and_flatten_util() -> None:
 
     @x64_ctx.contextmanager
     def _dummy_cm() -> zero_jax._types.PyTree:
-        """Dummy generator for contextmanager test."""
+        """Dummy generator for contextmanager test.
+
+        Yields:
+            int: Sample integer ``42``.
+        """
         yield 42
 
     with _dummy_cm() as cm_val:
@@ -365,11 +372,11 @@ def test_numpy_constants_fft_linalg_and_lax_numpy_branches() -> None:
     a = jnp.array([2.0, 4.0])
     assert a.block_until_ready() is a
     assert repr(a).startswith("Array(")
-    assert a.__pow__(2.0).shape == (2,)
-    assert a.__rpow__(2.0).shape == (2,)
-    assert a.__neg__().shape == (2,)
-    assert a.__le__(4.0).shape == (2,)
-    assert a.__ge__(2.0).shape == (2,)
+    assert (a**2.0).shape == (2,)
+    assert (2.0**a).shape == (2,)
+    assert (-a).shape == (2,)
+    assert (a <= 4.0).shape == (2,)
+    assert (a >= 2.0).shape == (2,)
     assert (2.0**a).shape == (2,)
     assert (8.0 / a).shape == (2,)
     assert (a // 2.0).shape == (2,)
@@ -540,7 +547,7 @@ def test_config_internal_mock_p_and_ndarray_methods_coverage() -> None:
     assert arr.min() == 1.0
     assert arr.max() == 3.0
     assert (mat @ mat).shape == (2, 2)
-    assert (mat.__rmatmul__(mat)).shape == (2, 2)
+    assert ([[1.0, 2.0], [3.0, 4.0]] @ mat).shape == (2, 2)
 
     # eval_shape with scalar and ShapeDtypeStruct
     sa_out = zero_jax.eval_shape(lambda x, c: x + c, zero_jax.ShapeDtypeStruct((2, 2), "float32"), 1.0)
@@ -564,6 +571,9 @@ def test_config_internal_mock_p_and_ndarray_methods_coverage() -> None:
 
             Args:
                 x: Parameter ``x``.
+
+            Returns:
+                float: Unchanged input scalar.
             """
             return x
 
@@ -598,7 +608,11 @@ def test_extended_numpy_linalg_fft_and_window_branches(tmp_path: zero_jax._types
     assert arr.sum(initial=1.0, dtype="float32") == 7.0
     assert arr.mean(where=mask, dtype="float32") == 2.0
     assert arr.min(where=mask, initial=5.0) == 1.0
-    assert str(arr.__array__(dtype="int32").dtype) == "int32"
+    assert str(arr.to_backend_array(dtype="int32").dtype) == "int32"
+    assert str(arr.to_numpy(dtype="int32").dtype) == "int32"
+    import ml_switcheroo_compiler.ops as _compiler_ops
+
+    assert str(_compiler_ops.array(arr, dtype="int32").dtype.value) == "int32"
 
     i_arr = jnp.array([1, 2], dtype="int32")
     b_arr = jnp.array([True, False])

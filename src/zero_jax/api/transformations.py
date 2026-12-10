@@ -6,6 +6,7 @@ import contextlib
 import functools
 import uuid
 from collections.abc import Callable, Iterator, Sequence
+from typing import ClassVar
 
 import ml_switcheroo_compiler
 import ml_switcheroo_compiler.ops.control_flow as cf
@@ -18,6 +19,13 @@ from ml_switcheroo_compiler.transforms.autodiff import grad as ir_grad
 from ml_switcheroo_ir import DType, LogicalGraph, LogicalNode
 
 import zero_jax._compiler_proxy_ops as ops
+from zero_jax._algebra.pipeline import (
+    FrozenLogicalGraph,
+    Ok,
+    freeze_jax_graph,
+    optimize_proven_jax_graph,
+    prove_jax_graph_acyclic,
+)
 from zero_jax._config_internal import config as _internal_config
 from zero_jax._types import (
     ArrayProtocol,
@@ -63,7 +71,7 @@ class ShapedArray:
 class _JitWrapped:
     """Callable wrapper produced by :func:`jit` supporting ``.trace()``, ``.lower()``, and trace hooks."""
 
-    _trace_hooks: list[Callable[[VariadicCallable[PyTree], PyTree], None]] = []
+    _trace_hooks: ClassVar[list[Callable[[VariadicCallable[PyTree], PyTree], None]]] = []
 
     def __init__(
         self,
@@ -79,6 +87,7 @@ class _JitWrapped:
         self._fun = fun
         self._exec_fn = exec_fn
         self.trace_count: int = 0
+        self._last_frozen_graph: FrozenLogicalGraph | None = None
         functools.update_wrapper(self, fun)
 
     @classmethod
@@ -127,10 +136,11 @@ class _JitWrapped:
             **kwargs: Sample keyword arguments.
 
         Returns:
-            Traced: ``stages.Traced`` object.
+            Traced: ``stages.Traced`` object carrying any verified ``FrozenLogicalGraph``.
         """
-        _ = (args, kwargs)
-        return Traced(fun=self._exec_fn)
+        if args or kwargs:
+            _ = self._exec_fn(*args, **kwargs)
+        return Traced(fun=self._exec_fn, frozen_graph=self._last_frozen_graph)
 
     def lower(self, *args: PyTree, **kwargs: PyTree) -> Lowered:
         """Return a :class:`zero_jax.stages.Lowered` stage for sample arguments.
@@ -140,10 +150,9 @@ class _JitWrapped:
             **kwargs: Sample keyword arguments.
 
         Returns:
-            Lowered: ``stages.Lowered`` object.
+            Lowered: ``stages.Lowered`` object carrying any verified ``FrozenLogicalGraph``.
         """
-        _ = (args, kwargs)
-        return Lowered(fun=self._exec_fn)
+        return self.trace(*args, **kwargs).lower()
 
 
 def _reduce_grad_to_shape(grad_arr: ndarray, target_shape: ShapeTuple) -> ndarray:
@@ -293,19 +302,29 @@ def jit(
             out = fun(*full_args, **full_kwargs)
 
             flat_out, out_tree_def = tree_flatten(out)
-            out_ids = []
+            out_indices: list[int] = []
             for o in flat_out:
                 out_tensor = _to_tensor(o)
                 out_id = out_tensor.data.id
-                out_ids.append(out_id)
                 if out_id not in graph.outputs:
                     graph.outputs.append(out_id)
+                out_indices.append(graph.outputs.index(out_id))
 
             _tracer.stop_tracing()
             _tracer.active_graph = prev_graph
             _tracer.is_tracing = is_tracing
 
-            cache[key] = (graph, input_ids, out_ids, out_tree_def)
+            acyclic_proof = prove_jax_graph_acyclic(graph)
+            if isinstance(acyclic_proof, Ok):
+                optimized_proof = optimize_proven_jax_graph(acyclic_proof.value)
+                verified_graph = optimized_proof.thaw()
+                resolved_out_ids = [verified_graph.outputs[min(idx, len(verified_graph.outputs) - 1)] for idx in out_indices]
+                jit_wrapper_holder[0]._last_frozen_graph = freeze_jax_graph(verified_graph)
+                cache[key] = (verified_graph, input_ids, resolved_out_ids, out_tree_def)
+            else:
+                raw_out_ids = [graph.outputs[idx] for idx in out_indices]
+                jit_wrapper_holder[0]._last_frozen_graph = freeze_jax_graph(graph)
+                cache[key] = (graph, input_ids, raw_out_ids, out_tree_def)
 
         graph, input_ids, out_ids, out_tree_def = cache[key]
         inputs = {in_id: tensor_utils.to_array(a.data) for in_id, a in zip(input_ids, t_args)}

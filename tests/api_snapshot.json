@@ -3,7 +3,6 @@
     "ArrayProtocol": "(*args, **kwargs)",
     "ComplexWarning": "(*args: 'ConfigValue', **kwargs: 'ConfigValue') -> 'None'",
     "Iterator": "()",
-    "SliceSpec": "(...)",
     "VariadicCallable": "(*args, **kwargs)",
     "abs": "(x: 'ArrayLikeSpec') -> 'ArrayLikeSpec'",
     "absolute": "(x: 'ArrayLikeSpec') -> 'ArrayLikeSpec'",

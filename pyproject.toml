@@ -60,7 +60,7 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PIE", "PT", "RET", "RUF", "ANN", "D"]
-ignore = ["B007", "B011", "B017", "B905", "D105", "D203", "D213", "E402", "E731", "E741", "F401", "F403", "N801", "N802", "N803", "N806", "PT011", "PT012", "PT015", "PT018", "RUF012", "RUF022", "SIM105"]
+ignore = ["B017", "B905", "D203", "D213", "E402", "E731", "E741", "F401", "F403", "PT011", "PT012", "PT015", "PT018", "RUF022"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -116,10 +116,41 @@ disable_error_code = [
 
 [[tool.mypy.overrides]]
 module = [
-    "ml_switcheroo_compiler",
-    "ml_switcheroo_compiler.*",
-    "ml_switcheroo_ir",
-    "ml_switcheroo_ir.*",
+    "zero_jax._algebra",
+    "zero_jax._algebra.*",
+    "scripts",
+    "scripts.*",
+]
+enable_error_code = [
+    "abstract",
+    "arg-type",
+    "assignment",
+    "attr-defined",
+    "call-arg",
+    "call-overload",
+    "comparison-overlap",
+    "dict-item",
+    "ignore-without-code",
+    "index",
+    "list-item",
+    "method-assign",
+    "misc",
+    "no-any-return",
+    "no-redef",
+    "operator",
+    "override",
+    "redundant-expr",
+    "return",
+    "return-value",
+    "type-arg",
+    "union-attr",
+    "untyped-decorator",
+    "valid-type",
+    "var-annotated",
+]
+
+[[tool.mypy.overrides]]
+module = [
     "pytest",
     "pytest.*",
     "_pytest",

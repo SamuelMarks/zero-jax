@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import builtins
 from collections.abc import Sequence
 
 import ml_switcheroo_compiler.ops as _original_ops
 from ml_switcheroo_compiler.core.config import config as _core_config
-from ml_switcheroo_compiler.core.shape import TensorOrScalar
 from ml_switcheroo_compiler.core.tensor import Tensor
-from ml_switcheroo_compiler.ops.base import OpDef, get_op
 from ml_switcheroo_compiler.ops.shape import dynamic_slicing as _dynamic_slicing
 from ml_switcheroo_compiler.ops.shape.utils import _emit_shape_node
+from ml_switcheroo_compiler.tracing.state import global_tracing_state as _tracer
+
+from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
+from zero_jax._types import TensorOrScalar
 
 
 def broadcast_to(x: Tensor, shape: Sequence[int]) -> TensorOrScalar:
@@ -24,10 +27,29 @@ def broadcast_to(x: Tensor, shape: Sequence[int]) -> TensorOrScalar:
         TensorOrScalar: Broadcasted tensor.
     """
     target_shape = tuple(int(s) for s in shape)
-    if _core_config.eager_mode:
-        return get_op("BroadcastTo")()(x, target_shape)
-    out_shape = get_op("BroadcastTo")().infer_shape(x.shape, target_shape)
-    return _emit_shape_node("BroadcastTo", [x], {"shape": target_shape}, out_shape, x.dtype)
+    if _core_config.eager_mode and not _tracer.is_tracing:
+        return bind_op("BroadcastTo")(x, target_shape)
+    return _emit_shape_node("BroadcastTo", [x], {"shape": target_shape}, target_shape, x.dtype)
+
+
+def concatenate(tensors: Sequence[Tensor], axis: int = 0) -> TensorOrScalar:
+    """Concatenate a sequence of tensors along an existing axis in eager or tracing mode.
+
+    Args:
+        tensors: Non-empty sequence of input tensors.
+        axis: Axis along which to concatenate.
+
+    Returns:
+        TensorOrScalar: Concatenated tensor.
+    """
+    seq = list(tensors)
+    if _core_config.eager_mode and not _tracer.is_tracing:
+        return bind_op("Concatenate")(seq, axis=axis)
+    t0 = seq[0]
+    rank = len(t0.shape)
+    norm_ax = axis if axis >= 0 else rank + axis
+    out_shape = tuple(builtins.sum(int(t.shape[idx]) for t in seq) if idx == norm_ax else int(t0.shape[idx]) for idx in range(rank))
+    return _emit_shape_node("Concatenate", seq, {"axis": norm_ax}, out_shape, t0.dtype)
 
 
 def dynamic_slice(
@@ -221,33 +243,33 @@ vstack = _original_ops.vstack
 zeros = _original_ops.zeros
 zeros_like = _original_ops.zeros_like
 
-all: OpDef = get_op("All")()
-any: OpDef = get_op("Any")()
-argmax: OpDef = get_op("Argmax")()
-argmin: OpDef = get_op("Argmin")()
-argsort: OpDef = get_op("Argsort")()
-max: OpDef = get_op("Max")()
-mean: OpDef = get_op("Mean")()
-min: OpDef = get_op("Min")()
-nonzero: OpDef = get_op("Nonzero")()
-permute: OpDef = get_op("Transpose")()
-prod: OpDef = get_op("Prod")()
-repeat: OpDef = get_op("Repeat")()
-reshape: OpDef = get_op("Reshape")()
-searchsorted: OpDef = get_op("SearchSorted")()
-size: OpDef = get_op("Size")()
-sort: OpDef = get_op("Sort")()
-squeeze: OpDef = get_op("Squeeze")()
-sum: OpDef = get_op("Sum")()
-take: OpDef = get_op("Take")()
-take_along_axis: OpDef = get_op("TakeAlongAxis")()
-tile: OpDef = get_op("Tile")()
-transpose: OpDef = get_op("Transpose")()
-tril: OpDef = get_op("Tril")()
-triu: OpDef = get_op("Triu")()
-unique: OpDef = get_op("Unique")()
-stable_unique: OpDef = get_op("Unique")()
-where: OpDef = get_op("Where")()
+all: BoundRegisteredOp = bind_op("All")
+any: BoundRegisteredOp = bind_op("Any")
+argmax: BoundRegisteredOp = bind_op("Argmax")
+argmin: BoundRegisteredOp = bind_op("Argmin")
+argsort: BoundRegisteredOp = bind_op("Argsort")
+max: BoundRegisteredOp = bind_op("Max")
+mean: BoundRegisteredOp = bind_op("Mean")
+min: BoundRegisteredOp = bind_op("Min")
+nonzero: BoundRegisteredOp = bind_op("Nonzero")
+permute: BoundRegisteredOp = bind_op("Transpose")
+prod: BoundRegisteredOp = bind_op("Prod")
+repeat: BoundRegisteredOp = bind_op("Repeat")
+reshape: BoundRegisteredOp = bind_op("Reshape")
+searchsorted: BoundRegisteredOp = bind_op("SearchSorted")
+size: BoundRegisteredOp = bind_op("Size")
+sort: BoundRegisteredOp = bind_op("Sort")
+squeeze: BoundRegisteredOp = bind_op("Squeeze")
+sum: BoundRegisteredOp = bind_op("Sum")
+take: BoundRegisteredOp = bind_op("Take")
+take_along_axis: BoundRegisteredOp = bind_op("TakeAlongAxis")
+tile: BoundRegisteredOp = bind_op("Tile")
+transpose: BoundRegisteredOp = bind_op("Transpose")
+tril: BoundRegisteredOp = bind_op("Tril")
+triu: BoundRegisteredOp = bind_op("Triu")
+unique: BoundRegisteredOp = bind_op("Unique")
+stable_unique: BoundRegisteredOp = bind_op("Unique")
+where: BoundRegisteredOp = bind_op("Where")
 
 __all__ = [
     "abs",
@@ -283,6 +305,7 @@ __all__ = [
     "cbrt",
     "ceil",
     "column_stack",
+    "concatenate",
     "conj",
     "copysign",
     "cos",

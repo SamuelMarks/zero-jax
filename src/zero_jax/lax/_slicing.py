@@ -218,7 +218,7 @@ def index_take(operand: ArrayLikeSpec, indices: ArrayLikeSpec, axes: ArrayLikeSp
         ndarray: Gathered elements.
     """
     arr = asarray(operand)
-    axes_flat = asarray(axes).__array__().ravel()
+    axes_flat = asarray(axes).to_backend_array().ravel()
     axis = int(axes_flat[0]) % max(1, arr.ndim) if axes_flat.size > 0 else 0
     idx_arr = astype(asarray(indices), int32)
     return take(arr, idx_arr, axis=axis)
@@ -254,9 +254,9 @@ def padtype_to_pads(
     Returns:
         list[tuple[int, int]]: Explicit ``(pad_low, pad_high)`` tuple for each spatial dimension.
     """
-    in_dims = [max(1, int(s)) for s in asarray(shape).__array__().ravel()]
-    win_dims = [max(1, int(w)) for w in asarray(window_shape).__array__().ravel()]
-    str_dims = [max(1, int(st)) for st in asarray(window_strides).__array__().ravel()]
+    in_dims = [max(1, int(s)) for s in asarray(shape).to_backend_array().ravel()]
+    win_dims = [max(1, int(w)) for w in asarray(window_shape).to_backend_array().ravel()]
+    str_dims = [max(1, int(st)) for st in asarray(window_strides).to_backend_array().ravel()]
     if isinstance(padding, str):
         mode = padding.upper()
         if mode == "VALID":
@@ -268,7 +268,7 @@ def padtype_to_pads(
             pad_low = pad_total // 2
             pads.append((pad_low, pad_total - pad_low))
         return pads
-    pad_arr = asarray(padding).__array__()
+    pad_arr = asarray(padding).to_backend_array()
     if pad_arr.ndim == 2 and pad_arr.shape[1] == 2:
         return [(int(row[0]), int(row[1])) for row in pad_arr]
     return [(int(v), int(v)) for v in pad_arr.ravel()]
@@ -287,7 +287,7 @@ def rev(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ndarray:
     arr = asarray(operand)
     if arr.ndim == 0:
         return arr
-    dims = sorted({int(d) % arr.ndim for d in asarray(dimensions).__array__().ravel()})
+    dims = sorted({int(d) % arr.ndim for d in asarray(dimensions).to_backend_array().ravel()})
     for d in dims:
         arr = flip(arr, axis=d)
     return arr
@@ -453,9 +453,9 @@ def scatter_sub(
     """
     _ = (dimension_numbers, indices_are_sorted, unique_indices, mode)
     op_arr = asarray(operand)
-    base = op_arr.__array__().copy()
-    idx_np = asarray(scatter_indices).__array__().ravel()
-    upd_np = asarray(updates).__array__().ravel()
+    base = op_arr.to_backend_array().copy()
+    idx_np = asarray(scatter_indices).to_backend_array().ravel()
+    upd_np = asarray(updates).to_backend_array().ravel()
     for i, idx_val in enumerate(idx_np):
         base[int(idx_val)] -= upd_np[i % len(upd_np)]
     return array(base, dtype=op_arr.dtype)

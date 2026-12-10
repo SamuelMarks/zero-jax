@@ -18,6 +18,9 @@ def test_checkpoint_and_remat() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            PyTree: Incremented value.
         """
         return x + 1
 
@@ -27,6 +30,9 @@ def test_checkpoint_and_remat() -> None:
 
         Args:
             x: Parameter ``x``.
+
+        Returns:
+            PyTree: Doubled value.
         """
         return x * 2
 
@@ -51,6 +57,9 @@ def test_closure_convert_and_make_jaxpr() -> None:
 
             Args:
                 x: Parameter ``x``.
+
+            Returns:
+                PyTree: Sum of input and weight.
             """
             return x + self.w
 
