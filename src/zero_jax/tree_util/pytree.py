@@ -14,9 +14,11 @@ from zero_jax._types import (
     ConfigValue,
     CustomStateMappingProtocol,
     CustomVariableProtocol,
+    FieldMappableDataclassProtocol,
     MappableDataclassProtocol,
     PyTree,
     RecordProtocol,
+    TupleMappableDataclassProtocol,
 )
 
 
@@ -448,6 +450,24 @@ _PYTREE_DEF_HASH: HashableWitness[PyTreeDef] = HashableWitness(eq_witness=_PYTRE
 _PYTREE_DEF_PRETTY: Pretty[PyTreeDef] = Pretty(render=repr)
 
 
+def _extract_mappable_dataclass_entries(
+    tree: MappableDataclassProtocol,
+) -> tuple[tuple[str, ...], tuple[PyTree, ...]]:
+    """Extract ordered ``(field_names, field_values)`` from a ``MappableDataclassProtocol`` node.
+
+    Args:
+        tree: Mappable dataclass instance satisfying ``FieldMappableDataclassProtocol``
+            or ``TupleMappableDataclassProtocol``.
+
+    Returns:
+        tuple[tuple[str, ...], tuple[PyTree, ...]]: ``(field_names, field_values)`` in declaration order.
+    """
+    if isinstance(tree, FieldMappableDataclassProtocol):
+        return tuple(tree.chex_mappable_fields()), tuple(tree.chex_field_values())
+    raw_values, raw_fields = tree.to_tuple()
+    return tuple(raw_fields), tuple(raw_values)
+
+
 def _flatten_with_path_recursive(
     tree: ArrayLikeSpec,
     prefix: tuple[ArrayLikeSpec, ...],
@@ -504,8 +524,7 @@ def _flatten_with_path_recursive(
         return c_leaves, PyTreeDef(node_type, [c_def], metadata=tree)
 
     if isinstance(tree, MappableDataclassProtocol):
-        fields = tuple(tree.chex_mappable_fields())
-        values = tuple(tree.chex_field_values())
+        fields, values = _extract_mappable_dataclass_entries(tree)
         path_leaves = []
         children_defs = []
         for field_name, child in zip(fields, values):
@@ -620,7 +639,9 @@ def _unflatten_from_iter(treedef: PyTreeDef, leaf_list: list[ArrayLikeSpec]) -> 
         return treedef.metadata.replace(value=child_val)
     if issubclass(treedef.node_type, MappableDataclassProtocol):
         children = [_unflatten_from_iter(child_def, leaf_list) for child_def in treedef.children_defs]
-        fields = treedef.metadata if isinstance(treedef.metadata, (tuple, list)) else ()
+        fields = tuple(treedef.metadata) if isinstance(treedef.metadata, (tuple, list)) else ()
+        if issubclass(treedef.node_type, TupleMappableDataclassProtocol):
+            return treedef.node_type.from_tuple((tuple(children), fields))
         return treedef.node_type(**dict(zip(fields, children)))
     if isinstance(treedef.metadata, RecordProtocol):
         child_val = _unflatten_from_iter(treedef.children_defs[0], leaf_list)
@@ -756,6 +777,7 @@ __all__ = [
     "_PYTREE_DEF_PRETTY",
     "_TreeFlattenWithKeysProtocol",
     "_extract_key_child_pairs",
+    "_extract_mappable_dataclass_entries",
     "_flatten_with_path_recursive",
     "_is_namedtuple_instance",
     "_patch_pytreedef",

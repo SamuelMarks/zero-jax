@@ -24,10 +24,12 @@ from zero_jax._types import (
     ConfigValue,
     CustomStateMappingProtocol,
     CustomVariableProtocol,
+    FieldMappableDataclassProtocol,
     MappableDataclassProtocol,
     PyTree,
     RecordProtocol,
     ToListProtocol,
+    TupleMappableDataclassProtocol,
 )
 from zero_jax.api.transformations import _JitWrapped, _reduce_grad_to_shape, _resolve_leaf_axes
 from zero_jax.sharding import Mesh, NamedSharding, PartitionSpec, PositionalSharding, Sharding, SingleDeviceSharding
@@ -201,9 +203,68 @@ def test_universal_pytree_protocols_and_containers() -> None:
             return (self.a, self.b)
 
     um = _UnregisteredMappable(jnp.array(1.0), jnp.array(2.0))
+    assert isinstance(um, FieldMappableDataclassProtocol)
+    assert isinstance(um, MappableDataclassProtocol)
     um_mapped = tree_map(lambda x: x + 3.0, um)
     assert isinstance(um_mapped, _UnregisteredMappable)
     zero_chex.assert_trees_all_close(um_mapped.a, jnp.array(4.0))
+
+    class _UnregisteredTupleMappable:
+        """Unregistered container satisfying ``TupleMappableDataclassProtocol`` via ``to_tuple``/``from_tuple``."""
+
+        def __init__(self, first: PyTree, second: PyTree) -> None:
+            """Initialize ``_UnregisteredTupleMappable``.
+
+            Args:
+                first: First field value.
+                second: Second field value.
+            """
+            self.a = first
+            self.b = second
+
+        def to_tuple(self) -> tuple[tuple[PyTree, ...], tuple[str, ...]]:
+            """Return ``((self.a, self.b), ('a', 'b'))``.
+
+            Returns:
+                tuple[tuple[PyTree, ...], tuple[str, ...]]: Ordered field values and field names.
+            """
+            return (self.a, self.b), ("a", "b")
+
+        @classmethod
+        def from_tuple(cls, args: tuple[tuple[PyTree, ...], tuple[str, ...]]) -> _UnregisteredTupleMappable:
+            """Reconstruct ``_UnregisteredTupleMappable`` from ``(values, keys)``.
+
+            Args:
+                args: Tuple pairing ordered ``(field_values, field_names)``.
+
+            Returns:
+                _UnregisteredTupleMappable: Reconstructed container instance.
+            """
+            values, _keys = args
+            return cls(values[0], values[1])
+
+    utm = _UnregisteredTupleMappable(jnp.array(10.0), jnp.array(20.0))
+    assert isinstance(utm, TupleMappableDataclassProtocol)
+    assert isinstance(utm, MappableDataclassProtocol)
+    utm_path_leaves, _utm_def = tree_flatten_with_path(utm)
+    assert utm_path_leaves[0][0] == (GetAttrKey("a"),)
+    assert utm_path_leaves[1][0] == (GetAttrKey("b"),)
+    utm_mapped = tree_map(lambda x: x + 5.0, utm)
+    assert isinstance(utm_mapped, _UnregisteredTupleMappable)
+    zero_chex.assert_trees_all_close(utm_mapped.a, jnp.array(15.0))
+    zero_chex.assert_trees_all_close(utm_mapped.b, jnp.array(25.0))
+
+    @zero_chex.dataclass(registered_with_pytree=False)
+    class _UnregisteredChexMetrics:
+        """Unregistered Chex mappable dataclass routed via structural ``MappableDataclassProtocol``."""
+
+        score: jnp.ndarray
+
+    u_chex = _UnregisteredChexMetrics(score=jnp.array(4.0))
+    assert isinstance(u_chex, MappableDataclassProtocol)
+    u_chex_mapped = tree_map(lambda x: x * 2.5, u_chex)
+    assert isinstance(u_chex_mapped, _UnregisteredChexMetrics)
+    zero_chex.assert_trees_all_close(u_chex_mapped.score, jnp.array(10.0))
 
     import dataclasses as _dc
 

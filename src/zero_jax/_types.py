@@ -73,7 +73,7 @@ class ToListProtocol(Protocol):
 
 
 @runtime_checkable
-class MappableDataclassProtocol(Protocol):
+class FieldMappableDataclassProtocol(Protocol):
     """Protocol for mappable dataclasses exposing ``chex_mappable_fields`` and ``chex_field_values``."""
 
     def chex_mappable_fields(self) -> tuple[str, ...]:
@@ -91,6 +91,34 @@ class MappableDataclassProtocol(Protocol):
             tuple[PyTree, ...]: Ordered field values.
         """
         ...
+
+
+@runtime_checkable
+class TupleMappableDataclassProtocol(Protocol):
+    """Protocol for Chex mappable dataclasses exposing dunder-free ``to_tuple`` and ``from_tuple``."""
+
+    def to_tuple(self) -> tuple[tuple[PyTree, ...], tuple[str, ...]]:
+        """Return ``(field_values, field_names)`` for PyTree traversal.
+
+        Returns:
+            tuple[tuple[PyTree, ...], tuple[str, ...]]: Ordered field values and field names.
+        """
+        ...
+
+    @classmethod
+    def from_tuple(cls, args: tuple[tuple[PyTree, ...], tuple[str, ...]]) -> TupleMappableDataclassProtocol:
+        """Reconstruct a mappable dataclass instance from ``(field_values, field_names)``.
+
+        Args:
+            args: Tuple pairing ordered ``(field_values, field_names)``.
+
+        Returns:
+            TupleMappableDataclassProtocol: Reconstructed dataclass instance.
+        """
+        ...
+
+
+MappableDataclassProtocol: TypeAlias = FieldMappableDataclassProtocol | TupleMappableDataclassProtocol
 
 
 @runtime_checkable
@@ -264,6 +292,7 @@ __all__ = [
     "DTypeName",
     "DTypeSpec",
     "EnumConfigValue",
+    "FieldMappableDataclassProtocol",
     "IndexElement",
     "IndexSpec",
     "IntConfigValue",
@@ -297,6 +326,7 @@ __all__ = [
     "TensorOperand",
     "TensorOrScalar",
     "ToListProtocol",
+    "TupleMappableDataclassProtocol",
     "VariadicCallable",
     "types",
     "typing",
