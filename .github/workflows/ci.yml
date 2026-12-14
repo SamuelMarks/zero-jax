@@ -19,43 +19,9 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: zero-jax
     steps:
-    - uses: actions/checkout@v7
-      with:
-        path: zero-jax
-
-    - name: Checkout zero-chex
+    - name: Checkout Code
       uses: actions/checkout@v7
-      with:
-        repository: SamuelMarks/zero-chex
-        path: zero-chex
-
-    - name: Checkout zero-flax
-      uses: actions/checkout@v7
-      with:
-        repository: SamuelMarks/zero-flax
-        path: zero-flax
-
-    - name: Checkout zero-grain
-      uses: actions/checkout@v7
-      with:
-        repository: SamuelMarks/zero-grain
-        path: zero-grain
-
-    - name: Checkout zero-optax
-      uses: actions/checkout@v7
-      with:
-        repository: SamuelMarks/zero-optax
-        path: zero-optax
-
-    - name: Checkout zero-orbax
-      uses: actions/checkout@v7
-      with:
-        repository: SamuelMarks/zero-orbax
-        path: zero-orbax
 
     - name: Set up Python
       uses: actions/setup-python@v7
