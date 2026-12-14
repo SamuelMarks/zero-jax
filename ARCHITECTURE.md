@@ -50,9 +50,9 @@ graph TD
     ZJ -->|Depends On| COMP
     ZO -->|Depends On| ZJ
     ZC -->|Depends On| COMP
+    ZC -->|Depends On| ZJ
     ZG -->|Depends On| COMP
     ZOB -->|Depends On| COMP
-    ZJ -->|Depends On| ZC
     ZO -->|Depends On| ZC
     
     ZF -->|Depends On| ZJ

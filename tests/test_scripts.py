@@ -343,6 +343,26 @@ def test_strict_typing_and_docstring_auditors(tmp_path: Path) -> None:
     src_switcheroo_leak.write_text(NL.join(['"""Doc."""', "import ml_switcheroo"]), encoding="utf-8")
     assert run_checks.check_file_imports(str(src_switcheroo_leak)) is False
 
+    downstream_pkgs = ("zero_chex", "zero_flax", "zero_grain", "zero_optax", "zero_orbax")
+    for pkg in downstream_pkgs:
+        src_pkg_leak = src_dir / f"leak_{pkg}.py"
+        src_pkg_leak.write_text(NL.join(['"""Doc."""', f"import {pkg}"]), encoding="utf-8")
+        assert run_checks.check_file_imports(str(src_pkg_leak)) is False
+
+        tests_leak_dir = tmp_path / "tests"
+        tests_leak_dir.mkdir(exist_ok=True)
+        test_pkg_leak = tests_leak_dir / f"test_leak_{pkg}.py"
+        test_pkg_leak.write_text(NL.join(['"""Doc."""', f"import {pkg}"]), encoding="utf-8")
+        assert run_checks.check_file_imports(str(test_pkg_leak)) is False
+
+    import importlib.metadata as importlib_metadata
+
+    zero_jax_reqs = importlib_metadata.requires("zero-jax") or []
+    forbidden_dist_names = ("zero-chex", "zero-flax", "zero-grain", "zero-optax", "zero-orbax")
+    for req_line in zero_jax_reqs:
+        for forbidden_dist in forbidden_dist_names:
+            assert not req_line.startswith(forbidden_dist)
+
     bad_src = src_dir / "bad_mod.py"
     bad_src.write_text(
         NL.join(
@@ -390,7 +410,7 @@ def test_strict_typing_and_docstring_auditors(tmp_path: Path) -> None:
     )
 
     tests_dir = tmp_path / "tests"
-    tests_dir.mkdir()
+    tests_dir.mkdir(exist_ok=True)
     taut_test = tests_dir / "test_taut.py"
     taut_test.write_text(
         NL.join(

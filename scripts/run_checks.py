@@ -20,11 +20,6 @@ ALLOWED_INTERNAL_SRC: set[str] = {
     "cdd_python",
     "ml_switcheroo_ir",
     "zero_jax",
-    "zero_flax",
-    "zero_chex",
-    "zero_grain",
-    "zero_optax",
-    "zero_orbax",
 }
 
 EXCLUDED_SIGNATURE_NAMES: set[str] = {
@@ -164,7 +159,7 @@ def check_file_imports(filepath: str) -> bool:
         Returns:
             bool: ``True`` if permitted, ``False`` otherwise.
         """
-        return base_mod in allowed_all or base_mod.startswith("zero_")
+        return base_mod in allowed_all
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) and isinstance(node.value.value, ast.Name) and node.value.value.id == "sys" and node.value.attr == "modules":

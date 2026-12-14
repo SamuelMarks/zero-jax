@@ -1,18 +1,11 @@
-"""Cross-ecosystem integration tests for zero-jax with zero-flax, zero-chex, zero-grain, zero-optax, and zero-orbax."""
+"""Self-contained PyTree protocol, activation checkpointing, transformation, and sharding integration tests for zero-jax."""
 
 from __future__ import annotations
 
+import dataclasses
+import json
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-
-import zero_chex
-import zero_flax
-import zero_grain
-import zero_optax
-import zero_orbax
-from zero_flax import nnx
-from zero_flax.core import FrozenDict
-from zero_orbax.core import GlobalArraySharding, SerializedArray
 
 import zero_jax
 import zero_jax._compiler_patches as compiler_patches
@@ -39,6 +32,8 @@ from zero_jax.tree_util import (
     GetAttrKey,
     SequenceKey,
     register_dataclass,
+    register_pytree_node,
+    register_pytree_with_keys_class,
     tree_flatten,
     tree_flatten_with_path,
     tree_leaves,
@@ -48,12 +43,231 @@ from zero_jax.tree_util import (
 )
 
 
-@zero_chex.dataclass
+def _assert_trees_all_close(actual: PyTree, expected: PyTree, atol: float = 1e-5) -> None:
+    """Assert that two PyTrees share identical structure and numerically close leaf arrays.
+
+    Args:
+        actual: Evaluated PyTree.
+        expected: Reference PyTree.
+        atol: Absolute numerical tolerance.
+    """
+    actual_leaves, actual_def = tree_flatten(actual)
+    expected_leaves, expected_def = tree_flatten(expected)
+    assert actual_def == expected_def
+    assert len(actual_leaves) == len(expected_leaves)
+    for lhs, rhs in zip(actual_leaves, expected_leaves):
+        assert bool(jnp.allclose(jnp.asarray(lhs), jnp.asarray(rhs), atol=atol))
+
+
+@dataclasses.dataclass
 class _TrainingMetrics:
-    """Chex mappable dataclass holding step loss and prediction arrays."""
+    """Tuple-mappable dataclass container holding step loss and prediction arrays."""
 
     loss: jnp.ndarray
     preds: jnp.ndarray
+
+    def to_tuple(self) -> tuple[tuple[PyTree, ...], tuple[str, ...]]:
+        """Return ``((self.loss, self.preds), ('loss', 'preds'))``.
+
+        Returns:
+            tuple[tuple[PyTree, ...], tuple[str, ...]]: Ordered field values and field names.
+        """
+        return (self.loss, self.preds), ("loss", "preds")
+
+    @classmethod
+    def from_tuple(cls, args: tuple[tuple[PyTree, ...], tuple[str, ...]]) -> _TrainingMetrics:
+        """Reconstruct ``_TrainingMetrics`` from ``(values, keys)``.
+
+        Args:
+            args: Tuple pairing ordered ``(field_values, field_names)``.
+
+        Returns:
+            _TrainingMetrics: Reconstructed metrics dataclass.
+        """
+        values, _keys = args
+        return cls(loss=values[0], preds=values[1])
+
+
+@register_pytree_with_keys_class
+class _EmptySentinelNode:
+    """Registered zero-leaf PyTree node analogous to an optimizer masked sentinel."""
+
+    def __eq__(self, other: ConfigValue) -> bool:
+        """Check structural equality with another ``_EmptySentinelNode``.
+
+        Args:
+            other: Candidate value to compare.
+
+        Returns:
+            bool: ``True`` if ``other`` is an ``_EmptySentinelNode``.
+        """
+        return isinstance(other, _EmptySentinelNode)
+
+    def tree_flatten_with_keys(self) -> tuple[list[tuple[ArrayLikeSpec, ArrayLikeSpec]], None]:
+        """Flatten into zero keyed children and ``None`` auxiliary metadata.
+
+        Returns:
+            tuple[list[tuple[ArrayLikeSpec, ArrayLikeSpec]], None]: Empty child list and ``None``.
+        """
+        return [], None
+
+    @classmethod
+    def tree_unflatten(cls, aux: ArrayLikeSpec, children: Sequence[ArrayLikeSpec]) -> _EmptySentinelNode:
+        """Reconstruct ``_EmptySentinelNode`` from empty children.
+
+        Args:
+            aux: Auxiliary metadata (unused).
+            children: Empty child sequence.
+
+        Returns:
+            _EmptySentinelNode: Reconstructed sentinel node.
+        """
+        _ = (aux, children)
+        return cls()
+
+
+@dataclasses.dataclass
+class _RegisteredRecord:
+    """Registered dataset record dataclass satisfying ``RecordProtocol``."""
+
+    metadata: dict[str, int]
+    data: PyTree
+
+
+register_pytree_node(
+    _RegisteredRecord,
+    lambda rec: ([rec.data], rec.metadata),
+    lambda meta, children: _RegisteredRecord(metadata=meta, data=children[0]),
+)
+
+
+class _SerializedBuffer:
+    """Lightweight serialized array container satisfying ``ToListProtocol``."""
+
+    def __init__(self, data: Sequence[float], shape: tuple[int, ...], dtype: str = "float32") -> None:
+        """Initialize ``_SerializedBuffer``.
+
+        Args:
+            data: Flat numeric values.
+            shape: Array shape tuple.
+            dtype: Element dtype string.
+        """
+        self._data = list(data)
+        self._shape = shape
+        self._dtype = dtype
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        """Return array shape tuple.
+
+        Returns:
+            tuple[int, ...]: Shape tuple.
+        """
+        return self._shape
+
+    @property
+    def dtype(self) -> str:
+        """Return element dtype string.
+
+        Returns:
+            str: Element dtype string.
+        """
+        return self._dtype
+
+    def tolist(self) -> list[float]:
+        """Return backing Python list of floats.
+
+        Returns:
+            list[float]: Numeric elements.
+        """
+        return list(self._data)
+
+
+class _VariableBox:
+    """Variable container satisfying ``CustomVariableProtocol`` and preserving metadata."""
+
+    def __init__(self, value: PyTree, metadata: dict[str, ConfigValue] | None = None) -> None:
+        """Initialize ``_VariableBox``.
+
+        Args:
+            value: Wrapped array or PyTree leaf value.
+            metadata: Optional metadata dictionary.
+        """
+        self.value = value
+        self.metadata: dict[str, ConfigValue] = dict(metadata) if metadata is not None else {}
+
+    @property
+    def var_type(self) -> str:
+        """Return the variable container class name.
+
+        Returns:
+            str: Class name of this variable container.
+        """
+        return type(self).__name__
+
+    def get_metadata(self, key: str) -> ConfigValue:
+        """Retrieve a metadata value by ``key``.
+
+        Args:
+            key: Metadata key string.
+
+        Returns:
+            ConfigValue: Associated metadata entry or ``None``.
+        """
+        return self.metadata.get(key)
+
+    def replace(self, value: PyTree = None, **metadata: ConfigValue) -> _VariableBox:
+        """Return a new variable container of the same class with updated value and metadata.
+
+        Args:
+            value: Replacement inner value (keeps ``self.value`` when ``None``).
+            **metadata: Additional or updated metadata entries.
+
+        Returns:
+            _VariableBox: Updated variable container instance.
+        """
+        cls = type(self)
+        next_val = self.value if value is None else value
+        return cls(next_val, {**self.metadata, **metadata})
+
+
+class _ParamBox(_VariableBox):
+    """Trainable parameter variable subclass of ``_VariableBox``."""
+
+
+class _StateMapping:
+    """Custom immutable state mapping container satisfying ``CustomStateMappingProtocol``."""
+
+    def __init__(self, mapping: dict[str, PyTree]) -> None:
+        """Initialize ``_StateMapping``.
+
+        Args:
+            mapping: Backing string-keyed PyTree dictionary.
+        """
+        self._mapping: dict[str, PyTree] = dict(mapping)
+
+    def keys(self) -> Iterable[str]:
+        """Return mapping keys.
+
+        Returns:
+            Iterable[str]: Mapping keys view.
+        """
+        return self._mapping.keys()
+
+    def __getitem__(self, key: str) -> PyTree:
+        """Look up entry associated with ``key``.
+
+        Args:
+            key: Mapping key string.
+
+        Returns:
+            PyTree: Associated value.
+        """
+        return self._mapping[key]
+
+
+class _FrozenMapping(_StateMapping):
+    """Frozen dictionary container subclass satisfying ``CustomStateMappingProtocol``."""
 
 
 class _UnregisteredKeyedNode:
@@ -94,8 +308,8 @@ class _UnregisteredKeyedNode:
 
 
 def test_universal_pytree_protocols_and_containers() -> None:
-    """Verify PyTree flattening, unflattening, mapping, and key paths across all ecosystem protocols."""
-    # 1. Chex MappableDataclassProtocol
+    """Verify PyTree flattening, unflattening, mapping, and key paths across all structural protocols."""
+    # 1. MappableDataclassProtocol (TupleMappableDataclassProtocol)
     metrics = _TrainingMetrics(loss=jnp.array(1.5), preds=jnp.array([2.0, 3.0]))
     assert isinstance(metrics, MappableDataclassProtocol)
     m_leaves, m_def = tree_flatten(metrics)
@@ -103,65 +317,64 @@ def test_universal_pytree_protocols_and_containers() -> None:
     assert m_def.num_leaves == 2
     doubled_metrics = tree_map(lambda x: x * 2.0, metrics)
     assert isinstance(doubled_metrics, _TrainingMetrics)
-    zero_chex.assert_trees_all_close(doubled_metrics.loss, jnp.array(3.0))
-    zero_chex.assert_trees_all_close(doubled_metrics.preds, jnp.array([4.0, 6.0]))
+    _assert_trees_all_close(doubled_metrics.loss, jnp.array(3.0))
+    _assert_trees_all_close(doubled_metrics.preds, jnp.array([4.0, 6.0]))
 
-    # 2. Flax State, Variable/Param, and FrozenDict
-    var_param = nnx.Param(jnp.array([1.0, 2.0]), sharding=("data",))
+    # 2. CustomStateMappingProtocol and CustomVariableProtocol
+    var_param = _ParamBox(jnp.array([1.0, 2.0]), {"sharding": ("data",)})
     assert isinstance(var_param, CustomVariableProtocol)
-    state = nnx.State({"w": var_param, "b": nnx.Variable(jnp.array([0.5]), tag="bias")})
+    state = _StateMapping({"w": var_param, "b": _VariableBox(jnp.array([0.5]), {"tag": "bias"})})
     assert isinstance(state, CustomStateMappingProtocol)
     s_path_leaves, _s_def = tree_flatten_with_path(state)
     assert len(s_path_leaves) == 2
     assert s_path_leaves[0][0] == (DictKey("b"), GetAttrKey("value"))
     assert s_path_leaves[1][0] == (DictKey("w"), GetAttrKey("value"))
     mapped_state = tree_map(lambda x: x + 1.0, state)
-    assert isinstance(mapped_state, nnx.State)
-    assert isinstance(mapped_state["w"], nnx.Param)
+    assert isinstance(mapped_state, _StateMapping)
+    assert isinstance(mapped_state["w"], _ParamBox)
     assert mapped_state["w"].get_metadata("sharding") == ("data",)
     assert mapped_state["b"].get_metadata("tag") == "bias"
 
-    empty_state = nnx.State({})
+    empty_state = _StateMapping({})
     assert tree_structure(empty_state).num_leaves == 0
 
-    fdict = FrozenDict({"alpha": jnp.array([1.0, 2.0]), "beta": jnp.array([3.0])})
+    fdict = _FrozenMapping({"alpha": jnp.array([1.0, 2.0]), "beta": jnp.array([3.0])})
     assert isinstance(fdict, CustomStateMappingProtocol)
     mapped_fdict = tree_map(lambda x: x * 3.0, fdict)
-    assert isinstance(mapped_fdict, FrozenDict)
-    zero_chex.assert_trees_all_close(mapped_fdict["alpha"], jnp.array([3.0, 6.0]))
+    assert isinstance(mapped_fdict, _FrozenMapping)
+    _assert_trees_all_close(mapped_fdict["alpha"], jnp.array([3.0, 6.0]))
 
-    # 3. Optax OptState and MaskedNode
-    opt = zero_optax.adam(1e-2)
-    opt_state = opt.init({"w": jnp.array([1.0, 2.0])})
+    # 3. Nested optimizer-style tuple/dict state and registered zero-leaf sentinel node
+    opt_state = ({"count": jnp.array(0), "mu": {"w": jnp.array([0.0, 0.0])}}, _EmptySentinelNode())
     opt_leaves, opt_def = tree_flatten(opt_state)
     rebuilt_opt_state = tree_unflatten(opt_def, opt_leaves)
-    assert type(rebuilt_opt_state) is type(opt_state)
-    masked = zero_optax.MaskedNode()
+    assert type(rebuilt_opt_state) is tuple
+    masked = _EmptySentinelNode()
     assert tree_leaves(masked) == []
     assert tree_structure(masked).num_leaves == 0
     assert tree_unflatten(tree_structure(masked), []) == masked
 
-    # 4. Grain Record & RecordMetadata
-    rec = zero_grain.Record(
-        metadata=zero_grain.RecordMetadata(index=0, record_key=1),
+    # 4. Registered RecordProtocol dataclass
+    rec = _RegisteredRecord(
+        metadata={"index": 0, "record_key": 1},
         data={"x": jnp.array([2.0, 4.0])},
     )
     assert isinstance(rec, RecordProtocol)
     rec_path_leaves, rec_def = tree_flatten_with_path(rec)
     assert rec_path_leaves[0][0] == (GetAttrKey("data"), DictKey("x"))
     mapped_rec = tree_map(lambda x: x * 0.5, rec)
-    assert isinstance(mapped_rec, zero_grain.Record)
+    assert isinstance(mapped_rec, _RegisteredRecord)
     assert mapped_rec.metadata == rec.metadata
-    zero_chex.assert_trees_all_close(mapped_rec.data["x"], jnp.array([1.0, 2.0]))
+    _assert_trees_all_close(mapped_rec.data["x"], jnp.array([1.0, 2.0]))
     _ = tree_unflatten(rec_def, [jnp.array([5.0, 6.0])])
 
-    # 5. Orbax SerializedArray & CustomVariableProtocol tensor conversion
-    sa = SerializedArray(data=[1.0, 2.0], shape=(2,), dtype="float32")
+    # 5. ToListProtocol & CustomVariableProtocol tensor conversion
+    sa = _SerializedBuffer(data=[1.0, 2.0], shape=(2,), dtype="float32")
     assert isinstance(sa, ToListProtocol)
     arr_from_sa = jnp.asarray(sa)
-    zero_chex.assert_trees_all_close(arr_from_sa, jnp.array([1.0, 2.0]))
+    _assert_trees_all_close(arr_from_sa, jnp.array([1.0, 2.0]))
     arr_from_var = jnp.asarray(var_param)
-    zero_chex.assert_trees_all_close(arr_from_var, jnp.array([1.0, 2.0]))
+    _assert_trees_all_close(arr_from_var, jnp.array([1.0, 2.0]))
 
     # 6. Unregistered _TreeFlattenWithKeysProtocol, MappableDataclassProtocol, and RecordProtocol nodes
     ukn = _UnregisteredKeyedNode(jnp.array(2.0), jnp.array(5.0), tag="custom")
@@ -171,10 +384,10 @@ def test_universal_pytree_protocols_and_containers() -> None:
     ukn_rebuilt = tree_unflatten(ukn_def, [jnp.array(20.0), jnp.array(50.0)])
     assert isinstance(ukn_rebuilt, _UnregisteredKeyedNode)
     assert ukn_rebuilt.tag == "custom"
-    zero_chex.assert_trees_all_close(ukn_rebuilt.left, jnp.array(20.0))
+    _assert_trees_all_close(ukn_rebuilt.left, jnp.array(20.0))
 
     class _UnregisteredMappable:
-        """Unregistered container satisfying ``MappableDataclassProtocol``."""
+        """Unregistered container satisfying ``FieldMappableDataclassProtocol``."""
 
         def __init__(self, a: PyTree, b: PyTree) -> None:
             """Initialize ``_UnregisteredMappable``.
@@ -207,7 +420,7 @@ def test_universal_pytree_protocols_and_containers() -> None:
     assert isinstance(um, MappableDataclassProtocol)
     um_mapped = tree_map(lambda x: x + 3.0, um)
     assert isinstance(um_mapped, _UnregisteredMappable)
-    zero_chex.assert_trees_all_close(um_mapped.a, jnp.array(4.0))
+    _assert_trees_all_close(um_mapped.a, jnp.array(4.0))
 
     class _UnregisteredTupleMappable:
         """Unregistered container satisfying ``TupleMappableDataclassProtocol`` via ``to_tuple``/``from_tuple``."""
@@ -251,24 +464,10 @@ def test_universal_pytree_protocols_and_containers() -> None:
     assert utm_path_leaves[1][0] == (GetAttrKey("b"),)
     utm_mapped = tree_map(lambda x: x + 5.0, utm)
     assert isinstance(utm_mapped, _UnregisteredTupleMappable)
-    zero_chex.assert_trees_all_close(utm_mapped.a, jnp.array(15.0))
-    zero_chex.assert_trees_all_close(utm_mapped.b, jnp.array(25.0))
+    _assert_trees_all_close(utm_mapped.a, jnp.array(15.0))
+    _assert_trees_all_close(utm_mapped.b, jnp.array(25.0))
 
-    @zero_chex.dataclass(registered_with_pytree=False)
-    class _UnregisteredChexMetrics:
-        """Unregistered Chex mappable dataclass routed via structural ``MappableDataclassProtocol``."""
-
-        score: jnp.ndarray
-
-    u_chex = _UnregisteredChexMetrics(score=jnp.array(4.0))
-    assert isinstance(u_chex, MappableDataclassProtocol)
-    u_chex_mapped = tree_map(lambda x: x * 2.5, u_chex)
-    assert isinstance(u_chex_mapped, _UnregisteredChexMetrics)
-    zero_chex.assert_trees_all_close(u_chex_mapped.score, jnp.array(10.0))
-
-    import dataclasses as _dc
-
-    @_dc.dataclass
+    @dataclasses.dataclass
     class _UnregisteredRecord:
         """Unregistered dataclass satisfying ``RecordProtocol``."""
 
@@ -279,82 +478,17 @@ def test_universal_pytree_protocols_and_containers() -> None:
     urec_mapped = tree_map(lambda x: x * 2.0, urec)
     assert isinstance(urec_mapped, _UnregisteredRecord)
     assert urec_mapped.metadata == "m0"
-    zero_chex.assert_trees_all_close(urec_mapped.data, jnp.array([6.0, 12.0]))
+    _assert_trees_all_close(urec_mapped.data, jnp.array([6.0, 12.0]))
 
-    class _UnregisteredVariable:
-        """Unregistered variable container satisfying ``CustomVariableProtocol``."""
-
-        def __init__(self, value: PyTree, metadata: dict[str, ConfigValue] | None = None) -> None:
-            """Initialize ``_UnregisteredVariable``.
-
-            Args:
-                value: Inner value.
-                metadata: Optional metadata dictionary.
-            """
-            self.value = value
-            self.metadata: dict[str, ConfigValue] = dict(metadata) if metadata is not None else {}
-
-        @property
-        def var_type(self) -> str:
-            """Return variable container class name.
-
-            Returns:
-                str: Variable container class name.
-            """
-            return "_UnregisteredVariable"
-
-        def replace(self, value: PyTree = None, **metadata: ConfigValue) -> _UnregisteredVariable:
-            """Return a new ``_UnregisteredVariable`` with updated value and metadata.
-
-            Args:
-                value: Updated inner value.
-                **metadata: Updated metadata entries.
-
-            Returns:
-                _UnregisteredVariable: Updated instance.
-            """
-            return _UnregisteredVariable(self.value if value is None else value, {**self.metadata, **metadata})
-
-    class _UnregisteredStateMapping:
-        """Unregistered mapping container satisfying ``CustomStateMappingProtocol``."""
-
-        def __init__(self, mapping: dict[str, PyTree]) -> None:
-            """Initialize ``_UnregisteredStateMapping``.
-
-            Args:
-                mapping: Backing dictionary.
-            """
-            self._mapping = dict(mapping)
-
-        def keys(self) -> Iterable[str]:
-            """Return mapping keys.
-
-            Returns:
-                Iterable[str]: Mapping keys view.
-            """
-            return self._mapping.keys()
-
-        def __getitem__(self, key: str) -> PyTree:
-            """Retrieve value associated with ``key``.
-
-            Args:
-                key: Mapping key.
-
-            Returns:
-                PyTree: Associated value.
-            """
-            return self._mapping[key]
-
-    uvar = _UnregisteredVariable(jnp.array([2.0, 4.0]), {"tag": "uvar"})
+    uvar = _VariableBox(jnp.array([2.0, 4.0]), {"tag": "uvar"})
     uvar_mapped = tree_map(lambda x: x + 1.0, uvar)
-    assert isinstance(uvar_mapped, _UnregisteredVariable) and uvar_mapped.var_type == "_UnregisteredVariable"
-    zero_chex.assert_trees_all_close(uvar_mapped.value, jnp.array([3.0, 5.0]))
+    assert isinstance(uvar_mapped, _VariableBox) and uvar_mapped.var_type == "_VariableBox"
+    _assert_trees_all_close(uvar_mapped.value, jnp.array([3.0, 5.0]))
 
-    ustate = _UnregisteredStateMapping({"k": uvar})
+    ustate = _StateMapping({"k": uvar})
     ustate_mapped = tree_map(lambda x: x * 2.0, ustate)
-    assert isinstance(ustate_mapped, _UnregisteredStateMapping)
-    zero_chex.assert_trees_all_close(ustate_mapped["k"].value, jnp.array([4.0, 8.0]))
-    assert tree_structure(_UnregisteredStateMapping({})).num_leaves == 0
+    assert isinstance(ustate_mapped, _StateMapping)
+    _assert_trees_all_close(ustate_mapped["k"].value, jnp.array([4.0, 8.0]))
 
     # 7. Key equality, hashing, repr, and register_dataclass nested preservation
     dk = DictKey("a")
@@ -368,8 +502,8 @@ def test_universal_pytree_protocols_and_containers() -> None:
     assert dk == DictKey("a") and sk == SequenceKey(0) and gk == GetAttrKey("f") and fk == FlattenedIndexKey(1)
 
 
-def test_ad_checkpoint_policies_and_flax_remat() -> None:
-    """Verify ad_checkpoint policies, checkpoint_name graph tagging, and Flax nnx.Remat delegation."""
+def test_ad_checkpoint_policies_and_remat() -> None:
+    """Verify ad_checkpoint policies, checkpoint_name graph tagging, and remat wrapping."""
     assert ad_checkpoint.everything_saveable("x") is True
     assert ad_checkpoint.nothing_saveable("x") is False
     assert ad_checkpoint.checkpoint_dots("dot_general") is True
@@ -407,26 +541,26 @@ def test_ad_checkpoint_policies_and_flax_remat() -> None:
     loss_val = forward_block(x_in, w_in)
     saved_names = ad_checkpoint.get_saved_checkpoint_names()
     assert saved_names == ["h1"]
-    zero_chex.assert_trees_all_close(loss_val, jnp.array(116.0))
+    _assert_trees_all_close(loss_val, jnp.array(116.0))
 
-    # Trace & differentiate through checkpoint_name and Cast
+    # Trace & differentiate through checkpoint_name
     jit_block = zero_jax.jit(zero_jax.checkpoint(forward_block, policy="dots_saveable"))
-    zero_chex.assert_trees_all_close(jit_block(x_in, w_in), jnp.array(116.0))
+    _assert_trees_all_close(jit_block(x_in, w_in), jnp.array(116.0))
 
     grad_w = zero_jax.grad(forward_block, argnums=1)(x_in, w_in)
-    zero_chex.assert_trees_all_close(grad_w, jnp.array([8.0, 40.0]))
+    _assert_trees_all_close(grad_w, jnp.array([8.0, 40.0]))
     _ = ad_checkpoint.get_saved_checkpoint_names()
 
-    # Direct decorator usage (@zero_jax.remat) and Flax nnx.Remat
+    # Direct decorator usage (@zero_jax.remat)
     @zero_jax.remat
     def simple_fn(v: jnp.ndarray) -> jnp.ndarray:
-        """Compute squared sum under default remat policy.
+        """Compute sum of tagged doubled input under default remat policy.
 
         Args:
             v: Input array.
 
         Returns:
-            jnp.ndarray: Squared sum.
+            jnp.ndarray: Summed scalar output.
         """
         tagged = ad_checkpoint.checkpoint_name(v * 2.0, "doubled")
         return jnp.sum(tagged)
@@ -434,10 +568,10 @@ def test_ad_checkpoint_policies_and_flax_remat() -> None:
     assert simple_fn(jnp.array([1.0, 2.0])).item() == 6.0
     assert ad_checkpoint.get_saved_checkpoint_names() == ["doubled"]
 
-    # Non-ndarray leaf inside traced checkpoint_name
+    # Non-ndarray leaf and constant ndarray leaf inside traced checkpoint_name
     @zero_jax.jit
     def traced_with_meta(v: jnp.ndarray) -> jnp.ndarray:
-        """Tag a PyTree containing both an ndarray and a static integer leaf.
+        """Tag a PyTree containing a traced ndarray, a constant ndarray, and a static integer leaf.
 
         Args:
             v: Input array.
@@ -445,20 +579,24 @@ def test_ad_checkpoint_policies_and_flax_remat() -> None:
         Returns:
             jnp.ndarray: Output array.
         """
-        tagged_tree = ad_checkpoint.checkpoint_name({"arr": v, "meta": 1}, "mixed")
-        return tagged_tree["arr"] + 1.0
+        const_leaf = jnp.array([0.0, 0.0])
+        tagged_tree = ad_checkpoint.checkpoint_name({"arr": v, "const": const_leaf, "meta": 1}, "mixed")
+        return tagged_tree["arr"] + tagged_tree["const"] + 1.0
 
-    zero_chex.assert_trees_all_close(traced_with_meta(jnp.array([1.0, 2.0])), jnp.array([2.0, 3.0]))
+    _assert_trees_all_close(traced_with_meta(jnp.array([1.0, 2.0])), jnp.array([2.0, 3.0]))
     _ = ad_checkpoint.get_saved_checkpoint_names()
 
-    layer = nnx.Linear(2, 2, rngs=nnx.Rngs(0))
-    remat_layer = nnx.Remat(layer, prevent_cse=True, policy=ad_checkpoint.checkpoint_dots)
-    out_remat = remat_layer(jnp.ones((2, 2)))
+    remat_linear = zero_jax.checkpoint(
+        lambda x_mat: jnp.dot(x_mat, jnp.eye(2)),
+        prevent_cse=True,
+        policy=ad_checkpoint.checkpoint_dots,
+    )
+    out_remat = remat_linear(jnp.ones((2, 2)))
     assert out_remat.shape == (2, 2)
 
 
-def test_pytree_scan_vmap_jit_grad_and_ecosystem_training(tmp_path: Path) -> None:
-    """Verify end-to-end training loop combining Flax NNX, Optax, Grain, Chex, and Orbax over zero-jax.
+def test_pytree_scan_vmap_jit_grad_and_state_training(tmp_path: Path) -> None:
+    """Verify PyTree scan, vmap collectives, JIT trace hooks, and stateful training/serialization over zero-jax.
 
     Args:
         tmp_path: Temporary directory path fixture.
@@ -486,11 +624,11 @@ def test_pytree_scan_vmap_jit_grad_and_ecosystem_training(tmp_path: Path) -> Non
     init_carry = (jnp.zeros((2,)), jnp.zeros((2,)))
     xs_tree = {"inp": jnp.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])}
     final_carry, ys_out = lax.scan(lstm_like_step, init_carry, xs_tree, reverse=False, unroll=2)
-    zero_chex.assert_trees_all_close(final_carry[0], jnp.array([9.0, 12.0]))
-    zero_chex.assert_trees_all_close(ys_out["out"], jnp.array([[1.0, 2.0], [5.0, 8.0], [14.0, 20.0]]))
+    _assert_trees_all_close(final_carry[0], jnp.array([9.0, 12.0]))
+    _assert_trees_all_close(ys_out["out"], jnp.array([[1.0, 2.0], [5.0, 8.0], [14.0, 20.0]]))
 
     rev_carry, rev_ys = lax.scan(lstm_like_step, init_carry, xs_tree, reverse=True, unroll=1)
-    zero_chex.assert_trees_all_close(rev_carry[0], jnp.array([9.0, 12.0]))
+    _assert_trees_all_close(rev_carry[0], jnp.array([9.0, 12.0]))
     assert rev_ys["out"].shape == (3, 2)
 
     # 2. JIT trace hooks and _JitWrapped notification
@@ -498,22 +636,7 @@ def test_pytree_scan_vmap_jit_grad_and_ecosystem_training(tmp_path: Path) -> Non
     _JitWrapped.clear_trace_hooks()
     _JitWrapped.register_trace_hook(lambda fn, key: traced_events.append((fn.__name__, key)))
 
-    @zero_jax.jit
-    def compiled_linear(state: nnx.State, graphdef: nnx.GraphDef, x: jnp.ndarray) -> jnp.ndarray:
-        """Evaluate merged NNX module inside JIT.
-
-        Args:
-            state: Split NNX parameter state.
-            graphdef: Static module graph definition.
-            x: Input batch array.
-
-        Returns:
-            jnp.ndarray: Output predictions.
-        """
-        model = nnx.merge(graphdef, state)
-        return model(x)
-
-    # 3. Structured PyTree in_axes / out_axes and collective axis_name in vmap
+    # 3. Structured PyTree in_axes / out_axes (including missing key fallback) and collective axis_name in vmap
     state_in = {"scale": jnp.array([2.0, 3.0]), "bias": jnp.array(1.0)}
     axes_spec = {"scale": 0, "bias": None}
     vmapped_affine = zero_jax.vmap(
@@ -522,8 +645,10 @@ def test_pytree_scan_vmap_jit_grad_and_ecosystem_training(tmp_path: Path) -> Non
         out_axes={"y": 0, "shared": None},
     )
     v_res = vmapped_affine(state_in, jnp.array([10.0, 20.0]))
-    zero_chex.assert_trees_all_close(v_res["y"], jnp.array([21.0, 61.0]))
-    zero_chex.assert_trees_all_close(v_res["shared"], jnp.array(1.0))
+    _assert_trees_all_close(v_res["y"], jnp.array([21.0, 61.0]))
+    _assert_trees_all_close(v_res["shared"], jnp.array(1.0))
+
+    assert _resolve_leaf_axes(_StateMapping({"a": 1, "b": 2}), _StateMapping({"a": None})) == [None, 0]
 
     # Collective ops (psum, pmean, all_gather) inside vmap with axis_name
     def collective_step(v: jnp.ndarray) -> tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray]:
@@ -542,107 +667,105 @@ def test_pytree_scan_vmap_jit_grad_and_ecosystem_training(tmp_path: Path) -> Non
         )
 
     c_sum, c_mean, c_gather = zero_jax.vmap(collective_step, axis_name="batch")(jnp.array([2.0, 4.0, 6.0]))
-    zero_chex.assert_trees_all_close(c_sum, jnp.array([12.0, 12.0, 12.0]))
-    zero_chex.assert_trees_all_close(c_mean, jnp.array([4.0, 4.0, 4.0]))
-    zero_chex.assert_trees_all_close(c_gather, jnp.array([[2.0, 4.0, 6.0]] * 3))
+    _assert_trees_all_close(c_sum, jnp.array([12.0, 12.0, 12.0]))
+    _assert_trees_all_close(c_mean, jnp.array([4.0, 4.0, 4.0]))
+    _assert_trees_all_close(c_gather, jnp.array([[2.0, 4.0, 6.0]] * 3))
 
     # Also test vmap with axis_name when no collectives are called inside fun
     no_coll = zero_jax.vmap(lambda v: v * 2.0, axis_name="batch", out_axes=1)(jnp.array([[1.0, 2.0], [3.0, 4.0]]))
     assert no_coll.shape == (2, 2)
 
-    # 4. Grain dataset -> Flax NNX + Optax + JIT + value_and_grad -> Orbax checkpointing
+    # Traced 2D x 1D jnp.dot shape propagation branch
+    traced_mv = zero_jax.jit(lambda m, v: jnp.dot(m, v))(jnp.ones((2, 3)), jnp.ones((3,)))
+    assert traced_mv.shape == (2,)
+
+    # 4. Self-contained _StateMapping + _ParamBox + JIT + value_and_grad training loop & JSON checkpoint round-trip
     samples = [
         {"x": jnp.array([[1.0, 0.0], [0.0, 1.0]]), "y": jnp.array([[2.0], [3.0]])},
         {"x": jnp.array([[1.0, 1.0], [2.0, 0.0]]), "y": jnp.array([[5.0], [4.0]])},
     ]
-    dataset = zero_grain.MapDataset.source(samples)
-    model = nnx.Linear(2, 1, rngs=nnx.Rngs(42), kernel_metadata={"role": "weights"})
-    graphdef, state = nnx.split(model)
-    tx = zero_optax.adam(learning_rate=0.05)
-    opt_state = tx.init(state)
+    state = _StateMapping(
+        {
+            "kernel": _ParamBox(jnp.array([[0.5], [-0.25]]), {"role": "weights"}),
+            "bias": _ParamBox(jnp.array([0.1]), {"role": "bias"}),
+        }
+    )
 
     @zero_jax.jit
     def forward_loss(
-        st: nnx.State,
+        st: _StateMapping,
         x_batch: jnp.ndarray,
         y_batch: jnp.ndarray,
     ) -> jnp.ndarray:
         """Evaluate JIT-compiled mean squared error for state ``st``.
 
         Args:
-            st: NNX state dictionary.
+            st: Parameter state mapping.
             x_batch: Input feature matrix.
             y_batch: Target output matrix.
 
         Returns:
             jnp.ndarray: Scalar MSE loss.
         """
-        m = nnx.merge(graphdef, st)
-        preds = m(x_batch)
-        return jnp.mean(jnp.asarray(zero_optax.l2_loss(preds._tensor, y_batch._tensor)))
+        preds = jnp.dot(x_batch, st["kernel"].value) + st["bias"].value
+        diff = preds.astype("float32") - y_batch
+        return jnp.mean(diff * diff)
 
     def loss_fn(
-        st: nnx.State,
+        st: _StateMapping,
         x_batch: jnp.ndarray,
         y_batch: jnp.ndarray,
     ) -> jnp.ndarray:
         """Evaluate differentiable MSE loss for state ``st``.
 
         Args:
-            st: NNX state dictionary.
+            st: Parameter state mapping.
             x_batch: Input feature matrix.
             y_batch: Target output matrix.
 
         Returns:
             jnp.ndarray: Scalar MSE loss.
         """
-        m = nnx.merge(graphdef, st)
-        preds = m(x_batch)
-        return jnp.mean(jnp.asarray(zero_optax.l2_loss(preds._tensor, y_batch._tensor)))
+        preds = jnp.dot(x_batch, st["kernel"].value) + st["bias"].value
+        diff = preds.astype("float32") - y_batch
+        return jnp.mean(diff * diff)
 
+    lr = 0.05
     losses: list[float] = []
-    for batch in dataset:
+    for batch in samples:
         jit_loss = forward_loss(state, batch["x"], batch["y"])
         loss_val, grads = zero_jax.value_and_grad(loss_fn)(state, batch["x"], batch["y"])
-        zero_chex.assert_trees_all_close(jit_loss, loss_val)
-        assert isinstance(grads, nnx.State)
+        _assert_trees_all_close(jit_loss, loss_val)
+        assert isinstance(grads, _StateMapping)
         assert grads["kernel"].get_metadata("role") == "weights"
-        updates, opt_state = tx.update(grads, opt_state, state)
-        state = nnx.State.from_optax_tree(zero_optax.apply_updates(state, updates), template=state)
+        state = tree_map(lambda p, g: p - lr * g, state, grads)
         losses.append(float(loss_val.item()))
 
     assert len(losses) == 2
     assert len(traced_events) >= 1
     _JitWrapped.clear_trace_hooks()
 
-    # Save and restore trained state with zero_orbax
-    ckpt_dir = tmp_path / "orbax_ckpt"
-    checkpointer = zero_orbax.checkpoint.StandardCheckpointer()
-    pure_state = {"kernel": state["kernel"].value, "bias": state["bias"].value}
-    checkpointer.save(ckpt_dir, pure_state)
-    restored = checkpointer.restore(ckpt_dir)
-    zero_chex.assert_trees_all_close(jnp.asarray(restored["kernel"]), state["kernel"].value)
+    ckpt_file = tmp_path / "state_ckpt.json"
+    ckpt_payload = {
+        "kernel": state["kernel"].value.tolist(),
+        "bias": state["bias"].value.tolist(),
+    }
+    ckpt_file.write_text(json.dumps(ckpt_payload), encoding="utf-8")
+    restored = json.loads(ckpt_file.read_text(encoding="utf-8"))
+    _assert_trees_all_close(jnp.asarray(restored["kernel"]), state["kernel"].value)
 
 
 def test_sharding_and_host_device_count_hooks() -> None:
-    """Verify set_host_device_count, sharding properties, Chex sharding assertions, and Orbax GlobalArraySharding."""
+    """Verify set_host_device_count, sharding properties, and device_put PyTree sharding propagation."""
     with zero_jax.set_host_device_count(4):
-        zero_chex.set_n_cpu_devices(4)
-        try:
-            assert zero_jax.device_count() == 4
-            assert zero_jax.local_device_count() == 4
-            devs = zero_jax.devices("cpu")
-            local_devs = zero_jax.local_devices("cpu")
-            assert len(devs) == 4 and len(local_devs) == 4
-            assert devs[0] == zero_jax.Device("cpu", 0)
-            assert hash(devs[0]) == hash(zero_jax.Device("cpu", 0))
-            assert repr(devs[1]) == "cpu:1"
-
-            shard_opts = zero_grain.ShardByJaxProcess(drop_remainder=True)
-            assert shard_opts.shard_index == 0
-            assert shard_opts.shard_count in (1, 4)
-        finally:
-            zero_chex.set_n_cpu_devices(1)
+        assert zero_jax.device_count() == 4
+        assert zero_jax.local_device_count() == 4
+        devs = zero_jax.devices("cpu")
+        local_devs = zero_jax.local_devices("cpu")
+        assert len(devs) == 4 and len(local_devs) == 4
+        assert devs[0] == zero_jax.Device("cpu", 0)
+        assert hash(devs[0]) == hash(zero_jax.Device("cpu", 0))
+        assert repr(devs[1]) == "cpu:1"
 
     assert zero_jax.device_count() == 1
 
@@ -676,12 +799,7 @@ def test_sharding_and_host_device_count_hooks() -> None:
 
     sharded_tree = zero_jax.device_put({"a": raw_arr, "meta": "static"}, named)
     assert sharded_tree["a"].sharding is named
-    zero_chex.assert_tree_is_sharded({"a": sharded_tree["a"]}, devices=("cpu:0", "cpu:1"))
-
-    # Orbax GlobalArraySharding compatibility with zero_jax Mesh and PartitionSpec
-    orbax_sharding = GlobalArraySharding()
-    sliced = orbax_sharding.get_local_shard(raw_arr, host_id=0, num_hosts=2, partition_spec=pspec, mesh=mesh)
-    assert sliced.shape == (1, 2)
+    assert sharded_tree["a"].sharding.devices == ("cpu:0", "cpu:1")
 
 
 def test_internal_helpers_coverage() -> None:
@@ -697,10 +815,10 @@ def test_internal_helpers_coverage() -> None:
 
     # 1D dot VJP branch
     grad_1d = zero_jax.grad(lambda v: jnp.dot(v, v))(jnp.array([2.0, 3.0]))
-    zero_chex.assert_trees_all_close(grad_1d, jnp.array([4.0, 6.0]))
+    _assert_trees_all_close(grad_1d, jnp.array([4.0, 6.0]))
 
     # Exercise plain flatten registered by register_dataclass
-    @zero_chex.dataclass
+    @dataclasses.dataclass
     class _RegBox:
         """Simple registered dataclass container."""
 
