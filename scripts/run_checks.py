@@ -334,11 +334,11 @@ def verify_ecosystem_snapshot() -> bool:
     from ml_ecosystem_snapshots.serialization import load_json_data
     from ml_switcheroo_ir import Err
 
-    cache_path = os.path.expanduser("~/.cache/ml_ecosystem_snapshots/snapshots/jax_v0.12.0.1.json")
+    cache_path = os.path.expanduser("~/.cache/ml_ecosystem_snapshots/snapshots/jax_v0.12.1.json")
     if os.path.exists(cache_path):
         snap_path = cache_path
     else:
-        resolved = resolve_snapshot_path("jax_v0.12.0.1.json")
+        resolved = resolve_snapshot_path("jax_v0.12.1.json")
         if isinstance(resolved, Err) or not os.path.exists(resolved.value):
             return True
         snap_path = resolved.value

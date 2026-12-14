@@ -285,6 +285,7 @@ def register_pytree_node(nodetype: type, flatten_func: FlattenFunc, unflatten_fu
         flatten_func: Function mapping ``node -> (children_iterable, aux_data)``.
         unflatten_func: Function mapping ``(aux_data, children_list) -> node``.
     """
+    _pytree_with_keys_registry.pop(nodetype, None)
     _pytree_registry[nodetype] = (flatten_func, unflatten_func)
 
 
@@ -501,10 +502,13 @@ def _flatten_with_path_recursive(
     if node_type in _pytree_registry:
         flatten_func, _ = _pytree_registry[node_type]
         children, aux = flatten_func(tree)
+        child_list = list(children)
         path_leaves = []
         children_defs = []
-        for idx, child in enumerate(children):
-            c_leaves, c_def = _flatten_with_path_recursive(child, (*prefix, FlattenedIndexKey(idx)), is_leaf=is_leaf)
+        is_record_dc = isinstance(tree, RecordProtocol) and dataclasses.is_dataclass(tree) and len(child_list) == 1
+        for idx, child in enumerate(child_list):
+            step_key: ArrayLikeSpec = GetAttrKey("data") if is_record_dc else FlattenedIndexKey(idx)
+            c_leaves, c_def = _flatten_with_path_recursive(child, (*prefix, step_key), is_leaf=is_leaf)
             path_leaves.extend(c_leaves)
             children_defs.append(c_def)
         return path_leaves, PyTreeDef(node_type, children_defs, metadata=aux)

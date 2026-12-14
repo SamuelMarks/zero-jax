@@ -653,6 +653,25 @@ def num_programs(axis: int) -> int:
     return 1
 
 
+def pad_ref(ref: MemoryRef | ArrayLikeSpec, shape: tuple[int, ...]) -> MemoryRef | ArrayLikeSpec:
+    """Translate ``ref`` to a zero-padded reference of ``shape`` for out-of-bounds reads.
+
+    Args:
+        ref: Input memory reference or array buffer.
+        shape: Target padded shape tuple.
+
+    Returns:
+        MemoryRef | ArrayLikeSpec: Padded memory reference or array buffer.
+    """
+    if isinstance(ref, MemoryRef):
+        return MemoryRef(inner_aval=tuple(shape), memory_space=ref.memory_space)
+    from zero_jax.numpy import asarray, pad
+
+    arr = asarray(ref)
+    pad_widths = [(0, max(0, int(target) - int(cur))) for cur, target in zip(arr.shape, shape)]
+    return pad(arr, pad_widths)
+
+
 def pallas_call(
     kernel: VariadicCallable[PyTree],
     out_shape: PyTree,
@@ -984,6 +1003,7 @@ __all__ = [
     "multiple_of",
     "next_power_of_2",
     "num_programs",
+    "pad_ref",
     "pallas_call",
     "pallas_export_experimental",
     "program_id",

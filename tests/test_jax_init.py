@@ -7,6 +7,8 @@ import zero_jax
 
 def test_devices() -> None:
     """Execute ``test_devices``."""
+    assert zero_jax.__version__ == "0.12.1"
+    assert zero_jax.__version_info__ == (0, 12, 1)
     devices = zero_jax.devices()
     assert len(devices) == 1
     assert devices[0].platform == "numpy"

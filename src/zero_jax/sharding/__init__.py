@@ -654,6 +654,18 @@ def explicit_axes(
     return f
 
 
+def is_single_device_sharding(sharding: Sharding) -> bool:
+    """Return whether ``sharding`` is a :class:`SingleDeviceSharding` instance.
+
+    Args:
+        sharding: Sharding specification to inspect.
+
+    Returns:
+        bool: ``True`` if ``sharding`` is an instance of :class:`SingleDeviceSharding`.
+    """
+    return isinstance(sharding, SingleDeviceSharding)
+
+
 def make_single_device_sharding(
     device: ConfigValue = "cpu:0",
     *,
@@ -716,6 +728,7 @@ __all__ = [
     "explicit_axes",
     "get_abstract_mesh",
     "get_mesh",
+    "is_single_device_sharding",
     "make_single_device_sharding",
     "no_collectives",
     "reshard",

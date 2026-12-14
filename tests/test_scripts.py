@@ -168,7 +168,7 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
     valid_envelope = {
         "__version__": "1.0.0",
         "framework": "jax",
-        "version": "0.12.0.1",
+        "version": "0.12.1",
         "timestamp": "2026-01-01T00:00:00Z",
         "categories": {
             "activation": [
@@ -220,7 +220,7 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
             {
                 "__version__": "1.0.0",
                 "framework": "jax",
-                "version": "0.12.0.1",
+                "version": "0.12.1",
                 "categories": {
                     "activation": [
                         {

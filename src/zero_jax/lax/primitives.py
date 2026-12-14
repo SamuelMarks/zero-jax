@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from ml_switcheroo_compiler.core.tensor import Tensor
 
 import zero_jax._compiler_proxy_ops as ops
@@ -1368,3 +1370,140 @@ def neg(x: ArrayLikeSpec) -> ArrayLikeSpec:
         The numerical negative of x.
     """
     return _wrap(ops.negative(_to_tensor(x)))
+
+
+def acospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise arc cosine divided by ``pi`` (``acos(x) / pi``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``acos(x) / pi`` in ``[0, 1]``.
+    """
+    return _wrap(ops.divide(ops.acos(_to_tensor(x)), _to_tensor(math.pi)))
+
+
+def asinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise arc sine divided by ``pi`` (``asin(x) / pi``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``asin(x) / pi`` in ``[-0.5, 0.5]``.
+    """
+    return _wrap(ops.divide(ops.asin(_to_tensor(x)), _to_tensor(math.pi)))
+
+
+def atanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise arc tangent divided by ``pi`` (``atan(x) / pi``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``atan(x) / pi`` in ``[-0.5, 0.5]``.
+    """
+    return _wrap(ops.divide(ops.atan(_to_tensor(x)), _to_tensor(math.pi)))
+
+
+def atan2pi(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise two-argument arc tangent divided by ``pi`` (``atan2(x, y) / pi``).
+
+    Args:
+        x: Numerator (y-coordinate) input array.
+        y: Denominator (x-coordinate) input array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``atan2(x, y) / pi`` in ``[-1, 1]``.
+    """
+    return _wrap(ops.divide(ops.atan2(_to_tensor(x), _to_tensor(y)), _to_tensor(math.pi)))
+
+
+def cospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise cosine of ``pi * x`` (``cos(pi * x)``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``cos(pi * x)``.
+    """
+    return _wrap(ops.cos(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
+
+
+def sinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise sine of ``pi * x`` (``sin(pi * x)``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``sin(pi * x)``.
+    """
+    return _wrap(ops.sin(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
+
+
+def tanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise tangent of ``pi * x`` (``tan(pi * x)``).
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``tan(pi * x)``.
+    """
+    return _wrap(ops.tan(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
+
+
+def exp2m1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise ``2**x - 1`` avoiding cancellation near zero.
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``2**x - 1``.
+    """
+    return _wrap(ops.expm1(ops.multiply(_to_tensor(x), _to_tensor(math.log(2.0)))))
+
+
+def log2p1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise ``log2(1 + x)`` avoiding precision loss near zero.
+
+    Args:
+        x: Input real floating-point array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``log2(1 + x)``.
+    """
+    return _wrap(ops.divide(ops.log1p(_to_tensor(x)), _to_tensor(math.log(2.0))))
+
+
+def fma(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise fused multiply-add ``a * b + c``.
+
+    Args:
+        a: First multiplicand array.
+        b: Second multiplicand array.
+        c: Addend array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``a * b + c``.
+    """
+    return _wrap(ops.add(ops.multiply(_to_tensor(a), _to_tensor(b)), _to_tensor(c)))
+
+
+def fmuladd(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+    """Compute elementwise multiply-add ``a * b + c``.
+
+    Args:
+        a: First multiplicand array.
+        b: Second multiplicand array.
+        c: Addend array.
+
+    Returns:
+        ArrayLikeSpec: Elementwise ``a * b + c``.
+    """
+    return _wrap(ops.add(ops.multiply(_to_tensor(a), _to_tensor(b)), _to_tensor(c)))

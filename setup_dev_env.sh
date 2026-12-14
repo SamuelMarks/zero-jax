@@ -3,14 +3,19 @@ set -e
 export UV_DYNAMIC_VERSIONING_BYPASS="2.2.0"
 export PDM_BUILD_SCM_VERSION="2.2.0"
 echo "Setting up local editable environment..."
-pip install "ml-switcheroo-ir @ https://github.com/SamuelMarks/ml-switcheroo-ir/releases/download/v0.0.9/ml_switcheroo_ir-0.0.9-py3-none-any.whl"
-pip install "ml-switcheroo-compiler @ https://github.com/SamuelMarks/ml-switcheroo-compiler/releases/download/v0.0.4/ml_switcheroo_compiler-0.0.4-py3-none-any.whl"
-pip install "ml-ecosystem-snapshots @ https://github.com/SamuelMarks/ml-ecosystem-snapshots/releases/download/v0.0.9/ml_ecosystem_snapshots-0.0.9-py3-none-any.whl"
-pip install --no-deps "griffelib @ git+https://github.com/SamuelMarks/griffe.git@rest#subdirectory=packages/griffelib" "griffecli @ git+https://github.com/SamuelMarks/griffe.git@rest#subdirectory=packages/griffecli" || true
+if [ -z "${VIRTUAL_ENV:-}" ] && [ ! -d ".venv" ] && command -v uv >/dev/null 2>&1; then
+  uv venv --python 3.12 --seed .venv
+fi
+PIP_BIN="pip"
+if [ -x ".venv/bin/pip" ]; then
+  PIP_BIN=".venv/bin/pip"
+fi
+"$PIP_BIN" install -r requirements.txt -r requirements-dev.txt
+grep -v '^-e ' requirements-test.txt | "$PIP_BIN" install --no-deps -r /dev/stdin
 for pkg in ../zero-chex ../zero-flax ../zero-grain ../zero-optax ../zero-orbax; do
   if [ -d "$pkg" ]; then
-    pip install --no-deps -e "$pkg"
+    "$PIP_BIN" install --no-deps -e "$pkg"
   fi
 done
-pip install -e ".[test]"
+"$PIP_BIN" install --no-deps -e .
 echo "Done!"

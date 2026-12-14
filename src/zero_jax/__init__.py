@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-__version__ = "0.4.30"
-__version_info__ = (0, 4, 30)
+__version__ = "0.12.1"
+__version_info__: tuple[int, ...] = tuple(int(part) for part in __version__.split("."))
 
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler.core import EagerMode
@@ -194,6 +194,8 @@ __all__ = [
     "NamedSharding",
     "ShapeDtypeStruct",
     "Shard",
+    "__version__",
+    "__version_info__",
     "_compiler_patches",
     "_ml_switcheroo_compiler",
     "_ops",

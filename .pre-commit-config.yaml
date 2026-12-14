@@ -3,83 +3,83 @@ repos:
     hooks:
       - id: ruff-format
         name: Ruff Format
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec ruff format .'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" exec ruff format .'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: ruff-check
         name: Ruff Check (Fix)
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec ruff check --fix .'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" exec ruff check --fix .'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: mypy
         name: Mypy Strict Type Check
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec mypy --config-file pyproject.toml src scripts tests'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" exec mypy --config-file pyproject.toml src scripts tests'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: interrogate
         name: Interrogate 100% Docstring Coverage
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec interrogate -vv -f 100 -c pyproject.toml src scripts tests'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" exec interrogate -vv -f 100 -c pyproject.toml src scripts tests'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: check-strict-typing
         name: Check Strict Typing & Zero Dunders/Getattr/Setattr
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py check_strict_typing'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_strict_typing'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: check-docstrings
         name: Check 100% AST Docstrings (Args & Returns)
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py check_docstrings'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_docstrings'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: check-allowed-imports
         name: Check Allowed Imports
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py check_allowed_imports src/zero_jax scripts tests'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_allowed_imports src/zero_jax scripts tests'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: enforce-all-list
         name: Enforce __all__ List (No append/extend)
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py enforce_all_list "$@"' --
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py enforce_all_list "$@"' --
         language: system
         types: [python]
 
       - id: check-api-parity
         name: Check API Parity against ml-ecosystem-snapshots (v0.0.9)
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py check_api_parity'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_api_parity'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: check-ops-coverage
         name: Check 100% Ops Coverage
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py check_ops_coverage'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_ops_coverage'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: pytest-coverage
         name: Run Pytest 100% Line & Branch Coverage
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src exec pytest --cov=src/zero_jax --cov=scripts --cov-branch --cov-report=term-missing --cov-fail-under=100'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec pytest --cov=src/zero_jax --cov=scripts --cov-branch --cov-report=term-missing --cov-fail-under=100'
         language: system
         types: [python]
         pass_filenames: false
 
       - id: update-badges
         name: Update Coverage Shields
-        entry: sh -c 'PATH="$PWD/.venv/bin:$PATH" exec python3 scripts/run_checks.py update_badges'
+        entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py update_badges'
         language: system
         types: [python]
         pass_filenames: false

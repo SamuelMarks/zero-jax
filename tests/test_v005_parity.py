@@ -366,3 +366,50 @@ def test_lax_and_numpy_v005_coverage() -> None:
     assert float(sp_val.item()) > 0.0
     vals, idxs = jnp.top_k(jnp.array([1.0, 5.0, 3.0]), 2)
     assert vals.tolist() == [5.0, 3.0] and idxs.tolist() == [1, 2]
+
+
+def test_jax_v0121_snapshot_parity_coverage() -> None:
+    """Verify all 13 JAX v0.12.1 snapshot parity endpoints across lax, sharding, and pallas."""
+    assert float(lax.acospi(jnp.array(0.0)).item()) == pytest.approx(0.5)
+    assert float(lax.asinpi(jnp.array(0.5)).item()) == pytest.approx(1.0 / 6.0, rel=1e-5)
+    assert float(lax.atanpi(jnp.array(1.0)).item()) == pytest.approx(0.25)
+    assert float(lax.atan2pi(jnp.array(1.0), jnp.array(1.0)).item()) == pytest.approx(0.25)
+    assert float(lax.cospi(jnp.array(0.5)).item()) == pytest.approx(0.0, abs=1e-6)
+    assert float(lax.sinpi(jnp.array(0.5)).item()) == pytest.approx(1.0, rel=1e-5)
+    assert float(lax.tanpi(jnp.array(0.25)).item()) == pytest.approx(1.0, rel=1e-5)
+    assert float(lax.exp2m1(jnp.array(3.0)).item()) == pytest.approx(7.0, rel=1e-5)
+    assert float(lax.log2p1(jnp.array(7.0)).item()) == pytest.approx(3.0, rel=1e-5)
+    assert float(lax.fma(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item()) == pytest.approx(10.0)
+    assert float(lax.fmuladd(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item()) == pytest.approx(10.0)
+
+    @jax.jit
+    def _traced_fma_sinpi(x: jax.Array) -> jax.Array:
+        """Compute traced ``fma(sinpi(x), 2.0, 1.0)``.
+
+        Args:
+            x: Scalar input array.
+
+        Returns:
+            jax.Array: Evaluated scalar output.
+        """
+        return lax.fma(lax.sinpi(x), jnp.array(2.0), jnp.array(1.0))
+
+    assert float(_traced_fma_sinpi(jnp.array(0.5)).item()) == pytest.approx(3.0, rel=1e-5)
+    grad_exp2m1 = jax.grad(lambda v: lax.exp2m1(v))(jnp.array(0.0))
+    assert float(grad_exp2m1.item()) == pytest.approx(0.6931472, rel=1e-4)
+
+    sds = sharding.make_single_device_sharding("cpu:0")
+    named_s = sharding.NamedSharding(sharding.Mesh(("cpu:0",), ("x",)), sharding.PartitionSpec("x"))
+    assert sharding.is_single_device_sharding(sds) is True
+    assert sharding.is_single_device_sharding(named_s) is False
+
+    mref = pl.MemoryRef("orig_aval", "smem")
+    padded_mref = pl.pad_ref(mref, (4, 8))
+    assert isinstance(padded_mref, pl.MemoryRef)
+    assert padded_mref.inner_aval == (4, 8)
+    assert padded_mref.memory_space == "smem"
+
+    padded_arr = pl.pad_ref(jnp.ones((2, 3)), (4, 5))
+    assert isinstance(padded_arr, jax.Array)
+    assert padded_arr.shape == (4, 5)
+    assert float(padded_arr.sum().item()) == 6.0

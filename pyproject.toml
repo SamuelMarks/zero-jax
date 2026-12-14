@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zero-jax"
-version = "0.4.30"
 description = "Zero-dependency pure Python implementation of the JAX API surface."
+readme = "README.md"
 authors = [{ name = "Samuel Marks" }]
 requires-python = ">=3.10"
 classifiers = [
@@ -22,13 +22,20 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
-dynamic = ["dependencies", "optional-dependencies"]
+dynamic = ["version", "dependencies", "optional-dependencies"]
+
+[tool.hatch.version]
+path = "src/zero_jax/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zero_jax"]
 
 [tool.hatch.metadata.hooks.requirements_txt]
 files = ["requirements.txt"]
 
 [tool.hatch.metadata.hooks.requirements_txt.optional-dependencies]
-test = ["requirements-test.txt"]
+dev = ["requirements-dev.txt"]
+test = ["requirements-dev.txt", "requirements-test.txt"]
 
 [tool.hatch.metadata]
 allow-direct-references = true

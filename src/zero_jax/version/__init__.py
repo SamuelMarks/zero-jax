@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from . import datetime, os, pathlib, subprocess
+from zero_jax import __version__, __version_info__
 
-__version__: str = "0.0.5"
-__version_info__: tuple[int, int, int] = (0, 0, 5)
+from . import datetime, os, pathlib, subprocess
 
 
 def annotations(name: str = "__future__.annotations") -> str:
