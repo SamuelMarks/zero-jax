@@ -708,6 +708,19 @@ def inline_subgraph_into_active_trace(
     return id_map
 
 
+def _is_shaped_scalar_constant(n: LogicalNode) -> bool:
+    """Check whether ``n`` is a scalar ``Constant`` carrying non-empty concrete ``shape_metadata``.
+
+    Args:
+        n: Candidate ``LogicalNode``.
+
+    Returns:
+        bool: ``True`` if ``n`` should evaluate via ``ConstantOfShape`` to preserve tensor rank.
+    """
+    sh = n.shape_metadata
+    return n.op_type == "Constant" and sh is not None and len(sh) > 0 and isinstance(n.attributes.get("value"), (int, float, builtins.bool)) and builtins.all(isinstance(d, int) and not isinstance(d, builtins.bool) for d in sh)
+
+
 def evaluate_jax_graph(
     graph: LogicalGraph | ProvenGraph[AcyclicSortedPhase],
     inputs: Mapping[str, InterpreterValue | OpValue],
@@ -723,7 +736,7 @@ def evaluate_jax_graph(
     """
     _ = as_eval_value
     raw_g = graph.graph if isinstance(graph, ProvenGraph) else graph
-    if builtins.any(bool(n.subgraphs) for n in raw_g.nodes.values()):
+    if builtins.any(builtins.bool(n.subgraphs) or _is_shaped_scalar_constant(n) for n in raw_g.nodes.values()):
         eval_g = LogicalGraph(
             name=raw_g.name,
             inputs=list(raw_g.inputs),
@@ -732,10 +745,13 @@ def evaluate_jax_graph(
             initializers=dict(raw_g.initializers),
         )
         for nid, n in raw_g.nodes.items():
+            is_shaped_const = _is_shaped_scalar_constant(n)
             merged_attrs: dict[str, AttributeValue] = {**n.attributes, **n.subgraphs} if n.subgraphs else dict(n.attributes)
+            if is_shaped_const:
+                merged_attrs["shape"] = [int(str(d)) for d in (n.shape_metadata or ())]
             eval_g.nodes[nid] = LogicalNode(
                 id=n.id,
-                op_type=n.op_type,
+                op_type="ConstantOfShape" if is_shaped_const else n.op_type,
                 domain=n.domain,
                 inputs=list(n.inputs),
                 outputs=list(n.outputs),

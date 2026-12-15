@@ -448,3 +448,42 @@ def test_wave3a_canonical_creation_and_symbolic_like_ops() -> None:
     cos_eval = evaluate_jax_graph(g_cos, {"sh": shape_buf})
     assert _eval_to_ndarray(cos_eval["cos_out"]).shape == (2, 1)
     assert float(_eval_to_ndarray(cos_eval["cos_scalar"]).item().real) == 4.0
+
+
+def test_wave3a_rank2_closure_constant_jit_and_grad() -> None:
+    """Verify rank-2 closure-captured eager constants lift to ONNX ``Constant`` + ``Reshape`` in ``jit`` and ``grad``."""
+    from zero_jax.numpy._ndarray import _flatten_nested_scalars
+
+    assert _flatten_nested_scalars([[1, 2.5], ("skip", True)]) == [1, 2.5, 1]
+
+    w_lin = jnp.array([[0.5, -0.25], [1.0, 0.75]])
+    b_lin = jnp.array([[0.1, -0.2]])
+    y_target = jnp.array([[0.25, 0.75]])
+    x_in = jnp.array([[1.0, -0.5]])
+
+    def _linear_l2(inp: ndarray) -> ndarray:
+        """Compute affine forward pass and squared L2 loss over closure-captured 2-D weights.
+
+        Args:
+            inp: Input ``(1, 2)`` array.
+
+        Returns:
+            ndarray: Scalar L2 loss.
+        """
+        diff = (jnp.matmul(inp, w_lin) + b_lin) - y_target
+        return jnp.sum(0.5 * diff * diff)
+
+    jitted_val = jax.jit(_linear_l2)(x_in)
+    eager_val = _linear_l2(x_in)
+    assert float(jitted_val.item().real) == pytest.approx(float(eager_val.item().real), abs=1e-5)
+
+    grad_x = jax.grad(_linear_l2)(x_in)
+    assert grad_x.shape == (1, 2)
+    expected_grad = jnp.matmul((jnp.matmul(x_in, w_lin) + b_lin) - y_target, jnp.transpose(w_lin))
+    assert _flatten_floats(grad_x) == pytest.approx(_flatten_floats(expected_grad), abs=1e-5)
+
+    p_out, t_out = jax.jvp(_linear_l2, (x_in,), (jnp.ones_like(x_in),))
+    assert isinstance(p_out, ndarray)
+    assert isinstance(t_out, ndarray)
+    assert float(p_out.item().real) == pytest.approx(float(eager_val.item().real), abs=1e-5)
+    assert float(t_out.item().real) == pytest.approx(sum(_flatten_floats(expected_grad)), abs=1e-5)

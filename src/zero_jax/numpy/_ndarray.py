@@ -1758,6 +1758,28 @@ class ndarray:
             yield self[i]
 
 
+def _flatten_nested_scalars(val: PyTree) -> list[int | float]:
+    """Flatten nested numeric Python sequences from ``tolist()`` into a 1-D list of numbers.
+
+    Args:
+        val: Nested sequence or scalar returned by ``tolist()``.
+
+    Returns:
+        list[int | float]: Flat 1-D list of ``int`` and ``float`` values.
+    """
+    out: list[int | float] = []
+    stack: list[PyTree] = [val]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (list, tuple)):
+            stack.extend(reversed(cur))
+        elif isinstance(cur, float):
+            out.append(float(cur))
+        elif isinstance(cur, (int, builtins.bool)):
+            out.append(int(cur))
+    return out
+
+
 def _to_tensor(x: ArrayLikeSpec | PyTree) -> Tensor:
     """Convert the input to an ml-switcheroo Tensor.
 
@@ -1777,20 +1799,44 @@ def _to_tensor(x: ArrayLikeSpec | PyTree) -> Tensor:
 
     if isinstance(x, _ml_switcheroo_compiler.Tensor):
         if _tracer.is_tracing and not isinstance(x.data, ProxyTensor):
-            # lift eager tensor as constant
+            # lift eager tensor as constant (with ONNX Reshape when rank >= 2)
             out_id = str(uuid.uuid4())
+            norm_shape = tuple(d if isinstance(d, int) else str(d) for d in x.shape)
             raw_buf = x.to_backend_array() if x.shape else None
             val_raw = raw_buf.tolist() if isinstance(raw_buf, ToListProtocol) else x.item()
-            attr_val: AttributeValue = val_raw if isinstance(val_raw, (int, float, str, bytes, builtins.bool)) or val_raw is None else str(val_raw)
-            if isinstance(val_raw, list) and all(isinstance(v, (int, float, builtins.bool)) for v in val_raw):
-                attr_val = [float(v) if isinstance(v, float) else int(v) for v in val_raw if isinstance(v, (int, float, builtins.bool))]
-            node = LogicalNode(
-                id=out_id,
-                op_type="Constant",
-                attributes={"value": attr_val},
-                shape_metadata=tuple(d if isinstance(d, int) else str(d) for d in x.shape),
-            )
-            _tracer.add_node(node)
+            if len(x.shape) >= 2:
+                flat_vals = _flatten_nested_scalars(val_raw)
+                flat_id = str(uuid.uuid4())
+                shape_ints = [d if isinstance(d, int) else 1 for d in x.shape]
+                _tracer.add_node(
+                    LogicalNode(
+                        id=flat_id,
+                        op_type="Constant",
+                        attributes={"value": flat_vals},
+                        shape_metadata=(len(flat_vals),),
+                    )
+                )
+                _tracer.add_node(
+                    LogicalNode(
+                        id=out_id,
+                        op_type="Reshape",
+                        inputs=[flat_id],
+                        attributes={"shape": shape_ints},
+                        shape_metadata=norm_shape,
+                    )
+                )
+            else:
+                attr_val: AttributeValue = val_raw if isinstance(val_raw, (int, float, str, bytes, builtins.bool)) or val_raw is None else str(val_raw)
+                if isinstance(val_raw, list) and all(isinstance(v, (int, float, builtins.bool)) for v in val_raw):
+                    attr_val = [float(v) if isinstance(v, float) else int(v) for v in val_raw if isinstance(v, (int, float, builtins.bool))]
+                _tracer.add_node(
+                    LogicalNode(
+                        id=out_id,
+                        op_type="Constant",
+                        attributes={"value": attr_val},
+                        shape_metadata=norm_shape,
+                    )
+                )
             pt = ProxyTensor(id=out_id, shape=x.shape, dtype=x.dtype.value)
             return _ml_switcheroo_compiler.Tensor(
                 data=pt,
