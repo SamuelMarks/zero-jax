@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import typing
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from ml_switcheroo_compiler.ops.registry import get_op
 
-from zero_jax._types import ArrayLike, VariadicCallable
+from zero_jax._types import ArrayLike, P, PyTree, R, call_pytree_target
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, ndarray
 
 
@@ -26,19 +26,19 @@ class OptimizeResults(typing.NamedTuple):
         nit: Number of iterations performed by the optimizer.
     """
 
-    x: ndarray
-    success: ndarray
-    status: ndarray
-    fun: ndarray
-    jac: ndarray
-    hess_inv: ndarray
-    nfev: ndarray
-    njev: ndarray
-    nit: ndarray
+    x: ndarray | int | float
+    success: ndarray | bool
+    status: ndarray | int
+    fun: ndarray | float
+    jac: ndarray | float
+    hess_inv: ndarray | float
+    nfev: ndarray | int
+    njev: ndarray | int
+    nit: ndarray | int
 
 
 def minimize(
-    fun: VariadicCallable[ArrayLike],
+    fun: Callable[P, R],
     x0: ArrayLike,
     args: tuple[ArrayLike, ...] = (),
     *,
@@ -62,18 +62,19 @@ def minimize(
     op = get_op("ScipyOptimizeMinimize")
     x0_t = _to_tensor(x0)
 
-    res = op(fun, x0_t, args, method, tol, options)
+    raw_res = call_pytree_target(op, (fun, x0_t, args, method, tol, options))
+    items: Sequence[PyTree] = raw_res if isinstance(raw_res, Sequence) else (raw_res,) * 9
 
     return OptimizeResults(
-        x=_wrap(res[0]),
-        success=_wrap(res[1]),
-        status=_wrap(res[2]),
-        fun=_wrap(res[3]),
-        jac=_wrap(res[4]),
-        hess_inv=_wrap(res[5]),
-        nfev=_wrap(res[6]),
-        njev=_wrap(res[7]),
-        nit=_wrap(res[8]),
+        x=_wrap(_to_tensor(items[0])),
+        success=_wrap(_to_tensor(items[1])),
+        status=_wrap(_to_tensor(items[2])),
+        fun=_wrap(_to_tensor(items[3])),
+        jac=_wrap(_to_tensor(items[4])),
+        hess_inv=_wrap(_to_tensor(items[5])),
+        nfev=_wrap(_to_tensor(items[6])),
+        njev=_wrap(_to_tensor(items[7])),
+        nit=_wrap(_to_tensor(items[8])),
     )
 
 

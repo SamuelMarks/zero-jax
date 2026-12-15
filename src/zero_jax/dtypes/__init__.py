@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import inspect
+
+from ml_switcheroo_compiler.core.dtype import DType as CompilerDType
 from ml_switcheroo_ir import DType
 
 from zero_jax._config_internal import config as _internal_config
-from zero_jax._types import ArrayLikeSpec, ArrayProtocol, ConfigValue, DTypeSpec, NamedProtocol
+from zero_jax._types import ArrayLikeSpec, ArrayProtocol, ConfigValue, DTypeSpec, NamedProtocol, PyTree
 
 _FLOAT_INFO: dict[str, tuple[int, float, float, float]] = {
     "bfloat16": (16, 0.0078125, -3.3895313892515355e38, 3.3895313892515355e38),
@@ -33,7 +36,7 @@ _INT_INFO: dict[str, tuple[int, int, int]] = {
 }
 
 
-def _resolve_dtype_name(dtype: ConfigValue = None) -> str:
+def _resolve_dtype_name(dtype: DTypeSpec | ConfigValue | PyTree = None) -> str:
     """Resolve a dtype-like object to its normalized lowercase string name.
 
     Args:
@@ -44,24 +47,26 @@ def _resolve_dtype_name(dtype: ConfigValue = None) -> str:
     """
     if dtype is None:
         return "float32"
-    if isinstance(dtype, DType):
+    if inspect.isfunction(dtype):
+        return dtype.__name__.lower()
+    if isinstance(dtype, (DType, CompilerDType)):
         return str(dtype.value).lower()
-    if isinstance(dtype, type) and issubclass(dtype, _ExtendedScalar):
-        return dtype.dtype_name
+    if isinstance(dtype, type):
+        if issubclass(dtype, _ExtendedScalar):
+            return str(dtype.dtype_name)
+        if dtype is float:
+            return "float32"
+        if dtype is int:
+            return "int32"
+        if dtype is bool:
+            return "bool"
+        if dtype is complex:
+            return "complex64"
+        return dtype.__name__.lower()
     if isinstance(dtype, NamedProtocol):
         return dtype.name.lower()
     if isinstance(dtype, str):
         return dtype.lower()
-    if dtype is float:
-        return "float32"
-    if dtype is int:
-        return "int32"
-    if dtype is bool:
-        return "bool"
-    if dtype is complex:
-        return "complex64"
-    if callable(dtype):
-        return dtype.__name__.lower()
     return str(dtype).lower()
 
 
@@ -163,7 +168,7 @@ class prng_key(_ExtendedScalar):
 class finfo:
     """Machine limits for floating-point types."""
 
-    def __init__(self, dtype: ConfigValue = "float32") -> None:
+    def __init__(self, dtype: DTypeSpec | ConfigValue | PyTree = "float32") -> None:
         """Initialize floating-point machine limit properties for ``dtype``.
 
         Args:
@@ -182,7 +187,7 @@ class finfo:
 class iinfo:
     """Machine limits for integer types."""
 
-    def __init__(self, int_type: ConfigValue = "int32") -> None:
+    def __init__(self, int_type: DTypeSpec | ConfigValue | PyTree = "int32") -> None:
         """Initialize integer machine limit properties for ``int_type``.
 
         Args:
@@ -274,7 +279,7 @@ def issubdtype(arg1: DTypeSpec = "float32", arg2: DTypeSpec = "float32") -> bool
     return bool(n1 in complex_types and n2 in ("complexfloating", "inexact", "number", "generic"))
 
 
-def result_type(*args: ArrayLikeSpec) -> str:
+def result_type(*args: ArrayLikeSpec | DTypeSpec | PyTree) -> str:
     """Determine the promoted JAX dtype string for a sequence of values or dtypes.
 
     Args:
@@ -302,7 +307,7 @@ def result_type(*args: ArrayLikeSpec) -> str:
     return rank_order[best_idx]
 
 
-def scalar_type_of(x: ArrayLikeSpec = 0.0) -> type[bool | int | float | complex]:
+def scalar_type_of(x: ArrayLikeSpec | DTypeSpec | PyTree = 0.0) -> type[bool | int | float | complex]:
     """Return the Python scalar type associated with a JAX value or dtype.
 
     Args:

@@ -82,7 +82,7 @@ class RegularGridInterpolator:
         for d, g in enumerate(self.grid):
             coord = asarray(q_coords[d], dtype=val_dtype)
             g_arr = asarray(g, dtype=val_dtype)
-            n = int(g_arr.shape[0])
+            n = g_arr.shape[0] if isinstance(g_arr.shape[0], int) else int(str(g_arr.shape[0]))
             g_min = g_arr[0]
             g_max = g_arr[-1]
             oob = oob | (coord < g_min) | (coord > g_max)
@@ -93,15 +93,37 @@ class RegularGridInterpolator:
         if self.bounds_error and bool(_any(oob)):
             raise ValueError("One of the requested xi is out of bounds in RegularGridInterpolator.")
 
+        def _grid_len(ax: int) -> int:
+            """Extract concrete integer length of ``self.grid[ax]``.
+
+            Args:
+                ax: Grid axis index.
+
+            Returns:
+                int: Grid axis size.
+            """
+            raw_g = self.grid[ax].shape[0]
+            return raw_g if isinstance(raw_g, int) else 1
+
         if eff_method == "nearest":
-            idx_tuple = tuple(asarray(clip(_round(pos_list[d]), 0.0, float(max(self.grid[d].shape[0] - 1, 0))), dtype=int32) for d in range(ndim))
+            idx_tuple = tuple(
+                asarray(
+                    clip(
+                        _round(pos_list[d]),
+                        0.0,
+                        float(max(_grid_len(d) - 1, 0)),
+                    ),
+                    dtype=int32,
+                )
+                for d in range(ndim)
+            )
             res = self.values[idx_tuple] if ndim > 1 else self.values[idx_tuple[0]]
         else:
             idx0_list: list[ndarray] = []
             idx1_list: list[ndarray] = []
             frac_list: list[ndarray] = []
             for d in range(ndim):
-                n = self.grid[d].shape[0]
+                n = _grid_len(d)
                 i0 = asarray(minimum(maximum(floor(pos_list[d]), 0.0), float(max(n - 2, 0))), dtype=int32)
                 i1 = minimum(i0 + 1, max(n - 1, 0))
                 f = pos_list[d] - asarray(i0, dtype=val_dtype)

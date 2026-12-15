@@ -5,9 +5,20 @@ from __future__ import annotations
 import dataclasses
 import functools
 import operator
+import typing
+from collections.abc import Callable, Iterable, Sequence
+from typing import TypeVar
 
 from zero_jax._algebra.errors import PyTreeStructureFault, to_jax_exception
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import (
+    ComparableProtocol,
+    P,
+    PyTree,
+    R,
+    VariadicCallable,
+    as_variadic_callable,
+    invoke_pytree_callable,
+)
 
 from .pytree import (
     DictKey,
@@ -30,11 +41,14 @@ from .pytree import (
     tree_unflatten,
 )
 
+_RegT = TypeVar("_RegT")
+_AccumT = TypeVar("_AccumT", bound=PyTree)
+
 
 class Partial:
     """A version of ``functools.partial`` that is a registered PyTree node."""
 
-    def __init__(self, func: ArrayLikeSpec, *args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> None:
+    def __init__(self, func: Callable[P, R], *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize ``Partial``.
 
         Args:
@@ -42,11 +56,12 @@ class Partial:
             *args: Bound positional arguments (treated as PyTree children).
             **kwargs: Bound keyword arguments (treated as PyTree children).
         """
-        self.func = func
-        self.args = args
-        self.kwargs = kwargs
+        self.func: VariadicCallable[PyTree] = as_variadic_callable(func)
+        self._raw_func: ComparableProtocol = func
+        self.args: tuple[PyTree, ...] = args
+        self.kwargs: dict[str, PyTree] = dict(kwargs)
 
-    def __call__(self, *args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+    def __call__(self, *args: PyTree, **kwargs: PyTree) -> PyTree:
         """Invoke ``self.func`` with bound and call-time arguments.
 
         Args:
@@ -54,13 +69,13 @@ class Partial:
             **kwargs: Additional keyword arguments.
 
         Returns:
-            ArrayLikeSpec: Result of calling ``self.func``.
+            PyTree: Result of calling ``self.func``.
         """
         kw = dict(self.kwargs)
         kw.update(kwargs)
         return self.func(*(self.args + args), **kw)
 
-    def __eq__(self, other: ConfigValue) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Compare two ``Partial`` instances.
 
         Args:
@@ -69,17 +84,37 @@ class Partial:
         Returns:
             bool: ``True`` if function, args, and kwargs match.
         """
-        return isinstance(other, Partial) and self.func == other.func and self.args == other.args and self.kwargs == other.kwargs
+        return isinstance(other, Partial) and bool(self._raw_func == other._raw_func or self.func == other._raw_func or self._raw_func == other.func) and bool(self.args == other.args) and bool(self.kwargs == other.kwargs)
+
+
+def _unflatten_partial(func: ComparableProtocol, children: list[PyTree]) -> Partial:
+    """Reconstruct a :class:`Partial` instance from its flattened args, kwargs, and callable.
+
+    Args:
+        func: Original wrapped callable.
+        children: Two-element list ``[pos_args, kw_args]``.
+
+    Returns:
+        Partial: Reconstructed ``Partial`` instance.
+    """
+    raw_pos = children[0] if len(children) > 0 else ()
+    raw_kw = children[1] if len(children) > 1 else {}
+    pos_tuple = tuple(raw_pos) if isinstance(raw_pos, (tuple, list)) else ()
+    kw_dict: dict[str, PyTree] = {str(k): v for k, v in raw_kw.items()} if isinstance(raw_kw, dict) else {}
+    callable_fn: VariadicCallable[PyTree] = as_variadic_callable(func) if callable(func) else as_variadic_callable(lambda *a, **k: None)
+    inst = Partial(callable_fn, *pos_tuple, **kw_dict)
+    inst._raw_func = func
+    return inst
 
 
 register_pytree_node(
     Partial,
-    lambda p: ((p.args, p.kwargs), p.func),
-    lambda func, children: Partial(func, *children[0], **children[1]),
+    lambda p: ((p.args, p.kwargs), p._raw_func),
+    _unflatten_partial,
 )
 
 
-def all_leaves(iterable: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> bool:
+def all_leaves(iterable: Iterable[PyTree], is_leaf: Callable[[PyTree], bool] | None = None) -> bool:
     """Test whether all elements in the given iterable are PyTree leaves.
 
     Args:
@@ -96,7 +131,7 @@ def all_leaves(iterable: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> bool:
     return True
 
 
-def build_tree(treedef: PyTreeDef, xs: ArrayLikeSpec) -> ArrayLikeSpec:
+def build_tree(treedef: PyTreeDef, xs: PyTree) -> PyTree:
     """Reconstruct a PyTree from ``treedef`` and nested iterable ``xs``.
 
     Args:
@@ -104,7 +139,7 @@ def build_tree(treedef: PyTreeDef, xs: ArrayLikeSpec) -> ArrayLikeSpec:
         xs: Sequence of leaf or child values.
 
     Returns:
-        ArrayLikeSpec: Reconstructed PyTree.
+        PyTree: Reconstructed PyTree.
     """
     flat_leaves, _ = tree_flatten(xs)
     return tree_unflatten(treedef, flat_leaves)
@@ -117,11 +152,11 @@ class _DefaultRegistry:
 default_registry = _DefaultRegistry()
 
 
-def keystr(keys: ArrayLikeSpec, *, simple: bool = False, separator: str = "") -> str:
+def keystr(keys: PyTree, *, simple: bool = False, separator: str = "") -> str:
     """Format a key path tuple into a human-readable string.
 
     Args:
-        keys: Sequence of key entries (`DictKey`, `SequenceKey`, `GetAttrKey`, `FlattenedIndexKey`).
+        keys: Sequence of key entries (``DictKey``, ``SequenceKey``, ``GetAttrKey``, ``FlattenedIndexKey``).
         simple: Whether to use simplified key formatting.
         separator: Optional separator between path components.
 
@@ -148,10 +183,10 @@ def keystr(keys: ArrayLikeSpec, *, simple: bool = False, separator: str = "") ->
 
 
 def register_dataclass(
-    nodetype: type,
-    data_fields: ArrayLikeSpec = None,
-    meta_fields: ArrayLikeSpec = None,
-) -> type:
+    nodetype: _RegT,
+    data_fields: Sequence[str] | None = None,
+    meta_fields: Sequence[str] | None = None,
+) -> _RegT:
     """Register a dataclass type as a PyTree node with specified data and metadata fields.
 
     Args:
@@ -160,29 +195,43 @@ def register_dataclass(
         meta_fields: Optional sequence of field names containing static metadata.
 
     Returns:
-        type: The registered ``nodetype``.
+        _RegT: The registered ``nodetype``.
     """
+    dc_fields: list[str] = [f.name for f in dataclasses.fields(nodetype)] if dataclasses.is_dataclass(nodetype) else []
     if not isinstance(nodetype, type):
         return nodetype
 
-    dc_fields = [f.name for f in dataclasses.fields(nodetype)] if dataclasses.is_dataclass(nodetype) else []
-    resolved_data = list(data_fields) if data_fields is not None else dc_fields
-    resolved_meta = list(meta_fields) if meta_fields is not None else []
+    target_cls: type[ComparableProtocol] = nodetype
+    resolved_data: list[str] = list(data_fields) if data_fields is not None else dc_fields
+    resolved_meta: list[str] = list(meta_fields) if meta_fields is not None else []
 
-    def _flatten_with_keys(obj: ArrayLikeSpec) -> tuple[list[tuple[GetAttrKey, ArrayLikeSpec]], tuple[tuple[str, ArrayLikeSpec], ...]]:
+    def _read_attr(instance: ComparableProtocol, field_name: str) -> PyTree:
+        """Read ``field_name`` from ``instance`` with strict PyTree return typing.
+
+        Args:
+            instance: Dataclass instance.
+            field_name: Attribute name.
+
+        Returns:
+            PyTree: Field value.
+        """
+        val: PyTree = operator.attrgetter(field_name)(instance)
+        return val
+
+    def _flatten_with_keys(obj: ComparableProtocol) -> tuple[list[tuple[GetAttrKey, PyTree]], tuple[tuple[str, PyTree], ...]]:
         """Flatten dataclass instance with ``GetAttrKey`` entries.
 
         Args:
             obj: Dataclass instance.
 
         Returns:
-            tuple[list[tuple[GetAttrKey, ArrayLikeSpec]], tuple[tuple[str, ArrayLikeSpec], ...]]: Keyed children and static metadata.
+            tuple[list[tuple[GetAttrKey, PyTree]], tuple[tuple[str, PyTree], ...]]: Keyed children and static metadata.
         """
-        key_children = [(GetAttrKey(f), operator.attrgetter(f)(obj)) for f in resolved_data]
-        meta = tuple((f, operator.attrgetter(f)(obj)) for f in resolved_meta)
+        key_children = [(GetAttrKey(f), _read_attr(obj, f)) for f in resolved_data]
+        meta = tuple((f, _read_attr(obj, f)) for f in resolved_meta)
         return key_children, meta
 
-    def _unflatten(meta: tuple[tuple[str, ArrayLikeSpec], ...], children: list[ArrayLikeSpec]) -> ArrayLikeSpec:
+    def _unflatten(meta: tuple[tuple[str, PyTree], ...], children: list[PyTree]) -> ComparableProtocol:
         """Reconstruct dataclass instance from static metadata and dynamic children.
 
         Args:
@@ -190,35 +239,37 @@ def register_dataclass(
             children: Dynamic field values.
 
         Returns:
-            ArrayLikeSpec: Reconstructed dataclass instance.
+            ComparableProtocol: Reconstructed dataclass instance.
         """
-        kwargs: dict[str, ArrayLikeSpec] = dict(meta)
+        kwargs: dict[str, PyTree] = dict(meta)
         for f, val in zip(resolved_data, children):
             kwargs[f] = val
-        return nodetype(**kwargs)
+        inst: ComparableProtocol = invoke_pytree_callable(target_cls, (), kwargs)
+        return inst
 
-    register_pytree_with_keys(nodetype, _flatten_with_keys, _unflatten)
+    register_pytree_with_keys(target_cls, _flatten_with_keys, _unflatten)
     return nodetype
 
 
-def register_static(cls: type) -> type:
+def register_static(cls: _RegT) -> _RegT:
     """Register ``cls`` as a static PyTree node with zero leaves.
 
     Args:
         cls: Class to register as static.
 
     Returns:
-        type: The registered class ``cls``.
+        _RegT: The registered class ``cls``.
     """
     if isinstance(cls, type):
-        register_pytree_node(cls, lambda obj: ((), obj), lambda obj, _: obj)
+        target_cls: type[ComparableProtocol] = cls
+        register_pytree_node(target_cls, lambda obj: ((), obj), lambda obj, _: obj)
     return cls
 
 
 def tree_leaves_with_path(
-    tree: ArrayLikeSpec,
-    is_leaf: ArrayLikeSpec = None,
-) -> list[tuple[tuple[ArrayLikeSpec, ...], ArrayLikeSpec]]:
+    tree: PyTree,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> list[tuple[tuple[PyTree, ...], PyTree]]:
     """Return a list of ``(key_path, leaf)`` pairs for all leaves in ``tree``.
 
     Args:
@@ -226,17 +277,17 @@ def tree_leaves_with_path(
         is_leaf: Optional leaf predicate.
 
     Returns:
-        list[tuple[tuple[ArrayLikeSpec, ...], ArrayLikeSpec]]: Path-leaf pairs.
+        list[tuple[tuple[PyTree, ...], PyTree]]: Path-leaf pairs.
     """
     return tree_flatten_with_path(tree, is_leaf=is_leaf)[0]
 
 
 def tree_map_with_path(
-    f: ArrayLikeSpec,
-    tree: ArrayLikeSpec,
-    *rest: ArrayLikeSpec,
-    is_leaf: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    f: Callable[P, R],
+    tree: PyTree,
+    *rest: PyTree,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> PyTree:
     """Map a function ``f(key_path, leaf, *rest_leaves)`` over a PyTree.
 
     Args:
@@ -246,23 +297,45 @@ def tree_map_with_path(
         is_leaf: Optional leaf predicate.
 
     Returns:
-        ArrayLikeSpec: Mapped PyTree.
+        PyTree: Mapped PyTree.
     """
+    var_f = as_variadic_callable(f)
     leaves, treedef = tree_flatten_with_path(tree, is_leaf=is_leaf)
     if not rest:
-        new_leaves = [f(path, leaf) for path, leaf in leaves]
+        new_leaves: list[PyTree] = [var_f(path, leaf) for path, leaf in leaves]
     else:
         rest_leaves = [tree_flatten(r, is_leaf=is_leaf)[0] for r in rest]
-        new_leaves = [f(path, leaf, *[rl[i] for rl in rest_leaves]) for i, (path, leaf) in enumerate(leaves)]
+        new_leaves = [var_f(path, leaf, *[rl[i] for rl in rest_leaves]) for i, (path, leaf) in enumerate(leaves)]
     return tree_unflatten(treedef, new_leaves)
 
 
+@typing.overload
 def tree_reduce(
-    f: ArrayLikeSpec,
-    tree: ArrayLikeSpec,
-    initializer: ArrayLikeSpec = None,
-    is_leaf: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    f: Callable[[_AccumT, PyTree], _AccumT],
+    tree: PyTree,
+    initializer: _AccumT,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> _AccumT:
+    """Reduce a binary function ``f`` over the leaves of ``tree`` with an explicit ``initializer``.
+
+    Args:
+        f: Binary reduction function ``f(accum, leaf)``.
+        tree: PyTree to reduce.
+        initializer: Initial accumulator value.
+        is_leaf: Optional leaf predicate.
+
+    Returns:
+        _AccumT: Reduced result.
+    """
+
+
+@typing.overload
+def tree_reduce(
+    f: Callable[P, R],
+    tree: PyTree,
+    initializer: PyTree = None,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> PyTree:
     """Reduce a binary function ``f`` over the leaves of ``tree``.
 
     Args:
@@ -272,19 +345,53 @@ def tree_reduce(
         is_leaf: Optional leaf predicate.
 
     Returns:
-        ArrayLikeSpec: Reduced result.
+        PyTree: Reduced result.
     """
+
+
+def tree_reduce(
+    f: Callable[P, R],
+    tree: PyTree,
+    initializer: PyTree = None,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> PyTree:
+    """Reduce a binary function ``f`` over the leaves of ``tree``.
+
+    Args:
+        f: Binary reduction function ``f(accum, leaf)``.
+        tree: PyTree to reduce.
+        initializer: Optional initial accumulator value.
+        is_leaf: Optional leaf predicate.
+
+    Returns:
+        PyTree: Reduced result.
+    """
+    var_f = as_variadic_callable(f)
+
+    def _step(acc: PyTree, leaf: PyTree) -> PyTree:
+        """Apply binary step ``f(acc, leaf)``.
+
+        Args:
+            acc: Running accumulator.
+            leaf: Current leaf value.
+
+        Returns:
+            PyTree: Updated accumulator.
+        """
+        res: PyTree = var_f(acc, leaf)
+        return res
+
     leaves = tree_leaves(tree, is_leaf=is_leaf)
     if initializer is None:
-        return functools.reduce(f, leaves)
-    return functools.reduce(f, leaves, initializer)
+        return functools.reduce(_step, leaves)
+    return functools.reduce(_step, leaves, initializer)
 
 
 def tree_transpose(
     outer_treedef: PyTreeDef,
     inner_treedef: PyTreeDef,
-    pytree_to_transpose: ArrayLikeSpec,
-) -> ArrayLikeSpec:
+    pytree_to_transpose: PyTree,
+) -> PyTree:
     """Transpose a nested PyTree having structure ``outer_treedef`` of ``inner_treedef`` into ``inner_treedef`` of ``outer_treedef``.
 
     Args:
@@ -293,7 +400,7 @@ def tree_transpose(
         pytree_to_transpose: Nested PyTree to transpose.
 
     Returns:
-        ArrayLikeSpec: Transposed PyTree.
+        PyTree: Transposed PyTree.
 
     Raises:
         ValueError: If leaf count does not match ``outer_treedef.num_leaves * inner_treedef.num_leaves``.
@@ -311,12 +418,12 @@ def tree_transpose(
             )
         )
 
-    transposed_leaves = []
+    transposed_leaves: list[PyTree] = []
     for i in range(num_inner):
         for j in range(num_outer):
             transposed_leaves.append(leaves[j * num_inner + i])
 
-    inner_leaves_reconstructed = []
+    inner_leaves_reconstructed: list[PyTree] = []
     for i in range(num_inner):
         outer_leaves = transposed_leaves[i * num_outer : (i + 1) * num_outer]
         inner_leaves_reconstructed.append(tree_unflatten(outer_treedef, outer_leaves))
@@ -348,7 +455,7 @@ def treedef_is_leaf(treedef: PyTreeDef) -> bool:
     return not treedef.children_defs and treedef.node_type is type(None)
 
 
-def treedef_tuple(treedefs: ArrayLikeSpec) -> PyTreeDef:
+def treedef_tuple(treedefs: Iterable[PyTreeDef]) -> PyTreeDef:
     """Combine a sequence of ``PyTreeDef`` objects into a tuple ``PyTreeDef``.
 
     Args:
@@ -368,6 +475,7 @@ __all__ = [
     "SequenceKey",
     "_DefaultRegistry",
     "_flatten_with_path_recursive",
+    "_unflatten_partial",
     "all_leaves",
     "build_tree",
     "default_registry",

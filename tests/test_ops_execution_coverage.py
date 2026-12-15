@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 import zero_jax
@@ -25,7 +28,7 @@ import zero_jax.numpy as jnp
 import zero_jax.random as random
 import zero_jax.scipy.linalg as jsp_linalg
 import zero_jax.tree_util as tree_util
-from zero_jax._types import StatefulProtocol
+from zero_jax._types import ArrayProtocol, StatefulProtocol, call_pytree_target
 from zero_jax.flatten_util import ravel_pytree
 
 
@@ -61,16 +64,37 @@ def test_all_ops_executed() -> None:
 
 def test_api_ad_and_misc_and_transformations_branches() -> None:
     """Cover all remaining branches in zero_jax.api (ad, misc, transformations)."""
-    fn = lambda x: x * 2.0
+
+    def fn(x: float) -> float:
+        """Double scalar ``x``.
+
+        Args:
+            x: Input float.
+
+        Returns:
+            float: ``2.0 * x``.
+        """
+        return x * 2.0
+
+    def sq_fn(x: float) -> float:
+        """Square scalar ``x``.
+
+        Args:
+            x: Input float.
+
+        Returns:
+            float: ``x * x``.
+        """
+        return x * x
 
     # ad.py wrappers
     j_fn = zero_jax.jacobian(fn)
     assert j_fn(3.0).shape == ()
-    h_fn = zero_jax.hessian(lambda x: x * x)
+    h_fn = zero_jax.hessian(sq_fn)
     assert h_fn(3.0).shape == ()
 
     _, vjp_fn = zero_jax.vjp(fn, 3.0)
-    assert vjp_fn(1.0) == (2.0,)
+    assert vjp_fn(1.0)[0].item() == 2.0
 
     _, lin_fn = zero_jax.linearize(fn, 3.0)
     assert lin_fn(4.0) == 8.0
@@ -152,9 +176,9 @@ def test_experimental_export_extend_and_flatten_util() -> None:
     earr = exp_mod.EArray(1)
     assert earr.shape == ()
     with exp_mod.enable_x64(True):
-        assert _zcfg.jax_enable_x64 is True
+        assert bool(_zcfg.read("jax_enable_x64")) is True
     with exp_mod.disable_x64():
-        assert _zcfg.jax_enable_x64 is False
+        assert bool(_zcfg.read("jax_enable_x64")) is False
     assert exp_mod.io_callback(lambda x: x + 1, None, 4) == 5
 
     # compilation_cache
@@ -167,12 +191,12 @@ def test_experimental_export_extend_and_flatten_util() -> None:
 
     # x64_context
     with x64_ctx.enable_x64(True):
-        assert _zcfg.jax_enable_x64 is True
+        assert bool(_zcfg.read("jax_enable_x64")) is True
     with x64_ctx.disable_x64():
-        assert _zcfg.jax_enable_x64 is False
+        assert bool(_zcfg.read("jax_enable_x64")) is False
 
     @x64_ctx.contextmanager
-    def _dummy_cm() -> zero_jax._types.PyTree:
+    def _dummy_cm() -> Iterator[int]:
         """Dummy generator for contextmanager test.
 
         Yields:
@@ -297,7 +321,10 @@ def test_lax_nn_random_scipy_tree_util_branches() -> None:
     tree_util.register_pytree_node(
         _CustomNode,
         lambda n: ((n.x, n.y), "meta"),
-        lambda meta, children: _CustomNode(children[0], children[1]),
+        lambda meta, children: _CustomNode(
+            int(children[0]) if isinstance(children[0], int) else 0,
+            int(children[1]) if isinstance(children[1], int) else 0,
+        ),
     )
     cn = _CustomNode(3, 4)
     leaves, cdef = tree_util.tree_flatten(cn)
@@ -447,8 +474,8 @@ def test_numpy_constants_fft_linalg_and_lax_numpy_branches() -> None:
     assert jnp.partition(jnp.array([3, 1, 2]), 1).shape == (3,)
     assert jnp.array_equal(jnp.array([1.0, float("nan")]), jnp.array([1.0, float("nan")]), equal_nan=True) is True
     assert jnp.var(jnp.array([1.0, 2.0, 3.0]), ddof=1) == 1.0
-    assert int(jnp.uint(3).item()) == 3
-    assert int(jnp.uint4(3).item()) == 3
+    assert int(jnp.uint(3).item().real) == 3
+    assert int(jnp.uint4(3).item().real) == 3
     assert jnp.average(jnp.array([1.0, 2.0]), weights=jnp.array([1.0, 1.0])) == 1.5
     frac, integ = jnp.modf(jnp.array([1.5, 2.5]))
     assert frac.shape == (2,) and integ.shape == (2,)
@@ -462,7 +489,8 @@ def test_numpy_constants_fft_linalg_and_lax_numpy_branches() -> None:
     assert _safe_bool(True) is True
     assert len(jnp.unravel_index(2, (2, 2))) == 2
     vec_fn = jnp.vectorize(lambda x: x + 1, excluded={1})
-    assert vec_fn(jnp.array([1, 2])).shape == (2,)
+    vec_out = vec_fn(jnp.array([1, 2]))
+    assert isinstance(vec_out, jnp.ndarray) and vec_out.shape == (2,)
     vec_tuple_fn = jnp.vectorize(lambda x: (x, x + 1))
     assert len(vec_tuple_fn(jnp.array([1, 2]))) == 2
     with pytest.raises(TypeError):
@@ -497,8 +525,8 @@ def test_config_internal_mock_p_and_ndarray_methods_coverage() -> None:
     del os.environ["_ZERO_JAX_TEST_STR"]
 
     with cfg_int.enable_x64(True):
-        assert cfg_int.config.jax_enable_x64 is True
-    assert cfg_int.config.jax_enable_x64 is False
+        assert bool(cfg_int.config.read("jax_enable_x64")) is True
+    assert bool(cfg_int.config.read("jax_enable_x64")) is False
 
     with cfg_int.default_device("cpu:0"):
         assert cfg_int.config.read("jax_default_device") == "cpu:0"
@@ -580,8 +608,7 @@ def test_config_internal_mock_p_and_ndarray_methods_coverage() -> None:
     mixed = _WithMixedAttrs()
     assert mixed(2.0) == 2.0
     zero_jax.closure_convert(mixed)
-    non_fn: zero_jax._types.VariadicCallable[zero_jax._types.PyTree] = 123
-    zero_jax.closure_convert(non_fn)
+    call_pytree_target(zero_jax.closure_convert, (123,))
 
     # stop_gradient with non-proxy leaf during tracing
     from ml_switcheroo_compiler.tracing.state import global_tracing_state as _tracer
@@ -597,7 +624,7 @@ def test_config_internal_mock_p_and_ndarray_methods_coverage() -> None:
     assert zero_jax.api.misc.getattr_safe_dict(jnp.array(1.0)) != {}
 
 
-def test_extended_numpy_linalg_fft_and_window_branches(tmp_path: zero_jax._types.ConfigValue) -> None:
+def test_extended_numpy_linalg_fft_and_window_branches(tmp_path: Path) -> None:
     """Cover newly implemented numpy window, histogram, creation, bitwise, linalg, and fft branches.
 
     Args:
@@ -608,11 +635,14 @@ def test_extended_numpy_linalg_fft_and_window_branches(tmp_path: zero_jax._types
     assert arr.sum(initial=1.0, dtype="float32") == 7.0
     assert arr.mean(where=mask, dtype="float32") == 2.0
     assert arr.min(where=mask, initial=5.0) == 1.0
-    assert str(arr.to_backend_array(dtype="int32").dtype) == "int32"
-    assert str(arr.to_numpy(dtype="int32").dtype) == "int32"
+    buf_i32 = arr.to_backend_array(dtype="int32")
+    np_i32 = arr.to_numpy(dtype="int32")
+    assert isinstance(buf_i32, ArrayProtocol) and str(buf_i32.dtype) == "int32"
+    assert isinstance(np_i32, ArrayProtocol) and str(np_i32.dtype) == "int32"
     import ml_switcheroo_compiler.ops as _compiler_ops
+    from ml_switcheroo_compiler.core.dtype import DType as _CompDType
 
-    assert str(_compiler_ops.array(arr, dtype="int32").dtype.value) == "int32"
+    assert str(_compiler_ops.array(arr._tensor, dtype=_CompDType("int32")).dtype.value) == "int32"
 
     i_arr = jnp.array([1, 2], dtype="int32")
     b_arr = jnp.array([True, False])
@@ -656,7 +686,7 @@ def test_extended_numpy_linalg_fft_and_window_branches(tmp_path: zero_jax._types
         jnp.fromfile(str(tmp_path / "nonexistent.bin"))
 
     with pytest.raises(TypeError):
-        jnp.fromfunction(None, (2,))
+        call_pytree_target(jnp.fromfunction, (None, (2,)))
     assert (arr % 2.0).shape == (3,)
     assert (10.0 % arr).shape == (3,)
     assert jnp.fromiter([1.0, 2.0, 3.0], dtype="float32", count=2).shape == (2,)
@@ -866,8 +896,10 @@ def test_scipy_special_stats_and_submodules_execution() -> None:
     assert sp_mod.signal.fftconvolve(x, x).shape == (3,)
     assert sp_mod.signal.fftconvolve(m2, m2).shape == (3, 3)
     _f_s, _t_s, zxx = sp_mod.signal.stft(jnp.ones((16,)), nperseg=4)
-    assert zxx.shape[0] > 0
-    assert sp_mod.signal.istft(zxx, nperseg=4)[1].shape[0] > 0
+    zxx_d0 = zxx.shape[0]
+    istft_d0 = sp_mod.signal.istft(zxx, nperseg=4)[1].shape[0]
+    assert isinstance(zxx_d0, int) and zxx_d0 > 0
+    assert isinstance(istft_d0, int) and istft_d0 > 0
     assert len(sp_mod.signal.welch(jnp.ones((16,)))) == 2
 
     lin_op = sp_mod.sparse.linalg.LinearOperator((2, 2), matvec=lambda v: v * 2.0)

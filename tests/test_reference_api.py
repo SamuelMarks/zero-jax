@@ -41,14 +41,14 @@ def test_api_grad(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def f_z(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f_z(x: zjax.Array) -> zjax.Array:
         """Compute ``sum(x * x)``.
 
         Args:
             x: Input array.
 
         Returns:
-            ArrayLikeSpec: Scalar sum of squares.
+            zjax.Array: Scalar sum of squares.
         """
         return jnp_zero.sum(x * x)
 
@@ -65,14 +65,14 @@ def test_api_value_and_grad(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def f_z(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f_z(x: zjax.Array) -> zjax.Array:
         """Compute ``sum(x * x)``.
 
         Args:
             x: Input array.
 
         Returns:
-            ArrayLikeSpec: Scalar sum of squares.
+            zjax.Array: Scalar sum of squares.
         """
         return jnp_zero.sum(x * x)
 
@@ -91,14 +91,14 @@ def test_api_vmap(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: zjax.Array) -> zjax.Array:
         """Add ``1.0`` to input ``x``.
 
         Args:
             x: Input element.
 
         Returns:
-            ArrayLikeSpec: Incremented value.
+            zjax.Array: Incremented value.
         """
         return x + 1.0
 
@@ -122,14 +122,14 @@ def test_api_pmap(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: zjax.Array) -> zjax.Array:
         """Add ``1.0`` to input ``x``.
 
         Args:
             x: Input slice.
 
         Returns:
-            ArrayLikeSpec: Incremented slice.
+            zjax.Array: Incremented slice.
         """
         return x + 1.0
 
@@ -142,14 +142,14 @@ def test_api_pmap(check_allclose: VariadicCallable[None]) -> None:
 def test_api_eval_shape() -> None:
     """Verify ``zero_jax.eval_shape`` infers the expected output shape."""
 
-    def f_z(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f_z(x: zjax.Array) -> zjax.Array:
         """Compute ``sin(x)``.
 
         Args:
             x: Input array.
 
         Returns:
-            ArrayLikeSpec: Sine array.
+            zjax.Array: Sine array.
         """
         return jnp_zero.sin(x)
 

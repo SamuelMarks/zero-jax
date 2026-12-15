@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from ml_switcheroo_ir import Monoid, NonEmpty
 from ml_switcheroo_ir.typeclasses import tuple_monoid
 
 from zero_jax._algebra.errors import CheckifyAssertionFault
-from zero_jax._types import ArrayLikeSpec, ConfigValue, VariadicCallable
+from zero_jax._types import ArrayLikeSpec, ComparableProtocol, ConfigValue, P, R
 
 _CHECKIFY_LOG_MONOID: Monoid[tuple[str, ...]] = tuple_monoid()
 
@@ -64,7 +64,7 @@ class Error:
         if fault is not None:
             raise JaxRuntimeError(fault.messages.head)
 
-    def __eq__(self, other: ConfigValue) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Allow ``err == None`` and ``Error`` equality comparisons.
 
         Args:
@@ -119,9 +119,9 @@ def _resolve_category_label(errors: ErrorCategory | frozenset[ErrorCategory] | N
 
 
 def checkify(
-    fn: VariadicCallable[ArrayLikeSpec],
+    fn: Callable[P, R],
     errors: ErrorCategory | frozenset[ErrorCategory] | None = None,
-) -> VariadicCallable[tuple[Error | None, ArrayLikeSpec]]:
+) -> Callable[P, tuple[Error | None, R]]:
     """Transform a function to functionalize runtime assertions and return ``(error, output)``.
 
     Args:
@@ -129,11 +129,11 @@ def checkify(
         errors: Optional error category or set of categories to check.
 
     Returns:
-        VariadicCallable[tuple[Error | None, ArrayLikeSpec]]: Transformed function returning ``(error, output)``.
+        Callable[P, tuple[Error | None, R]]: Transformed function returning ``(error, output)``.
     """
     category_label = _resolve_category_label(errors)
 
-    def wrapper(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> tuple[Error | None, ArrayLikeSpec]:
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> tuple[Error | None, R]:
         """Execute ``fn`` while monoidally accumulating any ``check`` assertion failures.
 
         Args:
@@ -141,7 +141,7 @@ def checkify(
             **kwargs: Keyword arguments to pass to ``fn``.
 
         Returns:
-            tuple[Error | None, ArrayLikeSpec]: ``(None, result)`` if no errors occurred, else ``(Error, result)``.
+            tuple[Error | None, R]: ``(None, result)`` if no errors occurred, else ``(Error, result)``.
         """
         _ACTIVE_ERROR_LOG.append(_CHECKIFY_LOG_MONOID.empty())
         try:

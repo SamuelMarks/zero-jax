@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from ml_switcheroo_compiler.contracts import (
@@ -25,9 +25,7 @@ from ml_switcheroo_compiler.core.errors import (
     InvariantViolationFault,
 )
 from ml_switcheroo_compiler.core.tensor import Tensor
-from ml_switcheroo_compiler.ops import add as _compiler_add
 from ml_switcheroo_compiler.ops import array as _compiler_array
-from ml_switcheroo_compiler.ops import matmul as _compiler_matmul
 from ml_switcheroo_ir import (
     Codec,
     CodecError,
@@ -39,8 +37,11 @@ from ml_switcheroo_ir import (
     Validation,
 )
 
+from zero_jax._proxy._canonical import c_add as _compiler_add
+from zero_jax._proxy._canonical import c_matmul as _compiler_matmul
+from zero_jax._types import ArrayLikeSpec, ComparableProtocol, CustomStateMappingProtocol, OpValue, P, PyTree, as_variadic_callable
 from zero_jax.api.core import Device
-from zero_jax.numpy.lax_numpy import ndarray
+from zero_jax.numpy.lax_numpy import _to_tensor, ndarray
 from zero_jax.random.prng import split as _prng_split
 
 _CANONICAL_DTYPE_MAP: dict[str, CompilerDType] = {
@@ -67,17 +68,17 @@ class PurePyTreeModule:
     """Pure functional PyTree module representation witnessing ``StateParadigm.PURE_PYTREE``.
 
     Attributes:
-        params: Immutable mapping of trainable parameter tensors.
-        buffers: Immutable mapping of non-trainable state buffers.
+        params: Arbitrary nested ``TensorTree`` of trainable parameter tensors.
+        buffers: Arbitrary nested ``TensorTree`` of non-trainable state buffers.
         forward_fn: Pure forward transition function ``(params, buffers, inputs) -> Result[..., (out, new_buffers)]``.
     """
 
-    params: dict[str, Tensor]
-    buffers: dict[str, Tensor]
+    params: TensorTree
+    buffers: TensorTree
     forward_fn: PureForwardFn
 
 
-def _array_to_compiler_tensor(arr: ndarray) -> Result[CompilerDomainError, Tensor]:
+def _array_to_compiler_tensor(arr: ndarray | ComparableProtocol) -> Result[CompilerDomainError, Tensor]:
     """Lift a ``zero_jax.Array`` (``ndarray``) into a canonical ``ml_switcheroo_compiler.Tensor``.
 
     Args:
@@ -97,7 +98,7 @@ def _array_to_compiler_tensor(arr: ndarray) -> Result[CompilerDomainError, Tenso
     return Ok(arr._tensor)
 
 
-def _compiler_tensor_to_array(tensor: Tensor) -> Result[CompilerDomainError, ndarray]:
+def _compiler_tensor_to_array(tensor: Tensor | ComparableProtocol) -> Result[CompilerDomainError, ndarray]:
     """Project a canonical ``ml_switcheroo_compiler.Tensor`` into a ``zero_jax.Array`` (``ndarray``).
 
     Args:
@@ -220,13 +221,14 @@ def _split_prng_key(key: ndarray, num: int) -> Result[CompilerDomainError, tuple
                 context=f"Expected key.shape == (2,) and num >= 1, got shape={key.shape}, num={num}",
             )
         )
-    split_arr = _prng_split(key._tensor, num)
-    if not isinstance(split_arr, ndarray):
+    split_in: ArrayLikeSpec = key._tensor
+    split_arr = _prng_split(split_in, num)
+    if split_arr is None:
         return Err(
             InvariantViolationFault(
                 subsystem="zero_jax.rng_discipline",
-                invariant="split_returned_ndarray",
-                context="PRNG split did not produce an ndarray",
+                invariant="non_null_prng_split_output",
+                context="PRNG split returned None for non-null key tensor",
             )
         )
     subkeys = tuple(split_arr[idx] for idx in range(num))
@@ -280,11 +282,135 @@ ZERO_JAX_RNG_WITNESS: RNGDisciplineWitness[ndarray] = RNGDisciplineWitness(
 )
 
 
+def _validate_tensor_tree(
+    tree: TensorTree,
+    subsystem: str,
+) -> Result[CompilerDomainError, TensorTree]:
+    """Recursively validate and clone an arbitrary nested ``TensorTree`` (mappings, tuples, lists, or ``Tensor`` leaves).
+
+    Args:
+        tree: Candidate ``TensorTree`` structure.
+        subsystem: Diagnostic label for error reporting.
+
+    Returns:
+        Result[CompilerDomainError, TensorTree]: ``Ok`` validated ``TensorTree`` copy or ``Err``.
+    """
+    if isinstance(tree, Tensor):
+        return Ok(tree)
+    if isinstance(tree, Mapping):
+        out_map: dict[str, TensorTree] = {}
+        for key, val in tree.items():
+            sub_res = _validate_tensor_tree(val, subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_map[str(key)] = sub_res.value
+        return Ok(out_map)
+    if isinstance(tree, tuple):
+        out_tup: list[TensorTree] = []
+        for item in tree:
+            sub_res = _validate_tensor_tree(item, subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_tup.append(sub_res.value)
+        return Ok(tuple(out_tup))
+    if isinstance(tree, list):
+        out_list: list[TensorTree] = []
+        for item in tree:
+            sub_res = _validate_tensor_tree(item, subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_list.append(sub_res.value)
+        return Ok(out_list)
+    return Err(
+        InvariantViolationFault(
+            subsystem=subsystem,
+            invariant="expected_valid_tensor_tree",
+            context=f"Expected Tensor, Mapping, tuple, or list in TensorTree, got {type(tree).__name__}",
+        )
+    )
+
+
+def _validate_isomorphic_tensor_tree(
+    candidate: TensorTree,
+    template: TensorTree,
+    subsystem: str,
+) -> Result[CompilerDomainError, TensorTree]:
+    """Validate that ``candidate`` is a ``TensorTree`` structurally isomorphic to ``template``.
+
+    Args:
+        candidate: Reconstructed or proxy ``TensorTree`` to validate.
+        template: Reference ``TensorTree`` defining expected container hierarchy.
+        subsystem: Diagnostic subsystem name.
+
+    Returns:
+        Result[CompilerDomainError, TensorTree]: ``Ok`` validated ``TensorTree`` or ``Err``.
+    """
+    if isinstance(template, Tensor):
+        if not isinstance(candidate, Tensor):
+            return Err(
+                InvariantViolationFault(
+                    subsystem=subsystem,
+                    invariant="expected_tensor_leaf",
+                    context=f"Expected Tensor leaf, got {type(candidate).__name__}",
+                )
+            )
+        return Ok(candidate)
+    if isinstance(template, Mapping):
+        if not isinstance(candidate, Mapping) or set(candidate.keys()) != set(template.keys()):
+            return Err(
+                InvariantViolationFault(
+                    subsystem=subsystem,
+                    invariant="expected_isomorphic_mapping_tensor_tree",
+                    context=f"Expected Mapping with keys {sorted(template.keys())}, got {type(candidate).__name__}",
+                )
+            )
+        out_map: dict[str, TensorTree] = {}
+        for k in template:
+            sub_res = _validate_isomorphic_tensor_tree(candidate[k], template[k], subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_map[str(k)] = sub_res.value
+        return Ok(out_map)
+    if isinstance(template, tuple):
+        if not isinstance(candidate, tuple) or len(candidate) != len(template):
+            return Err(
+                InvariantViolationFault(
+                    subsystem=subsystem,
+                    invariant="expected_isomorphic_tuple_tensor_tree",
+                    context=f"Expected tuple of length {len(template)}, got {type(candidate).__name__}",
+                )
+            )
+        out_tup: list[TensorTree] = []
+        for c_item, t_item in zip(candidate, template):
+            sub_res = _validate_isomorphic_tensor_tree(c_item, t_item, subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_tup.append(sub_res.value)
+        return Ok(tuple(out_tup))
+    if isinstance(template, list):
+        if not isinstance(candidate, list) or len(candidate) != len(template):
+            return Err(
+                InvariantViolationFault(
+                    subsystem=subsystem,
+                    invariant="expected_isomorphic_list_tensor_tree",
+                    context=f"Expected list of length {len(template)}, got {type(candidate).__name__}",
+                )
+            )
+        out_list: list[TensorTree] = []
+        for c_item, t_item in zip(candidate, template):
+            sub_res = _validate_isomorphic_tensor_tree(c_item, t_item, subsystem)
+            if isinstance(sub_res, Err):
+                return sub_res
+            out_list.append(sub_res.value)
+        return Ok(out_list)
+    return _validate_tensor_tree(candidate, subsystem)
+
+
 def _extract_flat_tensor_dict(
     tree: TensorTree,
     subsystem: str,
 ) -> Result[CompilerDomainError, dict[str, Tensor]]:
-    """Validate and extract a flat ``dict[str, Tensor]`` from a ``TensorTree`` mapping.
+    """Validate and extract a flat ``dict[str, Tensor]`` for the default linear law-sample module.
 
     Args:
         tree: Candidate ``TensorTree`` expected to be a string-keyed mapping of ``Tensor`` leaves.
@@ -318,32 +444,38 @@ def _extract_flat_tensor_dict(
 def functionalize_pytree_module(
     module: PurePyTreeModule,
 ) -> Result[CompilerDomainError, FunctionalizedModule[PurePyTreeModule]]:
-    """Decompose a ``PurePyTreeModule`` into a ``FunctionalizedModule`` witness record.
+    """Decompose a ``PurePyTreeModule`` with arbitrary nested ``TensorTree`` state into a ``FunctionalizedModule``.
 
     Args:
-        module: Pure PyTree module instance.
+        module: Pure PyTree module instance (supporting nested ``Mapping``s, ``tuple``s, ``list``s, or ``Tensor``s).
 
     Returns:
-        Result[CompilerDomainError, FunctionalizedModule[PurePyTreeModule]]: ``Ok`` functionalized witness.
+        Result[CompilerDomainError, FunctionalizedModule[PurePyTreeModule]]: ``Ok`` functionalized witness or ``Err``.
     """
+    init_p_res = _validate_tensor_tree(module.params, "zero_jax.functionalize.params")
+    if isinstance(init_p_res, Err):
+        return init_p_res
+    init_b_res = _validate_tensor_tree(module.buffers, "zero_jax.functionalize.buffers")
+    if isinstance(init_b_res, Err):
+        return init_b_res
 
     def _reconstruct(
         params_tree: TensorTree,
         buffers_tree: TensorTree,
     ) -> Result[CompilerDomainError, PurePyTreeModule]:
-        """Reconstruct ``PurePyTreeModule`` from updated parameter and buffer trees.
+        """Reconstruct ``PurePyTreeModule`` from updated nested parameter and buffer ``TensorTree``s.
 
         Args:
-            params_tree: Reconstructed trainable parameter tree.
-            buffers_tree: Reconstructed non-trainable buffer tree.
+            params_tree: Reconstructed trainable parameter ``TensorTree``.
+            buffers_tree: Reconstructed non-trainable buffer ``TensorTree``.
 
         Returns:
             Result[CompilerDomainError, PurePyTreeModule]: ``Ok`` rebuilt module or ``Err``.
         """
-        params_res = _extract_flat_tensor_dict(params_tree, "zero_jax.functionalize.params")
+        params_res = _validate_isomorphic_tensor_tree(params_tree, init_p_res.value, "zero_jax.functionalize.params")
         if isinstance(params_res, Err):
             return params_res
-        buffers_res = _extract_flat_tensor_dict(buffers_tree, "zero_jax.functionalize.buffers")
+        buffers_res = _validate_isomorphic_tensor_tree(buffers_tree, init_b_res.value, "zero_jax.functionalize.buffers")
         if isinstance(buffers_res, Err):
             return buffers_res
         return Ok(
@@ -356,11 +488,120 @@ def functionalize_pytree_module(
 
     return Ok(
         FunctionalizedModule(
-            trainable_params=dict(module.params),
-            non_trainable_buffers=dict(module.buffers),
+            trainable_params=init_p_res.value,
+            non_trainable_buffers=init_b_res.value,
             pure_forward=module.forward_fn,
             reconstruct=_reconstruct,
         )
+    )
+
+
+def _pytree_to_tensor_tree(tree: PyTree) -> TensorTree:
+    """Lift a nested ``zero_jax`` parameter/output PyTree into a compiler ``TensorTree`` without ``.tolist()`` copies.
+
+    Args:
+        tree: Frontend ``zero_jax`` PyTree (nested ``dict``/``Mapping``/``tuple``/``list`` of ``ndarray`` or ``Tensor``).
+
+    Returns:
+        TensorTree: Structurally isomorphic ``TensorTree`` with compiler ``Tensor`` leaves.
+    """
+    if isinstance(tree, ndarray):
+        return tree._tensor
+    if isinstance(tree, Tensor):
+        return tree
+    if isinstance(tree, Mapping):
+        return {str(k): _pytree_to_tensor_tree(v) for k, v in tree.items()}
+    if isinstance(tree, CustomStateMappingProtocol):
+        state_keys = tree.keys()
+        return {str(k): _pytree_to_tensor_tree(tree[k]) for k in state_keys}
+    if isinstance(tree, tuple):
+        return tuple(_pytree_to_tensor_tree(item) for item in tree)
+    if isinstance(tree, list):
+        return [_pytree_to_tensor_tree(item) for item in tree]
+    return _to_tensor(tree)
+
+
+def _tensor_tree_to_jax_pytree(tree: TensorTree) -> PyTree:
+    """Project a compiler ``TensorTree`` (concrete or ``ProxyTensor``-backed) into a ``zero_jax`` ``ndarray`` PyTree.
+
+    Args:
+        tree: Nested ``TensorTree`` of compiler ``Tensor`` leaves.
+
+    Returns:
+        PyTree: Nested ``zero_jax`` PyTree of ``ndarray`` leaves with zero host copies.
+    """
+    if isinstance(tree, Tensor):
+        return ndarray(tree)
+    if isinstance(tree, Mapping):
+        return {str(k): _tensor_tree_to_jax_pytree(v) for k, v in tree.items()}
+    if isinstance(tree, tuple):
+        return tuple(_tensor_tree_to_jax_pytree(item) for item in tree)
+    return [_tensor_tree_to_jax_pytree(item) for item in tree]
+
+
+def wrap_jax_model_pair(
+    init_params: PyTree,
+    forward_fn: Callable[P, PyTree],
+    init_buffers: PyTree | None = None,
+) -> PurePyTreeModule:
+    """Bridge a functional JAX ``(init_params, forward_fn)`` model pair into a ``PurePyTreeModule``.
+
+    Supports arbitrary nested parameter PyTrees (e.g. MLP, CNN, NanoGPT, Gemma 4, Qwen 3) and preserves
+    ``ProxyTensor`` identities end-to-end with zero ``.tolist()`` copies during AoT tracing via
+    ``trace_functionalized_module_to_proven_graph``.
+
+    Args:
+        init_params: Initial parameter PyTree (nested dicts/tuples/lists of ``zero_jax.Array`` or ``Tensor``).
+        forward_fn: Pure JAX forward function ``(params, *inputs) -> output`` (or ``(params, buffers, *inputs) -> (output, new_buffers)`` when ``init_buffers`` is supplied).
+        init_buffers: Optional initial non-trainable state buffers PyTree.
+
+    Returns:
+        PurePyTreeModule: Functionalized ``PurePyTreeModule`` ready for ``ZERO_JAX_DIALECT_CONTRACT``.
+    """
+    lifted_params = _pytree_to_tensor_tree(init_params)
+    has_explicit_buffers = init_buffers is not None
+    lifted_buffers: TensorTree = _pytree_to_tensor_tree(init_buffers) if init_buffers is not None else {}
+    vforward = as_variadic_callable(forward_fn)
+
+    def _pure_forward(
+        params_tree: TensorTree,
+        buffers_tree: TensorTree,
+        inputs: tuple[Tensor, ...],
+    ) -> Result[CompilerDomainError, tuple[TensorTree, TensorTree]]:
+        """Execute ``forward_fn`` over ``ndarray``-projected ``params_tree`` and ``inputs``.
+
+        Args:
+            params_tree: Concrete or ``ProxyTensor``-backed parameter ``TensorTree``.
+            buffers_tree: Concrete or ``ProxyTensor``-backed buffer ``TensorTree``.
+            inputs: Positional compiler ``Tensor`` inputs.
+
+        Returns:
+            Result[CompilerDomainError, tuple[TensorTree, TensorTree]]: ``Ok((out_tree, next_buffers))`` or ``Err``.
+        """
+        p_check = _validate_isomorphic_tensor_tree(params_tree, lifted_params, "zero_jax.wrap_jax_model_pair.params")
+        if isinstance(p_check, Err):
+            return p_check
+        b_check = _validate_isomorphic_tensor_tree(buffers_tree, lifted_buffers, "zero_jax.wrap_jax_model_pair.buffers")
+        if isinstance(b_check, Err):
+            return b_check
+
+        jax_params = _tensor_tree_to_jax_pytree(p_check.value)
+        jax_inputs = tuple(ndarray(inp) for inp in inputs)
+        if has_explicit_buffers:
+            jax_buffers = _tensor_tree_to_jax_pytree(b_check.value)
+            raw_res = vforward(jax_params, jax_buffers, *jax_inputs)
+            if isinstance(raw_res, tuple) and len(raw_res) == 2:
+                out_pytree, next_buf_pytree = raw_res
+                return Ok((_pytree_to_tensor_tree(out_pytree), _pytree_to_tensor_tree(next_buf_pytree)))
+            return Ok((_pytree_to_tensor_tree(raw_res), b_check.value))
+
+        out_pytree = vforward(jax_params, *jax_inputs)
+        return Ok((_pytree_to_tensor_tree(out_pytree), b_check.value))
+
+    return PurePyTreeModule(
+        params=lifted_params,
+        buffers=lifted_buffers,
+        forward_fn=_pure_forward,
     )
 
 
@@ -442,16 +683,16 @@ def _linear_pure_forward(
             )
         )
     prod = _compiler_matmul(inputs[0], p_res.value["w"])
-    out = _compiler_add(prod, p_res.value["b"])
-    if not isinstance(out, Tensor):
+    out_val: OpValue = _compiler_add(prod, p_res.value["b"])
+    if not isinstance(out_val, Tensor):
         return Err(
             InvariantViolationFault(
                 subsystem="zero_jax.sample_module",
-                invariant="tensor_forward_output",
-                context="Affine forward did not return a Tensor",
+                invariant="expected_tensor_output",
+                context=f"Expected Tensor output from _compiler_add, got {type(out_val).__name__}",
             )
         )
-    return Ok((out, buffers))
+    return Ok((out_val, buffers))
 
 
 def build_default_dialect_samples() -> DialectLawSamples[ndarray, str, Device, PurePyTreeModule, ndarray]:
@@ -520,4 +761,5 @@ __all__ = [
     "build_default_dialect_samples",
     "functionalize_pytree_module",
     "verify_zero_jax_dialect_contract",
+    "wrap_jax_model_pair",
 ]

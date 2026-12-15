@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import zero_jax.tree_util.pytree as mod
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLikeSpec, PyTree
 
 
 def test_pytreedef_and_equality() -> None:
@@ -45,7 +45,7 @@ def test_register_pytree_with_keys_variants() -> None:
     class PairA:
         """Custom pair with explicit flatten_func."""
 
-        def __init__(self, x: ArrayLikeSpec, y: ArrayLikeSpec) -> None:
+        def __init__(self, x: PyTree, y: PyTree) -> None:
             """Initialize PairA.
 
             Args:
@@ -67,7 +67,7 @@ def test_register_pytree_with_keys_variants() -> None:
     class PairB:
         """Custom pair returning non-tuple children in flatten_with_keys."""
 
-        def __init__(self, x: ArrayLikeSpec) -> None:
+        def __init__(self, x: PyTree) -> None:
             """Initialize PairB.
 
             Args:
@@ -82,7 +82,8 @@ def test_register_pytree_with_keys_variants() -> None:
     )
     pb = PairB(5)
     assert mod.tree_leaves(pb) == [5]
-    assert mod.tree_unflatten(mod.tree_structure(pb), [50]).x == 50
+    pb_unflat = mod.tree_unflatten(mod.tree_structure(pb), [50])
+    assert isinstance(pb_unflat, PairB) and pb_unflat.x == 50
 
     @mod.register_pytree_with_keys_class
     class FallbackClass:
@@ -119,4 +120,5 @@ def test_register_pytree_with_keys_variants() -> None:
 
     fc = FallbackClass(11)
     assert mod.tree_leaves(fc) == [11]
-    assert mod.tree_unflatten(mod.tree_structure(fc), [22]).v == 22
+    fc_unflat = mod.tree_unflatten(mod.tree_structure(fc), [22])
+    assert isinstance(fc_unflat, FallbackClass) and fc_unflat.v == 22

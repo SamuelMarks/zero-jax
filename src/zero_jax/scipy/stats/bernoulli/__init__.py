@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, floor, ones_like, where, zeros_like
 from zero_jax.scipy.special import xlog1py, xlogy
 
 
-def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Bernoulli log probability mass function.
 
     Args:
@@ -24,7 +25,7 @@ def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> Arra
     return where((k_arr == 0.0) | (k_arr == 1.0), val, float("-inf"))
 
 
-def pmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def pmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Bernoulli probability mass function.
 
     Args:
@@ -38,7 +39,7 @@ def pmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLi
     return exp(logpmf(k, p, loc))
 
 
-def cdf(k: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpec:
+def cdf(k: ArrayLikeSpec, p: ArrayLikeSpec) -> ndarray:
     """Bernoulli cumulative distribution function.
 
     Args:
@@ -53,7 +54,7 @@ def cdf(k: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpec:
     return where(k_arr < 0.0, zeros_like(k_arr), where(k_arr >= 1.0, ones_like(k_arr), 1.0 - p_arr))
 
 
-def ppf(q: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpec:
+def ppf(q: ArrayLikeSpec, p: ArrayLikeSpec) -> ndarray:
     """Bernoulli percent point function.
 
     Args:

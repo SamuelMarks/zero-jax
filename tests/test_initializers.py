@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from ml_switcheroo_ir import DType
+from ml_switcheroo_compiler.core.dtype import DType
 
 import zero_jax.numpy as jnp
 from tests.conftest import assert_allclose

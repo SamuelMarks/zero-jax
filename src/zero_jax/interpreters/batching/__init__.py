@@ -6,13 +6,13 @@ from dataclasses import dataclass
 from typing import Optional
 
 import zero_jax._compiler_proxy_ops as _ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree, TensorOrScalar
 
 
 class Array:
     """Array base class for JAX."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -29,7 +29,7 @@ class Array:
         self.kwargs = kwargs
 
 
-def AxisSize(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def AxisSize(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Special type indicating an unconstrained type.
 
     Args:
@@ -72,7 +72,7 @@ class BatchTracer:
     value: ArrayLikeSpec | None = None
 
 
-def BatchingRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def BatchingRule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for BatchingRule.
 
     Args:
@@ -85,7 +85,7 @@ def BatchingRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.BatchingRule(*args, **kwargs)
 
 
-def Elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def Elt(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Special type indicating an unconstrained type.
 
     Args:
@@ -98,7 +98,7 @@ def Elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.Elt(*args, **kwargs)
 
 
-def FromEltHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def FromEltHandler(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for FromEltHandler.
 
     Args:
@@ -111,7 +111,7 @@ def FromEltHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.FromEltHandler(*args, **kwargs)
 
 
-def GetIdx(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def GetIdx(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for GetIdx.
 
     Args:
@@ -127,7 +127,7 @@ def GetIdx(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
 class IndexedAxisSize:
     """IndexedAxisSize(idx: 'core.Var', lengths: 'Array | core.Var | Tracer')."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -147,7 +147,7 @@ class IndexedAxisSize:
 class Jumble:
     """Jumble(aval: 'JumbleTy', data: 'Array')."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -182,7 +182,7 @@ class JumbleAxis:
 class JumbleTy:
     """JumbleTy(binder: 'core.Var', length: 'int | Tracer | core.Var', elt_ty: 'core.DShapedArray')."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -199,7 +199,7 @@ class JumbleTy:
         self.kwargs = kwargs
 
 
-def MakeIotaHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def MakeIotaHandler(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for MakeIotaHandler.
 
     Args:
@@ -212,7 +212,7 @@ def MakeIotaHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.MakeIotaHandler(*args, **kwargs)
 
 
-def MapSpec(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def MapSpec(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Special type indicating an unconstrained type.
 
     Args:
@@ -246,7 +246,7 @@ not_mapped = NotMapped()
 class RaggedAxis:
     """RaggedAxis(stacked_axis: 'int', ragged_axes: 'tuple[tuple[int, ArrayLikeSpec], ...]')."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -263,7 +263,7 @@ class RaggedAxis:
         self.kwargs = kwargs
 
 
-def ToEltHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ToEltHandler(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for ToEltHandler.
 
     Args:
@@ -276,7 +276,7 @@ def ToEltHandler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.ToEltHandler(*args, **kwargs)
 
 
-def Vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def Vmappable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Special type indicating an unconstrained type.
 
     Args:
@@ -319,7 +319,7 @@ class ZeroIfMapped:
     value: ArrayLikeSpec | None = None
 
 
-def axis_primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def axis_primitive_batchers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``axis_primitive_batchers``.
 
     Args:
@@ -329,10 +329,10 @@ def axis_primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def batch(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for batch.
 
     Args:
@@ -345,7 +345,7 @@ def batch(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.batch(*args, **kwargs)
 
 
-def batch_custom_jvp_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_custom_jvp_subtrace(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -358,7 +358,7 @@ def batch_custom_jvp_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return _ops.batch_custom_jvp_subtrace(*args, **kwargs)
 
 
-def batch_custom_vjp_bwd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_custom_vjp_bwd(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for batch_custom_vjp_bwd.
 
     Args:
@@ -371,7 +371,7 @@ def batch_custom_vjp_bwd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.batch_custom_vjp_bwd(*args, **kwargs)
 
 
-def batch_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for batch_jaxpr.
 
     Args:
@@ -384,7 +384,7 @@ def batch_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.batch_jaxpr(*args, **kwargs)
 
 
-def batch_jaxpr2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_jaxpr2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for batch_jaxpr2.
 
     Args:
@@ -397,7 +397,7 @@ def batch_jaxpr2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.batch_jaxpr2(*args, **kwargs)
 
 
-def batch_jaxpr_axes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_jaxpr_axes(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for batch_jaxpr_axes.
 
     Args:
@@ -410,7 +410,7 @@ def batch_jaxpr_axes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.batch_jaxpr_axes(*args, **kwargs)
 
 
-def batch_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batch_subtrace(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -423,7 +423,7 @@ def batch_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.batch_subtrace(*args, **kwargs)
 
 
-def bdim_at_front(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def bdim_at_front(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for bdim_at_front.
 
     Args:
@@ -436,7 +436,7 @@ def bdim_at_front(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.bdim_at_front(*args, **kwargs)
 
 
-def broadcast(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def broadcast(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for broadcast.
 
     Args:
@@ -449,7 +449,7 @@ def broadcast(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.broadcast(*args, **kwargs)
 
 
-def broadcast_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def broadcast_batcher(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Process a primitive with built-in broadcasting.
 
     Args:
@@ -462,7 +462,7 @@ def broadcast_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.broadcast_batcher(*args, **kwargs)
 
 
-def defbroadcasting(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defbroadcasting(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defbroadcasting.
 
     Args:
@@ -475,7 +475,7 @@ def defbroadcasting(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.defbroadcasting(*args, **kwargs)
 
 
-def defreducer(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defreducer(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defreducer.
 
     Args:
@@ -488,7 +488,7 @@ def defreducer(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.defreducer(*args, **kwargs)
 
 
-def defvectorized(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defvectorized(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defvectorized.
 
     Args:
@@ -501,7 +501,7 @@ def defvectorized(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.defvectorized(*args, **kwargs)
 
 
-def flatten_fun_for_vmap(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def flatten_fun_for_vmap(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -514,7 +514,7 @@ def flatten_fun_for_vmap(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.flatten_fun_for_vmap(*args, **kwargs)
 
 
-def from_elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def from_elt(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for from_elt.
 
     Args:
@@ -527,7 +527,7 @@ def from_elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.from_elt(*args, **kwargs)
 
 
-def from_elt_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def from_elt_handlers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``from_elt_handlers``.
 
     Args:
@@ -537,10 +537,10 @@ def from_elt_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def is_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def is_vmappable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for is_vmappable.
 
     Args:
@@ -553,7 +553,7 @@ def is_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.is_vmappable(*args, **kwargs)
 
 
-def jumble_axis(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jumble_axis(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``jumble_axis``.
 
     Args:
@@ -563,10 +563,10 @@ def jumble_axis(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def make_iota(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_iota(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_iota.
 
     Args:
@@ -579,7 +579,7 @@ def make_iota(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.make_iota(*args, **kwargs)
 
 
-def make_iota_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_iota_handlers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_iota_handlers``.
 
     Args:
@@ -589,10 +589,10 @@ def make_iota_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def matchaxis(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def matchaxis(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for matchaxis.
 
     Args:
@@ -605,20 +605,22 @@ def matchaxis(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.matchaxis(*args, **kwargs)
 
 
-def moveaxis(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def moveaxis(*args: PyTree, **kwargs: PyTree) -> PyTree:
     """Frontend wrapper for moveaxis.
 
     Args:
-        *args (ArrayLikeSpec): Positional arguments.
-        **kwargs (ArrayLikeSpec): Keyword arguments.
+        *args: Positional arguments.
+        **kwargs: Keyword arguments.
 
     Returns:
-        ArrayLikeSpec: The result of the backend operation.
+        PyTree: The result of the backend operation.
     """
-    return _ops.moveaxis(*args, **kwargs)
+    from zero_jax._types import call_pytree_target
+
+    return call_pytree_target(_ops.moveaxis, args, kwargs)
 
 
-def reducer_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def reducer_batcher(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for reducer_batcher.
 
     Args:
@@ -631,7 +633,7 @@ def reducer_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.reducer_batcher(*args, **kwargs)
 
 
-def register_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def register_vmappable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for register_vmappable.
 
     Args:
@@ -644,7 +646,7 @@ def register_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.register_vmappable(*args, **kwargs)
 
 
-def spec_types(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def spec_types(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``spec_types``.
 
     Args:
@@ -654,10 +656,10 @@ def spec_types(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def spmd_axis_primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def spmd_axis_primitive_batchers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``spmd_axis_primitive_batchers``.
 
     Args:
@@ -667,10 +669,10 @@ def spmd_axis_primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def to_elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def to_elt(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for to_elt.
 
     Args:
@@ -683,7 +685,7 @@ def to_elt(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.to_elt(*args, **kwargs)
 
 
-def to_elt_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def to_elt_handlers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``to_elt_handlers``.
 
     Args:
@@ -693,10 +695,10 @@ def to_elt_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def unregister_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def unregister_vmappable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for unregister_vmappable.
 
     Args:
@@ -709,7 +711,7 @@ def unregister_vmappable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.unregister_vmappable(*args, **kwargs)
 
 
-def vectorized_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def vectorized_batcher(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for vectorized_batcher.
 
     Args:
@@ -722,7 +724,7 @@ def vectorized_batcher(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.vectorized_batcher(*args, **kwargs)
 
 
-def vmappables(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def vmappables(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``vmappables``.
 
     Args:
@@ -732,10 +734,10 @@ def vmappables(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def primitive_batchers(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``primitive_batchers``.
 
     Args:
@@ -745,10 +747,10 @@ def primitive_batchers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def vtile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def vtile(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for vtile.
 
     Args:
@@ -761,7 +763,7 @@ def vtile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.vtile(*args, **kwargs)
 
 
-def zero_if_mapped(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def zero_if_mapped(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``zero_if_mapped``.
 
     Args:
@@ -771,10 +773,10 @@ def zero_if_mapped(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def call_p(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for call_p.
 
     Args:
@@ -787,7 +789,7 @@ def call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
     return None
 
 
-def closed_call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def closed_call_p(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for closed_call_p.
 
     Args:
@@ -800,7 +802,7 @@ def closed_call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
     return None
 
 
-def unbatcher_spec_types(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def unbatcher_spec_types(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for unbatcher_spec_types.
 
     Args:

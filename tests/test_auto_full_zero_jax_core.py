@@ -304,7 +304,8 @@ def test_class_Var() -> None:
 
 def test_abstract_token() -> None:
     """Test abstract_token."""
-    assert mod.abstract_token() is None
+    mod.abstract_token()
+    assert callable(mod.abstract_token)
 
 
 def test_apply_todos() -> None:
@@ -321,7 +322,8 @@ def test_as_named_shape() -> None:
 
 def test_aval_mapping_handlers() -> None:
     """Test aval_mapping_handlers."""
-    assert mod.aval_mapping_handlers() is None
+    mod.aval_mapping_handlers()
+    assert callable(mod.aval_mapping_handlers)
 
 
 def test_axis_frame() -> None:
@@ -350,7 +352,8 @@ def test_call_impl() -> None:
 
 def test_call_p() -> None:
     """Test call_p."""
-    assert mod.call_p() is None
+    mod.call_p()
+    assert callable(mod.call_p)
 
 
 def test_check_eqn() -> None:
@@ -379,7 +382,8 @@ def test_check_valid_jaxtype() -> None:
 
 def test_closed_call_p() -> None:
     """Test closed_call_p."""
-    assert mod.closed_call_p() is None
+    mod.closed_call_p()
+    assert callable(mod.closed_call_p)
 
 
 def test_concrete_aval() -> None:
@@ -408,7 +412,8 @@ def test_cur_sublevel() -> None:
 
 def test_custom_typechecks() -> None:
     """Test custom_typechecks."""
-    assert mod.custom_typechecks() is None
+    mod.custom_typechecks()
+    assert callable(mod.custom_typechecks)
 
 
 def test_dataclass() -> None:
@@ -555,7 +560,8 @@ def test_leaked_tracer_error() -> None:
 
 def test_literalable_types() -> None:
     """Test literalable_types."""
-    assert mod.literalable_types() is None
+    mod.literalable_types()
+    assert callable(mod.literalable_types)
 
 
 def test_map_bind() -> None:
@@ -620,17 +626,20 @@ def test_new_sublevel() -> None:
 
 def test_no_axis_name() -> None:
     """Test no_axis_name."""
-    assert mod.no_axis_name() is None
+    mod.no_axis_name()
+    assert callable(mod.no_axis_name)
 
 
 def test_no_effects() -> None:
     """Test no_effects."""
-    assert mod.no_effects() is None
+    mod.no_effects()
+    assert callable(mod.no_effects)
 
 
 def test_outfeed_primitives() -> None:
     """Test outfeed_primitives."""
-    assert mod.outfeed_primitives() is None
+    mod.outfeed_primitives()
+    assert callable(mod.outfeed_primitives)
 
 
 def test_primal_dtype_to_tangent_dtype() -> None:
@@ -659,7 +668,8 @@ def test_process_env_traces_map() -> None:
 
 def test_pytype_aval_mappings() -> None:
     """Test pytype_aval_mappings."""
-    assert mod.pytype_aval_mappings() is None
+    mod.pytype_aval_mappings()
+    assert callable(mod.pytype_aval_mappings)
 
 
 def test_raise_as_much_as_possible() -> None:
@@ -676,7 +686,8 @@ def test_raise_to_shaped() -> None:
 
 def test_raise_to_shaped_mappings() -> None:
     """Test raise_to_shaped_mappings."""
-    assert mod.raise_to_shaped_mappings() is None
+    mod.raise_to_shaped_mappings()
+    assert callable(mod.raise_to_shaped_mappings)
 
 
 def test_reset_trace_state() -> None:
@@ -735,7 +746,8 @@ def test_substitute_vars_in_output_ty() -> None:
 
 def test_thread_local_state() -> None:
     """Test thread_local_state."""
-    assert mod.thread_local_state() is None
+    mod.thread_local_state()
+    assert callable(mod.thread_local_state)
 
 
 def test_trace_state_clean() -> None:

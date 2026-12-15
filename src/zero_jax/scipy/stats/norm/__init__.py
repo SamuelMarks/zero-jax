@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log
 from zero_jax.scipy.special import log_ndtr, ndtr, ndtri
 
 
-def _norm_z(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+def _norm_z(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> tuple[ndarray, ndarray]:
     """Standardize ``x`` by ``loc`` and ``scale``.
 
     Args:
@@ -18,7 +19,7 @@ def _norm_z(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1
         scale: Standard deviation parameter.
 
     Returns:
-        tuple[ArrayLikeSpec, ArrayLikeSpec]: Tuple of ``(z, scale_arr)``.
+        tuple[ndarray, ndarray]: Tuple of ``(z, scale_arr)``.
     """
     x_arr = asarray(x, dtype=float32)
     loc_arr = asarray(loc, dtype=float32)
@@ -26,7 +27,7 @@ def _norm_z(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1
     return (x_arr - loc_arr) / scale_arr, scale_arr
 
 
-def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal log probability distribution function.
 
     Args:
@@ -41,7 +42,7 @@ def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.
     return -0.5 * z * z - 0.5 * math.log(2.0 * math.pi) - log(s)
 
 
-def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal probability distribution function.
 
     Args:
@@ -55,7 +56,7 @@ def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) 
     return exp(logpdf(x, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal cumulative distribution function.
 
     Args:
@@ -70,7 +71,7 @@ def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) 
     return ndtr(z)
 
 
-def logcdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logcdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal log cumulative distribution function.
 
     Args:
@@ -85,7 +86,7 @@ def logcdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.
     return log_ndtr(z)
 
 
-def sf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def sf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal distribution survival function.
 
     Args:
@@ -100,7 +101,7 @@ def sf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -
     return ndtr(-z)
 
 
-def logsf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logsf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal distribution log survival function.
 
     Args:
@@ -115,7 +116,7 @@ def logsf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0
     return log_ndtr(-z)
 
 
-def ppf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def ppf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal distribution percent point function.
 
     Args:
@@ -132,7 +133,7 @@ def ppf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) 
     return ndtri(q_arr) * scale_arr + loc_arr
 
 
-def isf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def isf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Normal distribution inverse survival function.
 
     Args:

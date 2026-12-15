@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TypeVar
 
 from zero_jax._config_internal import config as _internal_config
-from zero_jax._types import ArrayLikeSpec, ConfigValue, DTypeSpec, IndexSpec, ShapeTuple, T
+from zero_jax._types import ArrayLikeSpec, ComparableProtocol, ConfigValue, DTypeSpec, IndexSpec, PyTree, ShapeTuple, SymbolicShapeTuple, T
 from zero_jax.numpy.lax_numpy import ndarray
 from zero_jax.sharding import NamedSharding, Sharding, SingleDeviceSharding
-from zero_jax.tree_util import tree_map
+from zero_jax.tree_util.pytree import _tree_map_preserving
+
+_PutT = TypeVar("_PutT", bound=PyTree)
 
 
 class Device:
@@ -32,7 +35,7 @@ class Device:
         self.process_index = 0
         self.host_id = 0
 
-    def __eq__(self, other: ConfigValue) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Compare two ``Device`` instances for equality.
 
         Args:
@@ -71,7 +74,7 @@ class ShapeDtypeStruct:
 
     def __init__(
         self,
-        shape: ShapeTuple,
+        shape: ShapeTuple | SymbolicShapeTuple,
         dtype: DTypeSpec,
         sharding: Sharding | NamedSharding | None = None,
     ) -> None:
@@ -209,7 +212,7 @@ def host_ids() -> list[int]:
     return [0]
 
 
-def device_put(x: T, device: Device | Sharding | str | None = None) -> T:
+def device_put(x: _PutT, device: Device | Sharding | str | None = None) -> _PutT:
     """Transfer data to the specified device or sharding specification.
 
     Args:
@@ -217,29 +220,29 @@ def device_put(x: T, device: Device | Sharding | str | None = None) -> T:
         device: Optional target device or :class:`Sharding`.
 
     Returns:
-        T: The transferred value with sharding metadata attached when ``device`` is provided.
+        _PutT: The transferred value with sharding metadata attached when ``device`` is provided.
     """
     if device is None:
         return x
     resolved_sharding = device if isinstance(device, Sharding) else SingleDeviceSharding(device)
 
-    def _put_leaf(leaf: ConfigValue) -> ConfigValue:
+    def _put_leaf(leaf: PyTree) -> PyTree:
         """Attach ``resolved_sharding`` to an ``ndarray`` leaf.
 
         Args:
             leaf: Input PyTree leaf.
 
         Returns:
-            ConfigValue: Leaf with updated sharding metadata.
+            PyTree: Leaf with updated sharding metadata.
         """
         if isinstance(leaf, ndarray):
             return ndarray(leaf._tensor, sharding=resolved_sharding)
         return leaf
 
-    return tree_map(_put_leaf, x)
+    return _tree_map_preserving(_put_leaf, x)
 
 
-def device_put_replicated(x: T, devices: Sequence[Device | str | None]) -> list[T]:
+def device_put_replicated(x: T, devices: Sequence[Device | Sharding | str | int | None]) -> list[T]:
     """Replicate data across the specified sequence of devices.
 
     Args:

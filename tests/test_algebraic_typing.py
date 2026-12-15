@@ -105,7 +105,7 @@ def test_closed_zero_jax_domain_error_adt_and_boundary_projection() -> None:
 
     for item in all_faults:
         rendered = alg.ZERO_JAX_ERROR_PRETTY.render(item)
-        assert isinstance(rendered, str) and len(rendered) > 5
+        assert len(rendered) > 5
         assert alg.ZERO_JAX_ERROR_EQ.eq(item, item) is True
 
     assert alg.ZERO_JAX_ERROR_EQ.eq(f_axis, f_shape) is False
@@ -172,8 +172,8 @@ def test_frontend_dialect_contract_and_error_branches() -> None:
 
     # Tensor CheckedIso error branches on runtime invalid values
     not_arr = [1, 2]
-    assert isinstance(dialect_mod.ZERO_JAX_TENSOR_ISO.to_target(not_arr), Err)  # type-checked via protocol boundary
-    assert isinstance(dialect_mod.ZERO_JAX_TENSOR_ISO.from_target(not_arr), Err)
+    assert isinstance(dialect_mod._array_to_compiler_tensor(not_arr), Err)
+    assert isinstance(dialect_mod._compiler_tensor_to_array(not_arr), Err)
 
     # DType Codec error branch on unsupported string dtype
     assert isinstance(dialect_mod.ZERO_JAX_DTYPE_CODEC.decode(CompilerDType.string), Err)

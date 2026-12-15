@@ -8,11 +8,51 @@ from collections.abc import Sequence
 import ml_switcheroo_compiler.ops as _original_ops
 from ml_switcheroo_compiler.core.config import config as _core_config
 from ml_switcheroo_compiler.core.tensor import Tensor
-from ml_switcheroo_compiler.ops.shape import dynamic_slicing as _dynamic_slicing
 from ml_switcheroo_compiler.ops.shape.utils import _emit_shape_node
 from ml_switcheroo_compiler.tracing.state import global_tracing_state as _tracer
 
-from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
+from zero_jax._proxy import _pure_conv
+from zero_jax._proxy._binder import (
+    BoundRegisteredOp,
+    RawBoundRegisteredOp,
+    VariadicTupleBoundRegisteredOp,
+    bind_op,
+    bind_raw_op,
+    bind_tuple_op,
+)
+from zero_jax._proxy._canonical import (
+    c_add,
+    c_arange,
+    c_cast,
+    c_concat,
+    c_div,
+    c_empty,
+    c_expand_dims,
+    c_full,
+    c_full_like,
+    c_max,
+    c_mean,
+    c_min,
+    c_moveaxis,
+    c_mul,
+    c_neg,
+    c_ones,
+    c_ones_like,
+    c_pow,
+    c_prod,
+    c_reshape,
+    c_squeeze,
+    c_stack,
+    c_sub,
+    c_sum,
+    c_swapaxes,
+    c_transpose,
+    c_tril,
+    c_triu,
+    c_where,
+    c_zeros,
+    c_zeros_like,
+)
 from zero_jax._types import TensorOrScalar
 
 
@@ -42,22 +82,15 @@ def concatenate(tensors: Sequence[Tensor], axis: int = 0) -> TensorOrScalar:
     Returns:
         TensorOrScalar: Concatenated tensor.
     """
-    seq = list(tensors)
-    if _core_config.eager_mode and not _tracer.is_tracing:
-        return bind_op("Concatenate")(seq, axis=axis)
-    t0 = seq[0]
-    rank = len(t0.shape)
-    norm_ax = axis if axis >= 0 else rank + axis
-    out_shape = tuple(builtins.sum(int(t.shape[idx]) for t in seq) if idx == norm_ax else int(t0.shape[idx]) for idx in range(rank))
-    return _emit_shape_node("Concatenate", seq, {"axis": norm_ax}, out_shape, t0.dtype)
+    return c_concat(tensors, axis=axis)
 
 
 def dynamic_slice(
-    operand: Tensor,
-    start_indices: Sequence[Tensor],
+    operand: TensorOrScalar,
+    start_indices: Sequence[TensorOrScalar],
     slice_sizes: Sequence[int],
 ) -> TensorOrScalar:
-    """Extract a dynamic slice from a tensor.
+    """Extract a dynamic slice from a tensor supporting concrete and traced start indices.
 
     Args:
         operand: Input tensor to slice.
@@ -67,15 +100,15 @@ def dynamic_slice(
     Returns:
         TensorOrScalar: Extracted slice tensor.
     """
-    return _dynamic_slicing.dynamic_slice(operand, start_indices, slice_sizes)
+    return _pure_conv.dynamic_slice(operand, start_indices, slice_sizes)
 
 
 def update_slice(
-    operand: Tensor,
-    update: Tensor,
-    start_indices: Sequence[Tensor],
+    operand: TensorOrScalar,
+    update: TensorOrScalar,
+    start_indices: Sequence[TensorOrScalar],
 ) -> TensorOrScalar:
-    """Update a dynamic slice in a tensor.
+    """Update a dynamic slice in a tensor supporting concrete and traced start indices.
 
     Args:
         operand: Input tensor to be updated.
@@ -85,17 +118,17 @@ def update_slice(
     Returns:
         TensorOrScalar: Updated tensor.
     """
-    return _dynamic_slicing.update_slice(operand, update, start_indices)
+    return _pure_conv.dynamic_update_slice(operand, update, start_indices)
 
 
 abs = _original_ops.abs
 acos = _original_ops.acos
 acosh = _original_ops.acosh
-add = _original_ops.add
+add = c_add
 allclose = _original_ops.allclose
 angle = _original_ops.angle
 append = _original_ops.append
-arange = _original_ops.arange
+arange = c_arange
 array = _original_ops.array
 asin = _original_ops.asin
 asinh = _original_ops.asinh
@@ -111,7 +144,7 @@ bitwise_not = _original_ops.bitwise_not
 bitwise_or = _original_ops.bitwise_or
 bitwise_xor = _original_ops.bitwise_xor
 block = _original_ops.block
-cast = _original_ops.cast
+cast = c_cast
 cbrt = _original_ops.cbrt
 ceil = _original_ops.ceil
 column_stack = _original_ops.column_stack
@@ -131,16 +164,16 @@ diag_indices = _original_ops.diag_indices
 diag_indices_from = _original_ops.diag_indices_from
 diagflat = _original_ops.diagflat
 diagonal = _original_ops.diagonal
-divide = _original_ops.divide
+divide = c_div
 divmod = _original_ops.divmod
 dsplit = _original_ops.dsplit
 dstack = _original_ops.dstack
 ediff1d = _original_ops.ediff1d
-empty = _original_ops.empty
+empty = c_empty
 equal = _original_ops.equal
 exp = _original_ops.exp
 exp2 = _original_ops.exp2
-expand_dims = _original_ops.expand_dims
+expand_dims = c_expand_dims
 expm1 = _original_ops.expm1
 eye = _original_ops.eye
 fill_diagonal = _original_ops.fill_diagonal
@@ -155,8 +188,8 @@ fmax = _original_ops.fmax
 fmin = _original_ops.fmin
 fmod = _original_ops.fmod
 frexp = _original_ops.frexp
-full = _original_ops.full
-full_like = _original_ops.full_like
+full = c_full
+full_like = c_full_like
 gcd = _original_ops.gcd
 greater = _original_ops.greater
 greater_equal = _original_ops.greater_equal
@@ -193,8 +226,8 @@ logical_xor = _original_ops.logical_xor
 maximum = _original_ops.maximum
 minimum = _original_ops.minimum
 mod = _original_ops.mod
-moveaxis = _original_ops.moveaxis
-multiply = _original_ops.multiply
+moveaxis = c_moveaxis
+multiply = c_mul
 nan_to_num = _original_ops.nan_to_num
 nanargmax = _original_ops.nanargmax
 nanargmin = _original_ops.nanargmin
@@ -206,13 +239,13 @@ nanpercentile = _original_ops.nanpercentile
 nanquantile = _original_ops.nanquantile
 nanstd = _original_ops.nanstd
 nanvar = _original_ops.nanvar
-negative = _original_ops.negative
+negative = c_neg
 nextafter = _original_ops.nextafter
 not_equal = _original_ops.not_equal
-ones = _original_ops.ones
-ones_like = _original_ops.ones_like
+ones = c_ones
+ones_like = c_ones_like
 positive = _original_ops.positive
-power = _original_ops.power
+power = c_pow
 rad2deg = _original_ops.rad2deg
 real = _original_ops.real
 reciprocal = _original_ops.reciprocal
@@ -231,45 +264,45 @@ sinh = _original_ops.sinh
 split = _original_ops.split
 sqrt = _original_ops.sqrt
 square = _original_ops.square
-stack = _original_ops.stack
-subtract = _original_ops.subtract
-swapaxes = _original_ops.swapaxes
+stack = c_stack
+subtract = c_sub
+swapaxes = c_swapaxes
 tan = _original_ops.tan
 tanh = _original_ops.tanh
 trunc = _original_ops.trunc
 unstack = _original_ops.unstack
 vsplit = _original_ops.vsplit
 vstack = _original_ops.vstack
-zeros = _original_ops.zeros
-zeros_like = _original_ops.zeros_like
+zeros = c_zeros
+zeros_like = c_zeros_like
 
 all: BoundRegisteredOp = bind_op("All")
 any: BoundRegisteredOp = bind_op("Any")
 argmax: BoundRegisteredOp = bind_op("Argmax")
 argmin: BoundRegisteredOp = bind_op("Argmin")
 argsort: BoundRegisteredOp = bind_op("Argsort")
-max: BoundRegisteredOp = bind_op("Max")
-mean: BoundRegisteredOp = bind_op("Mean")
-min: BoundRegisteredOp = bind_op("Min")
-nonzero: BoundRegisteredOp = bind_op("Nonzero")
-permute: BoundRegisteredOp = bind_op("Transpose")
-prod: BoundRegisteredOp = bind_op("Prod")
+max = c_max
+mean = c_mean
+min = c_min
+nonzero: VariadicTupleBoundRegisteredOp = bind_tuple_op("Nonzero")
+permute = c_transpose
+prod = c_prod
 repeat: BoundRegisteredOp = bind_op("Repeat")
-reshape: BoundRegisteredOp = bind_op("Reshape")
+reshape = c_reshape
 searchsorted: BoundRegisteredOp = bind_op("SearchSorted")
 size: BoundRegisteredOp = bind_op("Size")
 sort: BoundRegisteredOp = bind_op("Sort")
-squeeze: BoundRegisteredOp = bind_op("Squeeze")
-sum: BoundRegisteredOp = bind_op("Sum")
+squeeze = c_squeeze
+sum = c_sum
 take: BoundRegisteredOp = bind_op("Take")
 take_along_axis: BoundRegisteredOp = bind_op("TakeAlongAxis")
 tile: BoundRegisteredOp = bind_op("Tile")
-transpose: BoundRegisteredOp = bind_op("Transpose")
-tril: BoundRegisteredOp = bind_op("Tril")
-triu: BoundRegisteredOp = bind_op("Triu")
-unique: BoundRegisteredOp = bind_op("Unique")
-stable_unique: BoundRegisteredOp = bind_op("Unique")
-where: BoundRegisteredOp = bind_op("Where")
+transpose = c_transpose
+tril = c_tril
+triu = c_triu
+unique: RawBoundRegisteredOp = bind_raw_op("Unique")
+stable_unique: RawBoundRegisteredOp = bind_raw_op("Unique")
+where = c_where
 
 __all__ = [
     "abs",

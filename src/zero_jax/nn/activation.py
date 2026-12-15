@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import math
+import typing
+from typing import Literal
 
 import zero_jax._compiler_proxy_creation as creation
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLikeSpec, AxisSpec, CompilerDType, DTypeSpec, PyTree
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap
 
 _ArrayLike = ArrayLikeSpec
 
 
-def _erf(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def _erf(x: ArrayLikeSpec) -> ndarray:
     """Computes the error function of the given input.
 
     Args:
@@ -24,7 +27,7 @@ def _erf(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.erf(_to_tensor(x)))
 
 
-def gelu(x: _ArrayLike, approximate: bool = True) -> ArrayLikeSpec:
+def gelu(x: _ArrayLike, approximate: bool = True) -> ndarray:
     """Computes the Gaussian Error Linear Unit (GELU) activation function.
 
     Args:
@@ -51,14 +54,111 @@ def gelu(x: _ArrayLike, approximate: bool = True) -> ArrayLikeSpec:
     return _wrap(ops.multiply(const1, ops.add(_to_tensor(1.0), erf_val)))
 
 
+@typing.overload
 def logsumexp(
     a: _ArrayLike,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
+    b: _ArrayLike | None = None,
+    keepdims: bool = False,
+    return_sign: Literal[False] = False,
+    where: _ArrayLike | None = None,
+) -> ndarray:
+    """Overload for :func:`logsumexp` when ``return_sign=False``.
+
+    Args:
+        a: Input array.
+        axis: Axis or axes over which the sum is computed.
+        b: Optional weights array.
+        keepdims: Whether reduced dimensions are kept with size 1.
+        return_sign: Must be ``False``.
+        where: Optional inclusion mask.
+
+    Returns:
+        ndarray: Log-sum-exp array.
+    """
+
+
+@typing.overload
+def logsumexp(
+    a: _ArrayLike,
+    axis: AxisSpec = None,
+    b: _ArrayLike | None = None,
+    keepdims: bool = False,
+    *,
+    return_sign: Literal[True],
+    where: _ArrayLike | None = None,
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`logsumexp` with keyword ``return_sign=True``.
+
+    Args:
+        a: Input array.
+        axis: Axis or axes over which the sum is computed.
+        b: Optional weights array.
+        keepdims: Whether reduced dimensions are kept with size 1.
+        return_sign: Must be ``True``.
+        where: Optional inclusion mask.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(logsumexp, sign)`` pair.
+    """
+
+
+@typing.overload
+def logsumexp(
+    a: _ArrayLike,
+    axis: AxisSpec,
+    b: _ArrayLike | None,
+    keepdims: bool,
+    return_sign: Literal[True],
+    where: _ArrayLike | None = None,
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`logsumexp` with positional ``return_sign=True``.
+
+    Args:
+        a: Input array.
+        axis: Axis or axes over which the sum is computed.
+        b: Optional weights array.
+        keepdims: Whether reduced dimensions are kept with size 1.
+        return_sign: Must be ``True``.
+        where: Optional inclusion mask.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(logsumexp, sign)`` pair.
+    """
+
+
+@typing.overload
+def logsumexp(
+    a: _ArrayLike,
+    axis: AxisSpec = None,
     b: _ArrayLike | None = None,
     keepdims: bool = False,
     return_sign: bool = False,
     where: _ArrayLike | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray | tuple[ndarray, ndarray]:
+    """General overload for :func:`logsumexp` with dynamic ``return_sign``.
+
+    Args:
+        a: Input array.
+        axis: Axis or axes over which the sum is computed.
+        b: Optional weights array.
+        keepdims: Whether reduced dimensions are kept with size 1.
+        return_sign: Whether to return sign array.
+        where: Optional inclusion mask.
+
+    Returns:
+        ndarray | tuple[ndarray, ndarray]: Log-sum-exp array or ``(logsumexp, sign)``.
+    """
+
+
+def logsumexp(
+    a: _ArrayLike,
+    axis: AxisSpec = None,
+    b: _ArrayLike | None = None,
+    keepdims: bool = False,
+    return_sign: bool = False,
+    where: _ArrayLike | None = None,
+) -> ndarray | tuple[ndarray, ndarray]:
     """Computes the log of the sum of exponentials of input elements.
 
     Args:
@@ -96,14 +196,14 @@ def logsumexp(
     return _wrap(res)
 
 
-def _to_dtype(dtype: ArrayLikeSpec) -> ArrayLikeSpec:
+def _to_dtype(dtype: DTypeSpec) -> CompilerDType:
     """Converts the given dtype object to the underlying DType class representation.
 
     Args:
-        dtype (ArrayLikeSpec): A dtype specified as string, type, or DType instance.
+        dtype: A dtype specified as string, type, or DType instance.
 
     Returns:
-        ArrayLikeSpec: The parsed DType object.
+        CompilerDType: The parsed DType object.
     """
     from ml_switcheroo_compiler.core.dtype import DType
 
@@ -130,10 +230,10 @@ def one_hot(
     x: ArrayLikeSpec,
     num_classes: int,
     *,
-    dtype: ArrayLikeSpec = float,
-    axis: ArrayLikeSpec = -1,
-    out_sharding: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    dtype: DTypeSpec = float,
+    axis: AxisSpec = -1,
+    out_sharding: PyTree = None,
+) -> ndarray:
     """Creates a one-hot encoding of the given integer array.
 
     Args:
@@ -147,26 +247,28 @@ def one_hot(
         ArrayLikeSpec: A one-hot encoded array.
     """
     _ = out_sharding
+    from collections.abc import Sequence
+
     x_t = _to_tensor(x)
     classes = creation.arange(0, num_classes, dtype=x_t.dtype)
-    # broadcast x and classes
-    x_expanded = ops.expand_dims(x_t, axis)
+    norm_ax: int = axis if isinstance(axis, int) else (axis[0] if isinstance(axis, Sequence) and axis else -1)
+    x_expanded = ops.expand_dims(x_t, norm_ax)
     classes_expanded = classes
+    target_ax = norm_ax if norm_ax >= 0 else len(x_expanded.shape) + norm_ax
     for i in range(len(x_expanded.shape)):
-        if i != (axis if axis >= 0 else len(x_expanded.shape) + axis):
+        if i != target_ax:
             classes_expanded = ops.expand_dims(classes_expanded, i)
 
     eq = ops.equal(x_expanded, classes_expanded)
-    # cast to dtype
     dt = _to_dtype(dtype)
     return _wrap(ops.cast(eq, dtype=dt))
 
 
 def softmax(
     x: _ArrayLike,
-    axis: ArrayLikeSpec = -1,
+    axis: AxisSpec = -1,
     where: ArrayLikeSpec | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Computes the softmax activation function over the given axis.
 
     Args:
@@ -180,11 +282,85 @@ def softmax(
     x_t = _to_tensor(x)
     if where is not None:
         x_t = ops.where(_to_tensor(where), x_t, creation.full_like(x_t, -float("inf")))
-    lse = ops.logsumexp(x_t, axis=axis, keepdims=True)
+    lse = _to_tensor(logsumexp(x_t, axis=axis, keepdims=True))
     res = ops.exp(ops.subtract(x_t, lse))
     if where is not None:
         res = ops.where(_to_tensor(where), res, creation.zeros_like(res))
     return _wrap(res)
+
+
+@typing.overload
+def dot_product_attention(
+    query: ArrayLikeSpec,
+    key: ArrayLikeSpec,
+    value: ArrayLikeSpec,
+    bias: ArrayLikeSpec = None,
+    mask: ArrayLikeSpec = None,
+    *,
+    scale: float | None = None,
+    is_causal: bool = False,
+    query_seq_lengths: ArrayLikeSpec = None,
+    key_value_seq_lengths: ArrayLikeSpec = None,
+    local_window_size: int | tuple[int, int] | None = None,
+    return_residual: Literal[False] = False,
+    implementation: str | None = None,
+) -> ndarray:
+    """Overload for :func:`dot_product_attention` when ``return_residual=False``.
+
+    Args:
+        query: Query tensor.
+        key: Key tensor.
+        value: Value tensor.
+        bias: Optional additive attention bias.
+        mask: Optional boolean mask.
+        scale: Multiplicative scale for attention logits.
+        is_causal: Whether to apply a lower-triangular causal mask.
+        query_seq_lengths: Optional sequence lengths for queries.
+        key_value_seq_lengths: Optional sequence lengths for keys/values.
+        local_window_size: Optional local sliding window size.
+        return_residual: Must be ``False``.
+        implementation: Optional implementation hint.
+
+    Returns:
+        ndarray: Attention output array.
+    """
+
+
+@typing.overload
+def dot_product_attention(
+    query: ArrayLikeSpec,
+    key: ArrayLikeSpec,
+    value: ArrayLikeSpec,
+    bias: ArrayLikeSpec = None,
+    mask: ArrayLikeSpec = None,
+    *,
+    scale: float | None = None,
+    is_causal: bool = False,
+    query_seq_lengths: ArrayLikeSpec = None,
+    key_value_seq_lengths: ArrayLikeSpec = None,
+    local_window_size: int | tuple[int, int] | None = None,
+    return_residual: Literal[True],
+    implementation: str | None = None,
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`dot_product_attention` when ``return_residual=True``.
+
+    Args:
+        query: Query tensor.
+        key: Key tensor.
+        value: Value tensor.
+        bias: Optional additive attention bias.
+        mask: Optional boolean mask.
+        scale: Multiplicative scale for attention logits.
+        is_causal: Whether to apply a lower-triangular causal mask.
+        query_seq_lengths: Optional sequence lengths for queries.
+        key_value_seq_lengths: Optional sequence lengths for keys/values.
+        local_window_size: Optional local sliding window size.
+        return_residual: Must be ``True``.
+        implementation: Optional implementation hint.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(output, logsumexp)`` pair.
+    """
 
 
 def dot_product_attention(
@@ -201,7 +377,7 @@ def dot_product_attention(
     local_window_size: int | tuple[int, int] | None = None,
     return_residual: bool = False,
     implementation: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray | tuple[ndarray, ndarray]:
     """Compute scaled dot-product attention ``softmax((Q K^T) * scale + bias) V``.
 
     Args:
@@ -222,19 +398,20 @@ def dot_product_attention(
         ArrayLikeSpec: Attention output array, or ``(output, residual)`` if ``return_residual=True``.
     """
     _ = (query_seq_lengths, key_value_seq_lengths, local_window_size, implementation)
-    from zero_jax.numpy import arange, asarray, einsum, moveaxis, tril, where
+    from zero_jax.numpy import arange, asarray, matmul, moveaxis, ones, swapaxes, tril, where
 
     q = asarray(query)
     k = asarray(key)
     v = asarray(value)
     head_dim = q.shape[-1]
-    eff_scale = (1.0 / math.sqrt(float(head_dim))) if scale is None else float(scale)
+    head_dim_f = float(head_dim if isinstance(head_dim, int) else int(str(head_dim)))
+    eff_scale = (1.0 / math.sqrt(head_dim_f)) if scale is None else float(scale)
 
     if q.ndim >= 3 and k.ndim >= 3 and q.shape[-2] == k.shape[-2]:
         q_m = moveaxis(q, -2, -3)
         k_m = moveaxis(k, -2, -3)
         v_m = moveaxis(v, -2, -3)
-        logits = einsum("...th,...sh->...ts", q_m, k_m) * eff_scale
+        logits = matmul(q_m, swapaxes(k_m, -1, -2)) * eff_scale
         if bias is not None:
             logits = logits + asarray(bias)
         if is_causal:
@@ -245,23 +422,25 @@ def dot_product_attention(
         if mask is not None:
             logits = where(asarray(mask), logits, -1e9)
         weights = softmax(logits, axis=-1)
-        out = moveaxis(einsum("...ts,...sh->...th", weights, v_m), -3, -2)
+        out = moveaxis(matmul(weights, v_m), -3, -2)
         if return_residual:
-            return out, logsumexp(logits, axis=-1)
+            lse_m = logsumexp(logits, axis=-1)
+            return out, lse_m
         return out
 
-    logits = einsum("...th,...sh->...ts", q, k) * eff_scale
+    logits = matmul(q, swapaxes(k, -1, -2)) * eff_scale
     if bias is not None:
         logits = logits + asarray(bias)
     if is_causal:
-        causal_mask = tril(creation.ones((logits.shape[-2], logits.shape[-1])))
-        logits = where(_wrap(causal_mask) > 0, logits, -1e9)
+        causal_mask = tril(ones((logits.shape[-2], logits.shape[-1])))
+        logits = where(causal_mask > 0, logits, -1e9)
     if mask is not None:
         logits = where(asarray(mask), logits, -1e9)
     weights = softmax(logits, axis=-1)
-    out = einsum("...ts,...sh->...th", weights, v)
+    out = matmul(weights, v)
     if return_residual:
-        return out, logsumexp(logits, axis=-1)
+        lse_u = logsumexp(logits, axis=-1)
+        return out, lse_u
     return out
 
 
@@ -285,10 +464,10 @@ def scaled_dot_general(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     dimension_numbers: ArrayLikeSpec,
-    preferred_element_type: ArrayLikeSpec = "float32",
+    preferred_element_type: DTypeSpec = "float32",
     configs: ArrayLikeSpec = None,
     implementation: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute a generalized dot product with optional block-scale configurations.
 
     Args:
@@ -318,8 +497,8 @@ def scaled_matmul(
     rhs: ArrayLikeSpec,
     lhs_scales: ArrayLikeSpec = None,
     rhs_scales: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = "float32",
-) -> ArrayLikeSpec:
+    preferred_element_type: DTypeSpec = "float32",
+) -> ndarray:
     """Compute block-scaled matrix multiplication of ``lhs`` and ``rhs``.
 
     Args:
@@ -346,7 +525,7 @@ def scaled_matmul(
     return res
 
 
-def sigmoid(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sigmoid(x: ArrayLikeSpec) -> ndarray:
     """Computes the sigmoid activation function.
 
     Args:
@@ -363,7 +542,7 @@ def sigmoid(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(one, denom))
 
 
-def log_sigmoid(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log_sigmoid(x: ArrayLikeSpec) -> ndarray:
     """Computes the logarithm of the sigmoid function.
 
     Args:
@@ -381,7 +560,7 @@ def log_sigmoid(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.negative(ops.log(denom)))
 
 
-def relu(x: _ArrayLike) -> ArrayLikeSpec:
+def relu(x: _ArrayLike) -> ndarray:
     """Computes the Rectified Linear Unit (ReLU) activation function.
 
     Args:
@@ -394,7 +573,7 @@ def relu(x: _ArrayLike) -> ArrayLikeSpec:
     return _wrap(ops.maximum(x_t, _to_tensor(0.0)))
 
 
-def relu6(x: _ArrayLike) -> ArrayLikeSpec:
+def relu6(x: _ArrayLike) -> ndarray:
     """Computes the ReLU6 activation function, capping at 6.
 
     Args:
@@ -407,7 +586,7 @@ def relu6(x: _ArrayLike) -> ArrayLikeSpec:
     return _wrap(ops.minimum(ops.maximum(x, _to_tensor(0.0)), _to_tensor(6.0)))
 
 
-def hard_sigmoid(x: _ArrayLike) -> ArrayLikeSpec:
+def hard_sigmoid(x: _ArrayLike) -> ndarray:
     """Computes the hard sigmoid activation function.
 
     Args:
@@ -428,7 +607,7 @@ def hard_sigmoid(x: _ArrayLike) -> ArrayLikeSpec:
     )
 
 
-def hard_tanh(x: _ArrayLike) -> ArrayLikeSpec:
+def hard_tanh(x: _ArrayLike) -> ndarray:
     """Computes the hard tanh activation function, bounding the input between -1 and 1.
 
     Args:
@@ -441,7 +620,7 @@ def hard_tanh(x: _ArrayLike) -> ArrayLikeSpec:
     return _wrap(ops.maximum(_to_tensor(-1.0), ops.minimum(_to_tensor(1.0), x)))
 
 
-def swish(x: _ArrayLike) -> ArrayLikeSpec:
+def swish(x: _ArrayLike) -> ndarray:
     """Computes the Swish activation function (x * sigmoid(x)).
 
     Args:
@@ -454,7 +633,7 @@ def swish(x: _ArrayLike) -> ArrayLikeSpec:
     return _wrap(ops.multiply(x_t, _to_tensor(sigmoid(x_t))))
 
 
-def silu(x: _ArrayLike) -> ArrayLikeSpec:
+def silu(x: _ArrayLike) -> ndarray:
     """Computes the SiLU (Sigmoid Linear Unit) activation function, which is identical to Swish.
 
     Args:
@@ -466,7 +645,7 @@ def silu(x: _ArrayLike) -> ArrayLikeSpec:
     return swish(x)
 
 
-def elu(x: _ArrayLike, alpha: float = 1.0) -> ArrayLikeSpec:
+def elu(x: _ArrayLike, alpha: float = 1.0) -> ndarray:
     """Computes the Exponential Linear Unit (ELU) activation function.
 
     Args:
@@ -485,7 +664,7 @@ def elu(x: _ArrayLike, alpha: float = 1.0) -> ArrayLikeSpec:
     return _wrap(ops.add(pos, neg))
 
 
-def celu(x: _ArrayLike, alpha: float = 1.0) -> ArrayLikeSpec:
+def celu(x: _ArrayLike, alpha: float = 1.0) -> ndarray:
     """Computes the Continuously Differentiable Exponential Linear Unit (CELU) activation function.
 
     Args:
@@ -507,7 +686,7 @@ def celu(x: _ArrayLike, alpha: float = 1.0) -> ArrayLikeSpec:
     return _wrap(ops.add(pos, neg))
 
 
-def selu(x: _ArrayLike) -> ArrayLikeSpec:
+def selu(x: _ArrayLike) -> ndarray:
     """Computes the Scaled Exponential Linear Unit (SELU) activation function.
 
     Args:
@@ -527,7 +706,7 @@ def selu(x: _ArrayLike) -> ArrayLikeSpec:
     return _wrap(ops.multiply(_to_tensor(scale), ops.add(pos, neg)))
 
 
-def log_softmax(x: _ArrayLike, axis: int = -1) -> ArrayLikeSpec:
+def log_softmax(x: _ArrayLike, axis: int = -1) -> ndarray:
     """Computes the logarithm of the softmax activation function.
 
     Args:
@@ -538,11 +717,11 @@ def log_softmax(x: _ArrayLike, axis: int = -1) -> ArrayLikeSpec:
         ArrayLikeSpec: Array of the same shape as `x` with log-softmax applied.
     """
     x_t = _to_tensor(x)
-    lse = ops.logsumexp(x_t, axis=axis, keepdims=True)
+    lse = _to_tensor(logsumexp(x_t, axis=axis, keepdims=True))
     return _wrap(ops.subtract(x_t, lse))
 
 
-def tanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tanh(x: ArrayLikeSpec) -> ndarray:
     """Hyperbolic tangent activation function.
 
     Args:

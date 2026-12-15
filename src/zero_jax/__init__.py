@@ -5,16 +5,18 @@ from __future__ import annotations
 __version__ = "0.12.1"
 __version_info__: tuple[int, ...] = tuple(int(part) for part in __version__.split("."))
 
+import os as _os
+
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler.core import EagerMode
-from ml_switcheroo_compiler.core.config import config
+from ml_switcheroo_compiler.core.config import _config_state_var, config
+from ml_switcheroo_compiler.tracing.state import global_tracing_state as _global_tracing_state
 
-import zero_jax._compiler_patches as _compiler_patches
+_WAS_CONFIG_UNSET: bool = _config_state_var.get() is None
+
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ConfigValue, T
 from zero_jax.numpy.lax_numpy import ndarray as Array
-
-_compiler_patches.register_compiler_patches()
 
 from . import (
     ad_checkpoint,
@@ -185,7 +187,9 @@ def device_get(x: T) -> T:
     return x
 
 
-config.eager_mode = True
+if _WAS_CONFIG_UNSET and _os.environ.get("SWITCHEROO_EAGER_MODE") != "0" and not _global_tracing_state.is_tracing:
+    config.eager_mode = True
+
 
 __all__ = [
     "Array",
@@ -196,7 +200,6 @@ __all__ = [
     "Shard",
     "__version__",
     "__version_info__",
-    "_compiler_patches",
     "_ml_switcheroo_compiler",
     "_ops",
     "ad_checkpoint",

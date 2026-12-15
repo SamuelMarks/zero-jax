@@ -15,16 +15,3 @@ from .constants import *
 from .lax_numpy import *
 from .lax_numpy import _to_tensor, _wrap
 from .polynomial import *
-
-
-class ComplexWarning(Warning):
-    """Frontend class for ``ComplexWarning``."""
-
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
-        """Execute ``__init__``.
-
-        Args:
-            *args: Input parameter ``args``.
-            **kwargs: Input parameter ``kwargs``.
-        """
-        super().__init__(*args, **kwargs)

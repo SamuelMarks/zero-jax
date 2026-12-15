@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, DTypeSpec
+from zero_jax._types import ArrayLikeSpec, DTypeSpec, NamedProtocol
 from zero_jax.numpy.lax_numpy import asarray, dtype
 
 
@@ -27,7 +27,10 @@ def DTypeLike(x: DTypeSpec = "float32") -> DTypeSpec:
     Returns:
         DTypeSpec: Canonical dtype object.
     """
-    return dtype(x)
+    dt = dtype(x)
+    if isinstance(dt, (str, type, NamedProtocol)):
+        return dt
+    return str(dt)
 
 
 __all__ = [

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import typing
+from typing import Literal
+
 import zero_jax._compiler_proxy_ops as ops
 from zero_jax._types import ArrayLike
 from zero_jax.lax.mock_p import MockPrimitive
@@ -23,6 +26,32 @@ def cholesky(a: ArrayLike) -> ndarray:
 cholesky_p = MockPrimitive("cholesky")
 
 
+@typing.overload
+def eig(x: ArrayLike, compute_v: Literal[True] = True) -> tuple[ndarray, ...]:
+    """Overload for :func:`eig` when ``compute_v=True`` returning ``(w, vl, vr)``.
+
+    Args:
+        x: Input square matrix.
+        compute_v: Must be ``True``.
+
+    Returns:
+        tuple[ndarray, ...]: Tuple of eigenvalues and eigenvectors.
+    """
+
+
+@typing.overload
+def eig(x: ArrayLike, compute_v: Literal[False]) -> ndarray:
+    """Overload for :func:`eig` when ``compute_v=False`` returning eigenvalues array.
+
+    Args:
+        x: Input square matrix.
+        compute_v: Must be ``False``.
+
+    Returns:
+        ndarray: Eigenvalues array.
+    """
+
+
 def eig(x: ArrayLike, compute_v: bool = True) -> ndarray | tuple[ndarray, ...]:
     """Compute the eigendecomposition of a general square matrix.
 
@@ -34,9 +63,7 @@ def eig(x: ArrayLike, compute_v: bool = True) -> ndarray | tuple[ndarray, ...]:
         ndarray | tuple[ndarray, ...]: Eigenvalues and (optionally) eigenvectors of ``x``.
     """
     res = ops.eig(_to_tensor(x))
-    if isinstance(res, tuple):
-        return _wrap(res[0]) if not compute_v else tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(res[0]) if not compute_v else _wrap(res)
 
 
 eig_p = MockPrimitive("eig")
@@ -61,10 +88,7 @@ def eigh(
     """
     _ = (symmetrize_input, sort_eigenvalues)
     uplo = "L" if lower else "U"
-    res = ops.eigh(_to_tensor(x), UPLO=uplo)
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.eigh(_to_tensor(x), UPLO=uplo))
 
 
 eigh_p = MockPrimitive("eigh")
@@ -79,10 +103,7 @@ def hessenberg(a: ArrayLike) -> ndarray | tuple[ndarray, ...]:
     Returns:
         ndarray | tuple[ndarray, ...]: Tuple of Hessenberg matrix and elementary reflector factors ``taus``.
     """
-    res = ops.hessenberg(_to_tensor(a))
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.hessenberg(_to_tensor(a)))
 
 
 hessenberg_p = MockPrimitive("hessenberg")
@@ -113,10 +134,7 @@ def lu(a: ArrayLike) -> ndarray | tuple[ndarray, ...]:
     Returns:
         ndarray | tuple[ndarray, ...]: Tuple of ``(lu, pivots, permutation)``.
     """
-    res = ops.lu(_to_tensor(a))
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.lu(_to_tensor(a)))
 
 
 lu_p = MockPrimitive("lu")
@@ -146,10 +164,7 @@ def qdwh(x: ArrayLike, is_hermitian: bool = False, max_iterations: int = 100) ->
     Returns:
         ndarray | tuple[ndarray, ...]: Polar decomposition factors ``(u, h, num_iters, is_converged)``.
     """
-    res = ops.qdwh(_to_tensor(x), is_hermitian=is_hermitian, max_iterations=max_iterations)
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.qdwh(_to_tensor(x), is_hermitian=is_hermitian, max_iterations=max_iterations))
 
 
 def qr(a: ArrayLike, full_matrices: bool = True) -> ndarray | tuple[ndarray, ...]:
@@ -163,10 +178,7 @@ def qr(a: ArrayLike, full_matrices: bool = True) -> ndarray | tuple[ndarray, ...
         ndarray | tuple[ndarray, ...]: Tuple of ``(Q, R)``.
     """
     mode = "complete" if full_matrices else "reduced"
-    res = ops.qr(_to_tensor(a), mode=mode)
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.qr(_to_tensor(a), mode=mode))
 
 
 qr_p = MockPrimitive("qr")
@@ -181,10 +193,7 @@ def schur(a: ArrayLike) -> ndarray | tuple[ndarray, ...]:
     Returns:
         ndarray | tuple[ndarray, ...]: Tuple of Schur form ``T`` and unitary Schur vectors ``Q``.
     """
-    res = ops.schur(_to_tensor(a))
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.schur(_to_tensor(a)))
 
 
 schur_p = MockPrimitive("schur")
@@ -201,10 +210,7 @@ def svd(a: ArrayLike, full_matrices: bool = True, compute_uv: bool = True) -> nd
     Returns:
         ndarray | tuple[ndarray, ...]: Singular values ``s`` or tuple ``(s, u, vt)``.
     """
-    res = ops.svd(_to_tensor(a), full_matrices=full_matrices, compute_uv=compute_uv)
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.svd(_to_tensor(a), full_matrices=full_matrices, compute_uv=compute_uv))
 
 
 svd_p = MockPrimitive("svd")
@@ -233,8 +239,10 @@ def triangular_solve(
     Returns:
         ndarray: Solution array ``x``.
     """
+    from zero_jax._proxy._binder import bind_op
+
     return _wrap(
-        ops.triangular_solve(
+        bind_op("TriangularSolve")(
             _to_tensor(a),
             _to_tensor(b),
             left_side=left_side,
@@ -259,10 +267,7 @@ def tridiagonal(a: ArrayLike, lower: bool = True) -> ndarray | tuple[ndarray, ..
     Returns:
         ndarray | tuple[ndarray, ...]: Tuple of ``(a_out, d, e, taus)``.
     """
-    res = ops.tridiagonal(_to_tensor(a), lower=lower)
-    if isinstance(res, tuple):
-        return tuple(_wrap(t) for t in res)
-    return _wrap(res)
+    return _wrap(ops.tridiagonal(_to_tensor(a), lower=lower))
 
 
 tridiagonal_p = MockPrimitive("tridiagonal")

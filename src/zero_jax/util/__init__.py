@@ -3,9 +3,27 @@
 from __future__ import annotations
 
 import functools
+import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import ParamSpec, TypeVar
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, R, T, VariadicCallable
+from zero_jax._types import (
+    ArrayLikeSpec,
+    ComparableProtocol,
+    ConfigValue,
+    P,
+    PyTree,
+    R,
+    T,
+    VariadicCallable,
+    as_variadic_callable,
+    call_pytree_target,
+    invoke_pytree_callable,
+    is_callable_target,
+)
+
+_P2 = ParamSpec("_P2")
+_R2 = TypeVar("_R2")
 
 
 class HashableFunction:
@@ -13,8 +31,8 @@ class HashableFunction:
 
     def __init__(
         self,
-        f: VariadicCallable[ArrayLikeSpec] | None = None,
-        closure: ConfigValue = None,
+        f: Callable[P, R] | ComparableProtocol | None = None,
+        closure: ConfigValue | PyTree = None,
         *,
         id: ConfigValue = None,
         name: ConfigValue = None,
@@ -29,13 +47,13 @@ class HashableFunction:
             name: Optional name metadata.
             value: Optional value metadata.
         """
-        self.f = f
-        self.closure = closure
+        self.f: ComparableProtocol | None = f
+        self.closure: ConfigValue | PyTree = closure
         self.id = id
         self.name = name
         self.value = value
 
-    def __eq__(self, other: ArrayLikeSpec) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Compare equality based on wrapped function and closure.
 
         Args:
@@ -44,7 +62,7 @@ class HashableFunction:
         Returns:
             bool: ``True`` if ``other`` is a ``HashableFunction`` with equal ``f`` and ``closure``.
         """
-        return isinstance(other, HashableFunction) and self.f == other.f and self.closure == other.closure
+        return bool(isinstance(other, HashableFunction) and self.f == other.f and self.closure == other.closure)
 
     def __hash__(self) -> int:
         """Compute hash from wrapped function and closure.
@@ -54,7 +72,7 @@ class HashableFunction:
         """
         return hash((self.f, self.closure))
 
-    def __call__(self, *call_args: ArrayLikeSpec, **call_kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+    def __call__(self, *call_args: PyTree, **call_kwargs: PyTree) -> PyTree:
         """Invoke wrapped function ``self.f``.
 
         Args:
@@ -62,14 +80,14 @@ class HashableFunction:
             **call_kwargs: Keyword arguments.
 
         Returns:
-            ArrayLikeSpec: Function output.
+            PyTree: Function output.
         """
-        if callable(self.f):
-            return self.f(*call_args, **call_kwargs)
+        if self.f is not None and is_callable_target(self.f):
+            return call_pytree_target(self.f, call_args, call_kwargs)
         return None
 
 
-def as_hashable_function(f: VariadicCallable[ArrayLikeSpec], closure: ConfigValue) -> HashableFunction:
+def as_hashable_function(f: Callable[P, R], closure: ConfigValue | PyTree) -> HashableFunction:
     """Wrap a function ``f`` and ``closure`` into a :class:`HashableFunction`.
 
     Args:
@@ -82,7 +100,42 @@ def as_hashable_function(f: VariadicCallable[ArrayLikeSpec], closure: ConfigValu
     return HashableFunction(f, closure)
 
 
-def cache(max_size: int | VariadicCallable[ArrayLikeSpec] = 4096, trace_context_in_key: bool = True) -> VariadicCallable[ArrayLikeSpec]:
+@typing.overload
+def cache(
+    max_size: Callable[P, R],
+    trace_context_in_key: bool = True,
+) -> VariadicCallable[R]:
+    """Overload for bare :func:`cache` decorator usage.
+
+    Args:
+        max_size: Target callable when used as ``@cache``.
+        trace_context_in_key: Unused trace context key flag.
+
+    Returns:
+        VariadicCallable[R]: Memoized callable.
+    """
+
+
+@typing.overload
+def cache(
+    max_size: int = 4096,
+    trace_context_in_key: bool = True,
+) -> Callable[[Callable[P, R]], VariadicCallable[R]]:
+    """Overload for parameterized :func:`cache` decorator factory.
+
+    Args:
+        max_size: Maximum cache entries.
+        trace_context_in_key: Unused trace context key flag.
+
+    Returns:
+        Callable[[Callable[P, R]], VariadicCallable[R]]: Memoizing decorator.
+    """
+
+
+def cache(
+    max_size: int | Callable[P, R] = 4096,
+    trace_context_in_key: bool = True,
+) -> VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]:
     """Memoization decorator with optional ``max_size``.
 
     Args:
@@ -90,15 +143,30 @@ def cache(max_size: int | VariadicCallable[ArrayLikeSpec] = 4096, trace_context_
         trace_context_in_key: Unused trace context key flag.
 
     Returns:
-        VariadicCallable[ArrayLikeSpec]: Cached callable or decorator.
+        VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]:
+            Cached callable or decorator.
     """
     _ = trace_context_in_key
-    if callable(max_size):
-        return functools.lru_cache()(max_size)
-    return functools.lru_cache(maxsize=int(max_size))
+    if not isinstance(max_size, int):
+        return as_variadic_callable(functools.lru_cache()(max_size))
+
+    bound_size = int(max_size)
+
+    def _decorator(fn: Callable[P, R]) -> VariadicCallable[R]:
+        """Apply ``functools.lru_cache`` to ``fn``.
+
+        Args:
+            fn: Target callable.
+
+        Returns:
+            VariadicCallable[R]: Memoized callable.
+        """
+        return as_variadic_callable(functools.lru_cache(maxsize=bound_size)(fn))
+
+    return _decorator
 
 
-def safe_map(f: VariadicCallable[R], *args: Iterable[T]) -> list[R]:
+def safe_map(f: Callable[P, R], *args: Iterable[PyTree]) -> list[R]:
     """Map ``f`` over ``args``, raising ``ValueError`` if input lengths differ.
 
     Args:
@@ -115,7 +183,7 @@ def safe_map(f: VariadicCallable[R], *args: Iterable[T]) -> list[R]:
     for lst in lists[1:]:
         if len(lst) != n:
             raise ValueError(f"safe_map length mismatch: {len(lst)} != {n}")
-    return [f(*items) for items in zip(*lists)]
+    return [invoke_pytree_callable(f, tuple(items)) for items in zip(*lists)]
 
 
 def safe_zip(*args: Iterable[T]) -> list[tuple[T, ...]]:
@@ -268,10 +336,10 @@ def wrap_name(name: str, transform_name: str) -> str:
 
 
 def wraps(
-    wrapped: VariadicCallable[ArrayLikeSpec],
+    wrapped: Callable[P, R],
     namestr: str | None = None,
     docstr: str | None = None,
-) -> Callable[[VariadicCallable[T]], VariadicCallable[T]]:
+) -> Callable[[Callable[_P2, _R2]], Callable[_P2, _R2]]:
     """Decorator factory similar to ``functools.wraps``.
 
     Args:
@@ -280,7 +348,7 @@ def wraps(
         docstr: Optional docstring template string.
 
     Returns:
-        Callable[[VariadicCallable[T]], VariadicCallable[T]]: Wrapper decorator.
+        Callable[[Callable[_P2, _R2]], Callable[_P2, _R2]]: Wrapper decorator.
     """
     _ = (namestr, docstr)
     return functools.wraps(wrapped)

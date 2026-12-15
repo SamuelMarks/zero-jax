@@ -80,14 +80,14 @@ def test_misc() -> None:
 def test_ad() -> None:
     """Execute ``test_ad``."""
 
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: zero_jax.Array) -> zero_jax.Array:
         """Execute ``f``.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Result value.
+            zero_jax.Array: Result value.
         """
         return x * x
 

@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable
+import typing
+from collections.abc import Callable, Sequence
 
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler import Tensor
 from ml_switcheroo_compiler.core.config import config
+from ml_switcheroo_compiler.core.shape import OpValue
 from ml_switcheroo_compiler.core.tensor import TensorConfig as _TensorConfig
+from ml_switcheroo_compiler.core.tensor import ensure_tensor
 
 import zero_jax._compiler_proxy_ops as ops
 from zero_jax._types import (
     ArrayLikeSpec,
     ArrayProtocol,
+    AxisSpec,
     ConfigValue,
     DTypeSpec,
+    ShapeSpec,
+    ShapeTuple,
+    SymbolicShapeTuple,
     VariadicCallable,
 )
 from zero_jax.numpy._creation import asarray
@@ -23,7 +30,7 @@ from zero_jax.numpy._ndarray import _to_tensor, _wrap, ndarray
 from zero_jax.numpy.tensor_utils import to_array as _to_array
 
 
-def reshape(x: ArrayLikeSpec, newshape: tuple[int, ...]) -> ArrayLikeSpec:
+def reshape(x: ArrayLikeSpec, newshape: ShapeSpec | ArrayLikeSpec) -> ndarray:
     """Gives a new shape to an array without changing its data.
 
     Args:
@@ -31,12 +38,21 @@ def reshape(x: ArrayLikeSpec, newshape: tuple[int, ...]) -> ArrayLikeSpec:
         newshape (ArrayLikeSpec): Argument newshape.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
-    return _wrap(ops.reshape(_to_tensor(x), newshape=newshape))
+    norm_shape: ShapeSpec
+    if isinstance(newshape, int):
+        norm_shape = newshape
+    elif isinstance(newshape, Sequence) and not isinstance(newshape, (str, bytes)):
+        norm_shape = [d if isinstance(d, (int, str)) else int(str(d)) for d in newshape]
+    elif isinstance(newshape, (ndarray, Tensor)):
+        norm_shape = [int(newshape.item().real)] if not newshape.shape else [int(d.item().real) for d in asarray(newshape)]
+    else:
+        norm_shape = ()
+    return _wrap(ops.reshape(_to_tensor(x), newshape=norm_shape))
 
 
-def ravel(a: ArrayLikeSpec, order: str = "C") -> ArrayLikeSpec:
+def ravel(a: ArrayLikeSpec, order: str = "C") -> ndarray:
     """Return a contiguous flattened array.
 
     Args:
@@ -44,34 +60,36 @@ def ravel(a: ArrayLikeSpec, order: str = "C") -> ArrayLikeSpec:
         order: Input parameter ``order``.
 
     Returns:
-        The operation result.
+        ndarray: The operation result.
     """
+    arr = asarray(a)
     if order == "F":
-        axes = list(range(a.ndim))[::-1]
-        a = transpose(a, axes=axes)
+        axes = list(range(arr.ndim))[::-1]
+        arr = transpose(arr, axes=axes)
     elif order not in ("C", "A", "K"):
         raise ValueError("order must be one of 'C', 'F', 'A', or 'K'")
-    return reshape(a, (-1,))
+    return reshape(arr, (-1,))
 
 
-def transpose(x: ArrayLikeSpec, axes: list[int] | None = None) -> ArrayLikeSpec:
+def transpose(x: ArrayLikeSpec, axes: AxisSpec = None) -> ndarray:
     """Reverse or permute the axes of an array.
 
     Args:
         x (ArrayLikeSpec): Argument x.
-        axes (ArrayLikeSpec): Argument axes.
+        axes (AxisSpec): Argument axes.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     t = _to_tensor(x)
     if axes is not None:
-        return _wrap(ops.permute(t, axes=axes))
-    axes = list(range(len(t.shape))[::-1])
-    return _wrap(ops.permute(t, axes=axes))
+        seq_axes = [axes] if isinstance(axes, int) else [int(ax) for ax in axes]
+        return _wrap(ops.permute(t, axes=seq_axes))
+    rev_axes = list(range(len(t.shape))[::-1])
+    return _wrap(ops.permute(t, axes=rev_axes))
 
 
-def swapaxes(a: ArrayLikeSpec, axis1: int, axis2: int) -> ArrayLikeSpec:
+def swapaxes(a: ArrayLikeSpec, axis1: int, axis2: int) -> ndarray:
     """Interchange two axes of an array.
 
     Args:
@@ -85,7 +103,7 @@ def swapaxes(a: ArrayLikeSpec, axis1: int, axis2: int) -> ArrayLikeSpec:
     return _wrap(ops.swapaxes(_to_tensor(a), axis1=axis1, axis2=axis2))
 
 
-def moveaxis(a: ArrayLikeSpec, source: ArrayLikeSpec, destination: ArrayLikeSpec) -> ArrayLikeSpec:
+def moveaxis(a: ArrayLikeSpec, source: int | Sequence[int], destination: int | Sequence[int]) -> ndarray:
     """Move axes of an array to new positions.
 
     Args:
@@ -99,7 +117,7 @@ def moveaxis(a: ArrayLikeSpec, source: ArrayLikeSpec, destination: ArrayLikeSpec
     return _wrap(ops.moveaxis(_to_tensor(a), source=source, destination=destination))
 
 
-def rollaxis(a: ArrayLikeSpec, axis: int, start: int = 0) -> ArrayLikeSpec:
+def rollaxis(a: ArrayLikeSpec, axis: int, start: int = 0) -> ndarray:
     """Execute ``rollaxis``.
 
     Args:
@@ -113,7 +131,7 @@ def rollaxis(a: ArrayLikeSpec, axis: int, start: int = 0) -> ArrayLikeSpec:
     return moveaxis(a, axis, start)
 
 
-def squeeze(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def squeeze(a: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Remove axes of length one from a.
 
     Args:
@@ -126,150 +144,171 @@ def squeeze(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
     return _wrap(ops.squeeze(_to_tensor(a), axis=axis))
 
 
-def expand_dims(a: ArrayLikeSpec, axis: int) -> ArrayLikeSpec:
+def expand_dims(a: ArrayLikeSpec, axis: int | Sequence[int]) -> ndarray:
     """Expand the shape of an array.
 
     Args:
         a (ArrayLikeSpec): Argument a.
-        axis (ArrayLikeSpec): Argument axis.
+        axis (int | Sequence[int]): Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     return _wrap(ops.expand_dims(_to_tensor(a), axis=axis))
 
 
-def concatenate(arrays: list[ArrayLikeSpec], axis: int = 0) -> ArrayLikeSpec:
+def concatenate(arrays: Sequence[ArrayLikeSpec], axis: int = 0) -> ndarray:
     """Join a sequence of arrays along an existing axis.
 
     Args:
-        arrays (ArrayLikeSpec): Argument arrays.
-        axis (ArrayLikeSpec): Argument axis.
+        arrays (Sequence[ArrayLikeSpec]): Argument arrays.
+        axis (int): Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     tensors = [_to_tensor(a) for a in arrays]
     return _wrap(ops.concatenate(tensors, axis=axis))
 
 
-def stack(arrays: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
+def stack(arrays: Sequence[ArrayLikeSpec], axis: int = 0) -> ndarray:
     """Join a sequence of arrays along a new axis.
 
     Args:
-        arrays (ArrayLikeSpec): Argument arrays.
-        axis (ArrayLikeSpec): Argument axis.
+        arrays (Sequence[ArrayLikeSpec]): Argument arrays.
+        axis (int): Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     tensors = [_to_tensor(arr) for arr in arrays]
     return _wrap(ops.stack(tensors, axis=axis))
 
 
-def vstack(tup: ArrayLikeSpec) -> ArrayLikeSpec:
+def vstack(tup: Sequence[ArrayLikeSpec]) -> ndarray:
     """Stack arrays in sequence vertically (row wise).
 
     Args:
-        tup (ArrayLikeSpec): Argument tup.
+        tup (Sequence[ArrayLikeSpec]): Argument tup.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     return _wrap(ops.vstack([_to_tensor(arr) for arr in tup]))
 
 
-def hstack(tup: ArrayLikeSpec) -> ArrayLikeSpec:
+def hstack(tup: Sequence[ArrayLikeSpec]) -> ndarray:
     """Stack arrays in sequence horizontally (column wise).
 
     Args:
-        tup (ArrayLikeSpec): Argument tup.
+        tup (Sequence[ArrayLikeSpec]): Argument tup.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     return _wrap(ops.hstack([_to_tensor(arr) for arr in tup]))
 
 
-def dstack(tup: ArrayLikeSpec) -> ArrayLikeSpec:
+def dstack(tup: Sequence[ArrayLikeSpec]) -> ndarray:
     """Stack arrays in sequence depth wise (along third axis).
 
     Args:
-        tup (ArrayLikeSpec): Argument tup.
+        tup (Sequence[ArrayLikeSpec]): Argument tup.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
     return _wrap(ops.dstack([_to_tensor(arr) for arr in tup]))
 
 
-def column_stack(tup: ArrayLikeSpec) -> ArrayLikeSpec:
+def column_stack(tup: Sequence[ArrayLikeSpec]) -> ndarray:
     """Stack 1-D arrays as columns into a 2-D array.
 
     Args:
         tup: Sequence of 1-D or 2-D arrays.
 
     Returns:
-        The stacked array.
+        ndarray: The stacked array.
     """
     return _wrap(ops.column_stack([_to_tensor(t) for t in tup]))
 
 
-def block(arrays: ArrayLikeSpec) -> ArrayLikeSpec:
+def block(arrays: ArrayLikeSpec) -> ndarray:
     """Assemble an nd-array from nested lists of blocks.
 
     Args:
         arrays: An array or list of blocks.
 
     Returns:
-        The block array.
+        ndarray: The block array.
     """
 
-    def _to_tensor_tree(tree: ArrayLikeSpec) -> ArrayLikeSpec:
+    def _to_tensor_tree(tree: ArrayLikeSpec) -> OpValue:
         """Recursively convert nested lists/tuples of arrays into tensors.
 
         Args:
             tree: Nested list, tuple, or array.
 
         Returns:
-            ArrayLikeSpec: Nested list of converted tensors.
+            OpValue: Nested list of converted tensors.
         """
         if isinstance(tree, (list, tuple)):
             return [_to_tensor_tree(x) for x in tree]
         return _to_tensor(tree)
 
-    return _wrap(ops.block(_to_tensor_tree(arrays)))
+    return _wrap(ensure_tensor(ops.block(_to_tensor_tree(arrays))))
 
 
-def split(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
+def _normalize_split_spec(indices_or_sections: int | Sequence[int] | ArrayLikeSpec) -> int | list[int]:
+    """Normalize ``indices_or_sections`` into ``int`` or ``list[int]``.
+
+    Args:
+        indices_or_sections: Split sections count or split boundary indices.
+
+    Returns:
+        int | list[int]: Normalized split specification.
+    """
+    if isinstance(indices_or_sections, int) and not isinstance(indices_or_sections, builtins.bool):
+        return int(indices_or_sections)
+    if isinstance(indices_or_sections, Sequence) and not isinstance(indices_or_sections, (str, bytes)):
+        return [int(x) for x in indices_or_sections if isinstance(x, int)]
+    if isinstance(indices_or_sections, (ndarray, Tensor)):
+        return int(indices_or_sections.item().real) if not indices_or_sections.shape else [int(d.item().real) for d in asarray(indices_or_sections)]
+    return 1
+
+
+def split(ary: ArrayLikeSpec, indices_or_sections: int | Sequence[int] | ArrayLikeSpec, axis: int = 0) -> tuple[ndarray, ...]:
     """Split an array into multiple sub-arrays as views into ary.
 
     Args:
         ary (ArrayLikeSpec): Argument ary.
         indices_or_sections (ArrayLikeSpec): Argument indices_or_sections.
-        axis (ArrayLikeSpec): Argument axis.
+        axis (int): Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ...]: The result of the operation.
     """
-    return tuple(_wrap(t) for t in ops.split(_to_tensor(ary), indices_or_sections, axis))
+    return tuple(_wrap(t) for t in ops.split(_to_tensor(ary), _normalize_split_spec(indices_or_sections), axis))
 
 
-def array_split(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
+def array_split(ary: ArrayLikeSpec, indices_or_sections: int | Sequence[int] | ArrayLikeSpec, axis: int = 0) -> tuple[ndarray, ...]:
     """Split an array into multiple sub-arrays.
 
     Args:
         ary (ArrayLikeSpec): Argument ary.
         indices_or_sections (ArrayLikeSpec): Argument indices_or_sections.
-        axis (ArrayLikeSpec): Argument axis.
+        axis (int): Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ...]: The result of the operation.
     """
-    return tuple(_wrap(t) for t in ops.shape.splitting.array_split(_to_tensor(ary), indices_or_sections, axis))
+    raw_res = ops.shape.splitting.array_split(_to_tensor(ary), _normalize_split_spec(indices_or_sections), axis)
+    if isinstance(raw_res, (tuple, list)):
+        return tuple(_wrap(ensure_tensor(t)) for t in raw_res)
+    return (_wrap(ensure_tensor(raw_res)),)
 
 
-def vsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeSpec:
+def vsplit(ary: ArrayLikeSpec, indices_or_sections: int | Sequence[int] | ArrayLikeSpec) -> tuple[ndarray, ...]:
     """Split an array into multiple sub-arrays vertically (row-wise).
 
     Args:
@@ -277,12 +316,12 @@ def vsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeS
         indices_or_sections (ArrayLikeSpec): Argument indices_or_sections.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ...]: The result of the operation.
     """
-    return tuple(_wrap(t) for t in ops.vsplit(_to_tensor(ary), indices_or_sections))
+    return tuple(_wrap(t) for t in ops.vsplit(_to_tensor(ary), _normalize_split_spec(indices_or_sections)))
 
 
-def hsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeSpec:
+def hsplit(ary: ArrayLikeSpec, indices_or_sections: int | Sequence[int] | ArrayLikeSpec) -> tuple[ndarray, ...]:
     """Split an array into multiple sub-arrays horizontally (column-wise).
 
     Args:
@@ -290,12 +329,12 @@ def hsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeS
         indices_or_sections (ArrayLikeSpec): Argument indices_or_sections.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ...]: The result of the operation.
     """
-    return tuple(_wrap(t) for t in ops.hsplit(_to_tensor(ary), indices_or_sections))
+    return tuple(_wrap(t) for t in ops.hsplit(_to_tensor(ary), _normalize_split_spec(indices_or_sections)))
 
 
-def dsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeSpec:
+def dsplit(ary: ArrayLikeSpec, indices_or_sections: int | Sequence[int] | ArrayLikeSpec) -> tuple[ndarray, ...]:
     """Split array into multiple sub-arrays along the 3rd axis (depth).
 
     Args:
@@ -303,12 +342,12 @@ def dsplit(ary: ArrayLikeSpec, indices_or_sections: ArrayLikeSpec) -> ArrayLikeS
         indices_or_sections (ArrayLikeSpec): Argument indices_or_sections.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ...]: The result of the operation.
     """
-    return tuple(_wrap(t) for t in ops.dsplit(_to_tensor(ary), indices_or_sections))
+    return tuple(_wrap(t) for t in ops.dsplit(_to_tensor(ary), _normalize_split_spec(indices_or_sections)))
 
 
-def unstack(x: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
+def unstack(x: ArrayLikeSpec, axis: int = 0) -> tuple[ndarray, ...]:
     """JAX API implementation for unstack.
 
     Args:
@@ -316,13 +355,12 @@ def unstack(x: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
         axis: Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result.
+        tuple[ndarray, ...]: The result.
     """
-    res = ops.unstack(_to_tensor(x), axis=axis)
-    return tuple(_wrap(t) for t in res)
+    return tuple(_wrap(t) for t in ops.unstack(_to_tensor(x), axis=axis))
 
 
-def tile(A: ArrayLikeSpec, reps: ArrayLikeSpec) -> ArrayLikeSpec:
+def tile(A: ArrayLikeSpec, reps: int | Sequence[int] | ArrayLikeSpec) -> ndarray:
     """Construct an array by repeating A the number of times given by reps.
 
     Args:
@@ -330,13 +368,20 @@ def tile(A: ArrayLikeSpec, reps: ArrayLikeSpec) -> ArrayLikeSpec:
         reps (ArrayLikeSpec): Argument reps.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
-    reps_tup = (reps,) if isinstance(reps, int) else tuple(int(x.item()) if isinstance(x, ndarray) else int(x) for x in reps)
+    if isinstance(reps, int):
+        reps_tup: tuple[int, ...] = (reps,)
+    elif isinstance(reps, Sequence) and not isinstance(reps, (str, bytes)):
+        reps_tup = tuple(int(x.item().real) if isinstance(x, ndarray) else (int(x) if isinstance(x, (int, float)) else 1) for x in reps)
+    elif isinstance(reps, (ndarray, Tensor)):
+        reps_tup = (int(reps.item().real),) if not reps.shape else tuple(int(d.item().real) for d in asarray(reps))
+    else:
+        reps_tup = (1,)
     return _wrap(ops.tile(_to_tensor(A), reps=reps_tup))
 
 
-def repeat(a: ArrayLikeSpec, repeats: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def repeat(a: ArrayLikeSpec, repeats: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Repeat elements of an array.
 
     Args:
@@ -350,7 +395,7 @@ def repeat(a: ArrayLikeSpec, repeats: ArrayLikeSpec, axis: ArrayLikeSpec = None)
     return _wrap(ops.repeat(_to_tensor(a), repeats=repeats, axis=axis))
 
 
-def pad(array: ArrayLikeSpec, pad_width: ArrayLikeSpec, mode: str = "constant", **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pad(array: ArrayLikeSpec, pad_width: ArrayLikeSpec, mode: str = "constant", **kwargs: ArrayLikeSpec) -> ndarray:
     """Pad an array.
 
     Args:
@@ -365,7 +410,7 @@ def pad(array: ArrayLikeSpec, pad_width: ArrayLikeSpec, mode: str = "constant", 
     return _wrap(ops.pad(_to_tensor(array), pad_width, mode=mode, **kwargs))
 
 
-def roll(a: ArrayLikeSpec, shift: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def roll(a: ArrayLikeSpec, shift: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """JAX API implementation for roll.
 
     Args:
@@ -376,10 +421,11 @@ def roll(a: ArrayLikeSpec, shift: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> 
     Returns:
         ArrayLikeSpec: The result.
     """
-    return _wrap(ops.roll(_to_tensor(a), shift=shift, axis=axis))
+    shift_op: OpValue = shift if isinstance(shift, int) else (tuple(int(s) for s in shift if isinstance(s, int)) if isinstance(shift, (tuple, list)) else _to_tensor(shift))
+    return _wrap(ops.roll(_to_tensor(a), shift=shift_op, axis=axis))
 
 
-def flip(m: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def flip(m: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Reverse the order of elements in an array along the given axis.
 
     Args:
@@ -387,12 +433,13 @@ def flip(m: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
         axis: Axis or axes along which to flip over.
 
     Returns:
-        A view of m with the entries of axis reversed.
+        ndarray: A view of m with the entries of axis reversed.
     """
-    return _wrap(ops.flip(_to_tensor(m), axis=axis))
+    norm_ax: int | tuple[int, ...] | None = None if axis is None else (axis if isinstance(axis, int) else tuple(axis))
+    return _wrap(ops.flip(_to_tensor(m), axis=norm_ax))
 
 
-def fliplr(m: ArrayLikeSpec) -> ArrayLikeSpec:
+def fliplr(m: ArrayLikeSpec) -> ndarray:
     """Reverse the order of elements along axis 1 (left/right).
 
     Args:
@@ -404,7 +451,7 @@ def fliplr(m: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fliplr(_to_tensor(m)))
 
 
-def flipud(m: ArrayLikeSpec) -> ArrayLikeSpec:
+def flipud(m: ArrayLikeSpec) -> ndarray:
     """Reverse the order of elements along axis 0 (up/down).
 
     Args:
@@ -416,7 +463,7 @@ def flipud(m: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.flipud(_to_tensor(m)))
 
 
-def rot90(m: ArrayLikeSpec, k: int = 1, axes: tuple[int, int] = (0, 1)) -> ArrayLikeSpec:
+def rot90(m: ArrayLikeSpec, k: int = 1, axes: tuple[int, int] = (0, 1)) -> ndarray:
     """Rotate an array by 90 degrees in the plane specified by ``axes``.
 
     Args:
@@ -439,53 +486,132 @@ def rot90(m: ArrayLikeSpec, k: int = 1, axes: tuple[int, int] = (0, 1)) -> Array
     return flip(swapaxes(arr, ax0, ax1), axis=ax1)
 
 
-def atleast_1d(*arys: ArrayLikeSpec) -> ArrayLikeSpec:
+@typing.overload
+def atleast_1d(ary: ArrayLikeSpec, /) -> ndarray:
+    """Convert a single input to an array with at least one dimension.
+
+    Args:
+        ary: Single input array.
+
+    Returns:
+        ndarray: Array with ``ndim >= 1``.
+    """
+
+
+@typing.overload
+def atleast_1d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
+    """Convert multiple inputs to arrays with at least one dimension.
+
+    Args:
+        *arys: Zero or more input arrays.
+
+    Returns:
+        ndarray | list[ndarray]: Array or list of arrays with ``ndim >= 1``.
+    """
+
+
+def atleast_1d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
     """Convert inputs to arrays with at least one dimension.
 
     Args:
         *arys: One or more input arrays.
 
     Returns:
-        An array, or list of arrays, each with a.ndim >= 1.
+        ndarray | list[ndarray]: An array, or list of arrays, each with ``a.ndim >= 1``.
     """
-    return _wrap(ops.atleast_1d(*[_to_tensor(a) for a in arys]))
+    if len(arys) == 1:
+        return _wrap(ops.atleast_1d(_to_tensor(arys[0])))
+    return [_wrap(ops.atleast_1d(_to_tensor(a))) for a in arys]
 
 
-def atleast_2d(*arys: ArrayLikeSpec) -> ArrayLikeSpec:
+@typing.overload
+def atleast_2d(ary: ArrayLikeSpec, /) -> ndarray:
+    """Convert a single input to an array with at least two dimensions.
+
+    Args:
+        ary: Single input array.
+
+    Returns:
+        ndarray: Array with ``ndim >= 2``.
+    """
+
+
+@typing.overload
+def atleast_2d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
+    """Convert multiple inputs to arrays with at least two dimensions.
+
+    Args:
+        *arys: Zero or more input arrays.
+
+    Returns:
+        ndarray | list[ndarray]: Array or list of arrays with ``ndim >= 2``.
+    """
+
+
+def atleast_2d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
     """Convert inputs to arrays with at least two dimensions.
 
     Args:
         *arys: One or more array-like sequences.
 
     Returns:
-        An array, or list of arrays, each with a.ndim >= 2.
+        ndarray | list[ndarray]: An array, or list of arrays, each with ``a.ndim >= 2``.
     """
-    return _wrap(ops.atleast_2d(*[_to_tensor(a) for a in arys]))
+    if len(arys) == 1:
+        return _wrap(ops.atleast_2d(_to_tensor(arys[0])))
+    return [_wrap(ops.atleast_2d(_to_tensor(a))) for a in arys]
 
 
-def atleast_3d(*arys: ArrayLikeSpec) -> ArrayLikeSpec:
+@typing.overload
+def atleast_3d(ary: ArrayLikeSpec, /) -> ndarray:
+    """Convert a single input to an array with at least three dimensions.
+
+    Args:
+        ary: Single input array.
+
+    Returns:
+        ndarray: Array with ``ndim >= 3``.
+    """
+
+
+@typing.overload
+def atleast_3d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
+    """Convert multiple inputs to arrays with at least three dimensions.
+
+    Args:
+        *arys: Zero or more input arrays.
+
+    Returns:
+        ndarray | list[ndarray]: Array or list of arrays with ``ndim >= 3``.
+    """
+
+
+def atleast_3d(*arys: ArrayLikeSpec) -> ndarray | list[ndarray]:
     """Convert inputs to arrays with at least three dimensions.
 
     Args:
         *arys: One or more array-like sequences.
 
     Returns:
-        An array, or list of arrays, each with a.ndim >= 3.
+        ndarray | list[ndarray]: An array, or list of arrays, each with ``a.ndim >= 3``.
     """
-    return _wrap(ops.atleast_3d(*[_to_tensor(a) for a in arys]))
+    if len(arys) == 1:
+        return _wrap(ops.atleast_3d(_to_tensor(arys[0])))
+    return [_wrap(ops.atleast_3d(_to_tensor(a))) for a in arys]
 
 
-def broadcast_to(x: ArrayLikeSpec, shape: tuple[int, ...]) -> ArrayLikeSpec:
+def broadcast_to(x: ArrayLikeSpec, shape: ShapeSpec) -> ndarray:
     """Broadcast an array to a new shape.
 
     Args:
         x (ArrayLikeSpec): Argument x.
-        shape (ArrayLikeSpec): Argument shape.
+        shape (ShapeSpec): Argument shape.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        ndarray: The result of the operation.
     """
-    return _wrap(ops.broadcast_to(_to_tensor(x), shape=shape))
+    norm_shape = (shape,) if isinstance(shape, int) else tuple(int(d) for d in shape if isinstance(d, int))
+    return _wrap(ops.broadcast_to(_to_tensor(x), shape=norm_shape))
 
 
 def broadcast_arrays(*args: ArrayLikeSpec) -> list[ndarray]:
@@ -500,14 +626,14 @@ def broadcast_arrays(*args: ArrayLikeSpec) -> list[ndarray]:
     return [_wrap(t) for t in ops.broadcast_arrays(*[_to_tensor(a) for a in args])]
 
 
-def broadcast_shapes(*shapes: ArrayLikeSpec) -> ArrayLikeSpec:
+def broadcast_shapes(*shapes: Sequence[int] | int) -> ShapeTuple:
     """Broadcast the input shapes into a single shape.
 
     Args:
         *shapes: Input parameter ``shapes``.
 
     Returns:
-        The operation result.
+        ShapeTuple: The operation result.
     """
     import functools
 
@@ -515,10 +641,11 @@ def broadcast_shapes(*shapes: ArrayLikeSpec) -> ArrayLikeSpec:
 
     if not shapes:
         return ()
-    return functools.reduce(_broadcast_shapes, shapes)
+    norm_shapes = [(s,) if isinstance(s, int) else tuple(int(d) for d in s) for s in shapes]
+    return functools.reduce(_broadcast_shapes, norm_shapes)
 
 
-def concat(arrays: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
+def concat(arrays: Sequence[ArrayLikeSpec], axis: int = 0) -> ndarray:
     """JAX API implementation for concat.
 
     Args:
@@ -526,24 +653,24 @@ def concat(arrays: ArrayLikeSpec, axis: int = 0) -> ArrayLikeSpec:
         axis: Argument axis.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
     return concatenate(arrays, axis=axis)
 
 
-def matrix_transpose(x: ArrayLikeSpec, /) -> ArrayLikeSpec:
+def matrix_transpose(x: ArrayLikeSpec, /) -> ndarray:
     """Transposes a matrix (or a stack of matrices) x.
 
     Args:
         x: Input array.
 
     Returns:
-        The transposed array.
+        ndarray: The transposed array.
     """
     return _wrap(ops.matrix_transpose(_to_tensor(x)))
 
 
-def permute_dims(a: ArrayLikeSpec, axes: ArrayLikeSpec) -> ArrayLikeSpec:
+def permute_dims(a: ArrayLikeSpec, axes: AxisSpec) -> ndarray:
     """Execute ``permute_dims``.
 
     Args:
@@ -551,12 +678,12 @@ def permute_dims(a: ArrayLikeSpec, axes: ArrayLikeSpec) -> ArrayLikeSpec:
         axes: Input parameter ``axes``.
 
     Returns:
-        The operation result.
+        ndarray: The operation result.
     """
     return transpose(a, axes)
 
 
-def resize(a: ArrayLikeSpec, new_shape: ArrayLikeSpec) -> ArrayLikeSpec:
+def resize(a: ArrayLikeSpec, new_shape: ShapeSpec | ArrayLikeSpec) -> ndarray:
     """JAX API implementation for resize.
 
     Args:
@@ -564,19 +691,22 @@ def resize(a: ArrayLikeSpec, new_shape: ArrayLikeSpec) -> ArrayLikeSpec:
         new_shape: Input parameter ``new_shape``.
 
     Returns:
-        The operation result.
+        ndarray: The operation result.
     """
-    return _wrap(ops.resize(_to_tensor(a), new_shape))
+    from zero_jax._proxy._binder import bind_op
+
+    norm_shape = (new_shape,) if isinstance(new_shape, int) else (tuple(int(d) for d in new_shape if isinstance(d, int)) if isinstance(new_shape, Sequence) else ())
+    return _wrap(bind_op("Resize")(_to_tensor(a), norm_shape))
 
 
-def shape(a: ArrayLikeSpec) -> ArrayLikeSpec:
+def shape(a: ArrayLikeSpec) -> SymbolicShapeTuple:
     """Get the shape of the array.
 
     Args:
         a: Input parameter ``a``.
 
     Returns:
-        The operation result.
+        SymbolicShapeTuple: The operation result.
     """
     return asarray(a).shape
 
@@ -588,12 +718,12 @@ def ndim(a: ArrayLikeSpec) -> int:
         a: Input array.
 
     Returns:
-        The number of dimensions in a.
+        int: The number of dimensions in a.
     """
     return len(_to_tensor(a).shape) if _to_tensor(a).shape is not None else 0
 
 
-def size(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def size(a: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Execute ``size``.
 
     Args:
@@ -601,14 +731,12 @@ def size(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
         axis: Input parameter ``axis``.
 
     Returns:
-        The operation result.
+        ndarray: The operation result.
     """
-    import zero_jax._compiler_proxy_ops as ops
-
     return _wrap(ops.size(_to_tensor(a), axis=axis))
 
 
-def append(arr: ArrayLikeSpec, values: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def append(arr: ArrayLikeSpec, values: ArrayLikeSpec, axis: int | None = None) -> ndarray:
     """Append values to the end of an array.
 
     Args:
@@ -622,7 +750,7 @@ def append(arr: ArrayLikeSpec, values: ArrayLikeSpec, axis: ArrayLikeSpec = None
     return _wrap(ops.append(_to_tensor(arr), _to_tensor(values), axis=axis))
 
 
-def delete(arr: ArrayLikeSpec, obj: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def delete(arr: ArrayLikeSpec, obj: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Return a new array with sub-arrays along an axis deleted.
 
     Args:
@@ -633,16 +761,17 @@ def delete(arr: ArrayLikeSpec, obj: ArrayLikeSpec, axis: ArrayLikeSpec = None) -
     Returns:
         A copy of arr with the elements specified by obj removed.
     """
+    obj_op: OpValue = obj if isinstance(obj, (int, slice)) else _to_tensor(obj)
     return _wrap(
         ops.delete(
             _to_tensor(arr),
-            _to_tensor(obj) if isinstance(obj, (list, tuple, ndarray, Tensor, ArrayProtocol)) else obj,
+            obj_op,
             axis=axis,
         )
     )
 
 
-def insert(arr: ArrayLikeSpec, obj: ArrayLikeSpec, values: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def insert(arr: ArrayLikeSpec, obj: ArrayLikeSpec, values: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """Insert values along the given axis before the given indices.
 
     Args:
@@ -654,10 +783,11 @@ def insert(arr: ArrayLikeSpec, obj: ArrayLikeSpec, values: ArrayLikeSpec, axis: 
     Returns:
         A copy of arr with values inserted.
     """
-    return _wrap(ops.insert(_to_tensor(arr), obj, _to_tensor(values), axis=axis))
+    obj_op: OpValue = obj if isinstance(obj, (int, slice)) else _to_tensor(obj)
+    return _wrap(ops.insert(_to_tensor(arr), obj_op, _to_tensor(values), axis=axis))
 
 
-def trim_zeros(filt: ArrayLikeSpec, trim: str = "fb") -> ArrayLikeSpec:
+def trim_zeros(filt: ArrayLikeSpec, trim: str = "fb") -> ndarray:
     """Execute ``trim_zeros``.
 
     Args:
@@ -670,7 +800,7 @@ def trim_zeros(filt: ArrayLikeSpec, trim: str = "fb") -> ArrayLikeSpec:
     return _wrap(ops.trim_zeros(_to_tensor(filt), trim))
 
 
-def row_stack(tup: ArrayLikeSpec, *, dtype: DTypeSpec = None, casting: str = "same_kind") -> ArrayLikeSpec:
+def row_stack(tup: Sequence[ArrayLikeSpec], *, dtype: DTypeSpec = None, casting: str = "same_kind") -> ndarray:
     """Stack arrays in sequence vertically (row wise).
 
     Args:

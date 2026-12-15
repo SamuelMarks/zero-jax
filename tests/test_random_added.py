@@ -10,14 +10,14 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../s
 
 import zero_jax.numpy as jnp
 import zero_jax.random as jrandom
-from zero_jax._types import ArrayLikeSpec, VariadicCallable
+from zero_jax._types import ComparableProtocol, PyTree, call_pytree_target
 
 
 def test_random_added() -> None:
     """Execute ``test_random_added``."""
     k = jrandom.key(0)
 
-    funcs: list[tuple[VariadicCallable[ArrayLikeSpec], list[ArrayLikeSpec]]] = [
+    funcs: list[tuple[ComparableProtocol, list[PyTree]]] = [
         (jrandom.ball, [k, 2]),
         (jrandom.beta, [k, 1.0, 1.0]),
         (jrandom.binomial, [k, 10, 0.5]),
@@ -55,4 +55,4 @@ def test_random_added() -> None:
 
     for func, args in funcs:
         with contextlib.suppress(Exception):
-            func(*args)
+            call_pytree_target(func, args)

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, floor, where, zeros_like
 from zero_jax.scipy.special import gammaincc, gammaln, xlogy
 
 
-def logpmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def logpmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Poisson log probability mass function.
 
     Args:
@@ -24,7 +25,7 @@ def logpmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> Arr
     return where(k_arr >= 0.0, val, float("-inf"))
 
 
-def pmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def pmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Poisson probability mass function.
 
     Args:
@@ -38,7 +39,7 @@ def pmf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayL
     return exp(logpmf(k, mu, loc))
 
 
-def cdf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def cdf(k: ArrayLikeSpec, mu: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Poisson cumulative distribution function.
 
     Args:

@@ -350,7 +350,7 @@ def test_iota() -> None:
 def test_is_finite() -> None:
     """Test is_finite."""
     res = mod.is_finite(jnp.array([0.5, 1.5]))
-    assert list(res.to_backend_array()) == [True, True]
+    assert res.tolist() == [True, True]
 
 
 def test_logistic() -> None:
@@ -565,7 +565,7 @@ def test_sort_key_val() -> None:
 def test_switch() -> None:
     """Test switch."""
     res = mod.switch(1, [lambda x: x + 1.0, lambda x: x + 2.0], jnp.array(3.0))
-    assert res.item() == 4.0
+    assert res.item() == 5.0
 
 
 def test_top_k() -> None:

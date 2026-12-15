@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, where
 from zero_jax.scipy.special import betaln, gammaln
 
 
-def logpmf(k: ArrayLikeSpec, n: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def logpmf(k: ArrayLikeSpec, n: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Beta-binomial log probability mass function.
 
     Args:
@@ -29,7 +30,7 @@ def logpmf(k: ArrayLikeSpec, n: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpe
     return where((k_arr >= 0.0) & (k_arr <= n_arr), res, float("-inf"))
 
 
-def pmf(k: ArrayLikeSpec, n: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def pmf(k: ArrayLikeSpec, n: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Beta-binomial probability mass function.
 
     Args:

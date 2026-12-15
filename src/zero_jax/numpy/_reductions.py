@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler import Tensor
@@ -11,12 +11,17 @@ from ml_switcheroo_compiler.core.config import config
 from ml_switcheroo_compiler.core.tensor import TensorConfig as _TensorConfig
 
 import zero_jax._compiler_proxy_ops as ops
+from zero_jax._proxy._canonical import _resolve_cast_dtype
 from zero_jax._types import (
     ArrayLikeSpec,
     ArrayProtocol,
+    AxisSpec,
     ConfigValue,
     DTypeSpec,
+    P,
+    R,
     VariadicCallable,
+    as_variadic_callable,
 )
 from zero_jax.numpy._creation import asarray, linspace, ones, ones_like, zeros_like
 from zero_jax.numpy._dtypes import float32
@@ -26,7 +31,7 @@ from zero_jax.numpy._ndarray import _to_tensor, _wrap, ndarray
 from zero_jax.numpy.tensor_utils import to_array as _to_array
 
 
-def sum(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False, where: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def sum(x: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False, where: ArrayLikeSpec = None) -> ndarray:
     """Sum of array elements over a given axis.
 
     Args:
@@ -44,7 +49,7 @@ def sum(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = 
     return _wrap(ops.sum(t_x, axis=axis, keepdims=keepdims))
 
 
-def prod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def prod(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, keepdims: bool = False) -> ndarray:
     """Return the product of array elements over a given axis.
 
     Args:
@@ -59,7 +64,7 @@ def prod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = No
     return _wrap(ops.prod(_to_tensor(a), axis=axis, keepdims=keepdims))
 
 
-def mean(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def mean(x: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Compute the arithmetic mean along the specified axis.
 
     Args:
@@ -73,7 +78,7 @@ def mean(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec =
     return _wrap(ops.mean(_to_tensor(x), axis=axis, keepdims=keepdims))
 
 
-def std(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False, ddof: int = 0) -> ArrayLikeSpec:
+def std(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, keepdims: bool = False, ddof: int = 0) -> ndarray:
     """Compute the standard deviation along the specified axis.
 
     Args:
@@ -92,7 +97,7 @@ def std(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = Non
     return power(v, 0.5)
 
 
-def var(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False, ddof: int = 0) -> ArrayLikeSpec:
+def var(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, keepdims: bool = False, ddof: int = 0) -> ndarray:
     """Compute the variance along the specified axis.
 
     Args:
@@ -114,13 +119,14 @@ def var(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = Non
     if ddof != 0:
         import math
 
-        total_n = math.prod(t.shape) if t.shape else 1
+        int_dims = [int(d) for d in t.shape if isinstance(d, int)]
+        total_n = math.prod(int_dims) if int_dims else 1
         denom = builtins.max(int(total_n) - int(ddof), 1)
         res = multiply(res, float(total_n) / float(denom))
     return res
 
 
-def min(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def min(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Return the minimum of an array or minimum along an axis.
 
     Args:
@@ -136,11 +142,11 @@ def min(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = 
 
 def max(
     x: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    keepdims: ArrayLikeSpec = False,
+    axis: AxisSpec = None,
+    keepdims: bool = False,
     where: ArrayLikeSpec = None,
     initial: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Return the maximum of an array or maximum along an axis.
 
     Args:
@@ -163,7 +169,7 @@ def max(
     return _wrap(res)
 
 
-def amin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def amin(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Return the minimum of an array or minimum along an axis.
 
     Args:
@@ -177,7 +183,7 @@ def amin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec =
     return min(a, axis=axis, keepdims=keepdims)
 
 
-def amax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def amax(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Return the maximum of an array or maximum along an axis.
 
     Args:
@@ -191,7 +197,7 @@ def amax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec =
     return max(a, axis=axis, keepdims=keepdims)
 
 
-def argmin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def argmin(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Returns the indices of the minimum values along an axis.
 
     Args:
@@ -205,7 +211,7 @@ def argmin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec
     return _wrap(ops.argmin(_to_tensor(a), axis=axis, keepdims=keepdims))
 
 
-def argmax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def argmax(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Returns the indices of the maximum values along an axis.
 
     Args:
@@ -221,11 +227,11 @@ def argmax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec
 
 def nanmin(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    keepdims: ArrayLikeSpec = False,
+    axis: AxisSpec = None,
+    keepdims: bool = False,
     initial: ArrayLikeSpec = None,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """JAX API implementation for nanmin.
 
     Args:
@@ -246,11 +252,11 @@ def nanmin(
 
 def nanmax(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    keepdims: ArrayLikeSpec = False,
+    axis: AxisSpec = None,
+    keepdims: bool = False,
     initial: ArrayLikeSpec = None,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """JAX API implementation for nanmax.
 
     Args:
@@ -270,12 +276,12 @@ def nanmax(
 
 def nansum(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
-    keepdims: ArrayLikeSpec = False,
+    axis: AxisSpec = None,
+    dtype: DTypeSpec = None,
+    keepdims: bool = False,
     initial: ArrayLikeSpec = None,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """JAX API implementation for nansum.
 
     Args:
@@ -297,12 +303,12 @@ def nansum(
 
 def nanprod(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
-    keepdims: ArrayLikeSpec = False,
+    axis: AxisSpec = None,
+    dtype: DTypeSpec = None,
+    keepdims: bool = False,
     initial: ArrayLikeSpec = None,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """JAX API implementation for nanprod.
 
     Args:
@@ -324,12 +330,12 @@ def nanprod(
 
 def nanmean(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
+    dtype: DTypeSpec = None,
     out: ArrayLikeSpec = None,
     keepdims: bool = False,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the arithmetic mean along the specified axis, ignoring NaNs.
 
     Args:
@@ -348,13 +354,13 @@ def nanmean(
 
 def nanstd(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
+    dtype: DTypeSpec = None,
     out: ArrayLikeSpec = None,
     ddof: int = 0,
     keepdims: bool = False,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the standard deviation along the specified axis, while ignoring NaNs.
 
     Args:
@@ -374,13 +380,13 @@ def nanstd(
 
 def nanvar(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
+    dtype: DTypeSpec = None,
     out: ArrayLikeSpec = None,
     ddof: int = 0,
     keepdims: bool = False,
     where: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the variance along the specified axis, while ignoring NaNs.
 
     Args:
@@ -398,7 +404,7 @@ def nanvar(
     return _wrap(ops.nanvar(_to_tensor(a), axis=axis, keepdims=keepdims))
 
 
-def nanargmin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def nanargmin(a: ArrayLikeSpec, axis: AxisSpec = None, out: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = None) -> ndarray:
     """Return the indices of the minimum values in the specified axis ignoring NaNs.
 
     Args:
@@ -410,10 +416,11 @@ def nanargmin(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec =
     Returns:
         Array of indices into the array.
     """
-    return _wrap(ops.nanargmin(_to_tensor(a), axis=axis, keepdims=keepdims))
+    kd: builtins.bool | None = None if keepdims is None else builtins.bool(keepdims)
+    return _wrap(ops.nanargmin(_to_tensor(a), axis=axis, keepdims=kd))
 
 
-def nanargmax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def nanargmax(a: ArrayLikeSpec, axis: AxisSpec = None, out: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = None) -> ndarray:
     """Return the indices of the maximum values in the specified axis ignoring NaNs.
 
     Args:
@@ -425,10 +432,11 @@ def nanargmax(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec =
     Returns:
         Array of indices into the array.
     """
-    return _wrap(ops.nanargmax(_to_tensor(a), axis=axis, keepdims=keepdims))
+    kd: builtins.bool | None = None if keepdims is None else builtins.bool(keepdims)
+    return _wrap(ops.nanargmax(_to_tensor(a), axis=axis, keepdims=kd))
 
 
-def all(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def all(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Test whether all array elements along a given axis evaluate to True.
 
     Args:
@@ -442,7 +450,7 @@ def all(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = 
     return _wrap(ops.all(_to_tensor(a), axis=axis, keepdims=keepdims))
 
 
-def any(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def any(a: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Test whether any array element along a given axis evaluates to True.
 
     Args:
@@ -456,7 +464,7 @@ def any(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = 
     return _wrap(ops.any(_to_tensor(a), axis=axis, keepdims=keepdims))
 
 
-def cumsum(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def cumsum(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None) -> ndarray:
     """Return the cumulative sum of the elements along a given axis.
 
     Args:
@@ -469,13 +477,11 @@ def cumsum(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = 
     """
     res = ops.cumsum(_to_tensor(a), axis=axis)
     if dtype is not None:
-        from zero_jax.nn.activation import _to_dtype
-
-        res = ops.cast(res, dtype=_to_dtype(dtype))
+        res = ops.cast(res, dtype=_resolve_cast_dtype(dtype))
     return _wrap(res)
 
 
-def cumprod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def cumprod(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, out: ArrayLikeSpec = None) -> ndarray:
     """Return the cumulative product of elements along a given axis.
 
     Args:
@@ -485,12 +491,14 @@ def cumprod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec =
         out: Alternative output array.
 
     Returns:
-        The cumulative product.
+        ndarray: The cumulative product.
     """
-    return _wrap(ops.cumprod(_to_tensor(a), axis=axis, dtype=dtype))
+    _ = out
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return _wrap(ops.cumprod(_to_tensor(a), axis=axis, dtype=dt))
 
 
-def nancumsum(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def nancumsum(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, out: ArrayLikeSpec = None) -> ndarray:
     """Return the cumulative sum of array elements over a given axis treating NaNs as zero.
 
     Args:
@@ -500,12 +508,14 @@ def nancumsum(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec
         out: Alternative output array in which to place the result.
 
     Returns:
-        A new array holding the result is returned unless out is specified.
+        ndarray: A new array holding the result is returned unless out is specified.
     """
-    return _wrap(ops.nancumsum(_to_tensor(a), axis=axis, dtype=dtype))
+    _ = out
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return _wrap(ops.nancumsum(_to_tensor(a), axis=axis, dtype=dt))
 
 
-def nancumprod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def nancumprod(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None, out: ArrayLikeSpec = None) -> ndarray:
     """Return the cumulative product of array elements over a given axis treating NaNs as one.
 
     Args:
@@ -515,12 +525,14 @@ def nancumprod(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpe
         out: Alternative output array in which to place the result.
 
     Returns:
-        A new array holding the result is returned unless out is specified.
+        ndarray: A new array holding the result is returned unless out is specified.
     """
-    return _wrap(ops.nancumprod(_to_tensor(a), axis=axis, dtype=dtype))
+    _ = out
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return _wrap(ops.nancumprod(_to_tensor(a), axis=axis, dtype=dt))
 
 
-def diff(a: ArrayLikeSpec, n: int = 1, axis: int = -1, prepend: ArrayLikeSpec = None, append: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def diff(a: ArrayLikeSpec, n: int = 1, axis: int = -1, prepend: ArrayLikeSpec = None, append: ArrayLikeSpec = None) -> ndarray:
     """Calculate the n-th discrete difference along the given axis.
 
     Args:
@@ -541,7 +553,7 @@ def diff(a: ArrayLikeSpec, n: int = 1, axis: int = -1, prepend: ArrayLikeSpec = 
     return _wrap(ops.diff(_to_tensor(a), **kw))
 
 
-def ediff1d(ary: ArrayLikeSpec, to_end: ArrayLikeSpec = None, to_begin: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def ediff1d(ary: ArrayLikeSpec, to_end: ArrayLikeSpec = None, to_begin: ArrayLikeSpec = None) -> ndarray:
     """The differences between consecutive elements of an array.
 
     Args:
@@ -561,7 +573,7 @@ def ediff1d(ary: ArrayLikeSpec, to_end: ArrayLikeSpec = None, to_begin: ArrayLik
     )
 
 
-def gradient(f: ArrayLikeSpec, *varargs: ArrayLikeSpec, axis: ArrayLikeSpec = None, edge_order: int = 1) -> ArrayLikeSpec:
+def gradient(f: ArrayLikeSpec, *varargs: ArrayLikeSpec, axis: AxisSpec = None, edge_order: int = 1) -> ndarray:
     """Return the gradient of an N-dimensional array using finite differences.
 
     Args:
@@ -575,18 +587,21 @@ def gradient(f: ArrayLikeSpec, *varargs: ArrayLikeSpec, axis: ArrayLikeSpec = No
     """
     arr = asarray(f, dtype=float32)
     spacing = float(varargs[0]) if varargs and isinstance(varargs[0], (int, float)) else 1.0
-    if arr.shape[0] < 2:
+    d0 = arr.shape[0] if arr.shape else 0
+    if isinstance(d0, int) and d0 < 2:
         return zeros_like(arr)
-    d = diff(arr, axis=0 if axis is None else axis) / spacing
+    eff_ax = 0 if axis is None else (axis if isinstance(axis, int) else int(axis[0]))
+    d = diff(arr, axis=eff_ax) / spacing
     first = d[:1]
     last = d[-1:]
-    if d.shape[0] > 1:
+    dd0 = d.shape[0] if d.shape else 0
+    if isinstance(dd0, int) and dd0 > 1:
         mid = (d[:-1] + d[1:]) * 0.5
         return concatenate([first, mid, last], axis=0)
     return concatenate([first, last], axis=0)
 
 
-def trapezoid(y: ArrayLikeSpec, x: ArrayLikeSpec = None, dx: float = 1.0, axis: int = -1) -> ArrayLikeSpec:
+def trapezoid(y: ArrayLikeSpec, x: ArrayLikeSpec = None, dx: float = 1.0, axis: int = -1) -> ndarray:
     """Integrate along the given axis using the composite trapezoidal rule.
 
     Args:
@@ -603,7 +618,7 @@ def trapezoid(y: ArrayLikeSpec, x: ArrayLikeSpec = None, dx: float = 1.0, axis: 
     return _sp_trapezoid(y, x=x, dx=dx, axis=axis)
 
 
-def ptp(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec = None, keepdims: bool = False) -> ArrayLikeSpec:
+def ptp(a: ArrayLikeSpec, axis: AxisSpec = None, out: ArrayLikeSpec = None, keepdims: bool = False) -> ndarray:
     """Execute ``ptp``.
 
     Args:
@@ -620,11 +635,11 @@ def ptp(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, out: ArrayLikeSpec = None,
 
 def average(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     weights: ArrayLikeSpec = None,
-    returned: ArrayLikeSpec = False,
-    keepdims: ArrayLikeSpec = False,
-) -> ArrayLikeSpec:
+    returned: bool = False,
+    keepdims: bool = False,
+) -> ndarray:
     """Compute the weighted average along the specified axis.
 
     Args:
@@ -643,11 +658,11 @@ def average(
 
 def median(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     keepdims: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the median along the specified axis.
 
     Args:
@@ -665,11 +680,11 @@ def median(
 
 def nanmedian(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     keepdims: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the median along the specified axis, while ignoring NaNs.
 
     Args:
@@ -688,12 +703,12 @@ def nanmedian(
 def percentile(
     a: ArrayLikeSpec,
     q: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     method: str = "linear",
     keepdims: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``percentile``.
 
     Args:
@@ -724,14 +739,14 @@ def percentile(
 def nanpercentile(
     a: ArrayLikeSpec,
     q: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     method: str = "linear",
     keepdims: bool = False,
     *,
     interpolation: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the qth percentile of the data along the specified axis, while ignoring nan values.
 
     Args:
@@ -753,12 +768,12 @@ def nanpercentile(
 def quantile(
     a: ArrayLikeSpec,
     q: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     method: str = "linear",
     keepdims: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``quantile``.
 
     Args:
@@ -789,14 +804,14 @@ def quantile(
 def nanquantile(
     a: ArrayLikeSpec,
     q: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     out: ArrayLikeSpec = None,
     overwrite_input: bool = False,
     method: str = "linear",
     keepdims: bool = False,
     *,
     interpolation: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the qth quantile of the data along the specified axis, while ignoring nan values.
 
     Args:
@@ -822,7 +837,7 @@ def histogram(
     normed: ArrayLikeSpec = None,
     weights: ArrayLikeSpec = None,
     density: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> tuple[ndarray, ndarray]:
     """Compute the histogram of a dataset.
 
     Args:
@@ -842,7 +857,8 @@ def histogram(
     arr = ravel(_float_asarray(a))
     edges = histogram_bin_edges(arr, bins=bins, range=range, weights=weights)
     w = ravel(asarray(weights, dtype=arr.dtype)) if weights is not None else ones_like(arr)
-    n_bins = edges.shape[0] - 1
+    e0 = edges.shape[0]
+    n_bins = (e0 - 1) if isinstance(e0, int) else 0
     counts: list[ArrayLikeSpec] = []
     for i in builtins.range(n_bins):
         left = take(edges, i)
@@ -865,7 +881,7 @@ def histogram2d(
     normed: ArrayLikeSpec = None,
     weights: ArrayLikeSpec = None,
     density: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> tuple[ndarray, ndarray, ndarray]:
     """Compute the bi-dimensional histogram of two data samples.
 
     Args:
@@ -890,8 +906,10 @@ def histogram2d(
     xedges = histogram_bin_edges(x_arr, bins=nx, range=rx)
     yedges = histogram_bin_edges(y_arr, bins=ny, range=ry)
     w = ravel(asarray(weights, dtype=x_arr.dtype)) if weights is not None else ones_like(x_arr)
-    nbx = xedges.shape[0] - 1
-    nby = yedges.shape[0] - 1
+    xe0 = xedges.shape[0]
+    ye0 = yedges.shape[0]
+    nbx = (xe0 - 1) if isinstance(xe0, int) else 0
+    nby = (ye0 - 1) if isinstance(ye0, int) else 0
     rows: list[ArrayLikeSpec] = []
     for i in builtins.range(nbx):
         xl = take(xedges, i)
@@ -915,7 +933,7 @@ def histogramdd(
     normed: ArrayLikeSpec = None,
     weights: ArrayLikeSpec = None,
     density: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> tuple[ndarray, list[ndarray]]:
     """Compute the multidimensional histogram of some data.
 
     Args:
@@ -942,7 +960,7 @@ def histogramdd(
     return h1, [e1]
 
 
-def histogram_bin_edges(a: ArrayLikeSpec, bins: ArrayLikeSpec = 10, range: ArrayLikeSpec = None, weights: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def histogram_bin_edges(a: ArrayLikeSpec, bins: ArrayLikeSpec = 10, range: ArrayLikeSpec = None, weights: ArrayLikeSpec = None) -> ndarray:
     """Compute the bin edges for a histogram without computing the counts.
 
     Args:
@@ -959,15 +977,16 @@ def histogram_bin_edges(a: ArrayLikeSpec, bins: ArrayLikeSpec = 10, range: Array
     arr = ravel(_float_asarray(a))
     if isinstance(bins, (list, tuple, ndarray, Tensor)):
         return asarray(bins, dtype=arr.dtype)
-    low = float(range[0]) if isinstance(range, (list, tuple)) else float(min(arr).item())
-    high = float(range[1]) if isinstance(range, (list, tuple)) else float(max(arr).item())
+    low = float(range[0].real) if isinstance(range, (list, tuple)) and isinstance(range[0], (int, float, complex)) else float(min(arr).item().real)
+    high = float(range[1].real) if isinstance(range, (list, tuple)) and isinstance(range[1], (int, float, complex)) else float(max(arr).item().real)
     if low == high:
         low -= 0.5
         high += 0.5
-    return linspace(low, high, int(bins) + 1, dtype=arr.dtype)
+    b_cnt = int(bins) if isinstance(bins, (int, float)) else 10
+    return linspace(low, high, b_cnt + 1, endpoint=True, retstep=False, dtype=arr.dtype)
 
 
-def bincount(x: ArrayLikeSpec, weights: ArrayLikeSpec = None, minlength: int = 0, *, length: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def bincount(x: ArrayLikeSpec, weights: ArrayLikeSpec = None, minlength: int = 0, *, length: ArrayLikeSpec = None) -> ndarray:
     """Count number of occurrences of each value in array of non-negative ints.
 
     Args:
@@ -989,7 +1008,7 @@ def bincount(x: ArrayLikeSpec, weights: ArrayLikeSpec = None, minlength: int = 0
     )
 
 
-def digitize(x: ArrayLikeSpec, bins: ArrayLikeSpec, right: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def digitize(x: ArrayLikeSpec, bins: ArrayLikeSpec, right: bool = False) -> ndarray:
     """Return the indices of the bins to which each value in input array belongs.
 
     Args:
@@ -1003,7 +1022,7 @@ def digitize(x: ArrayLikeSpec, bins: ArrayLikeSpec, right: ArrayLikeSpec = False
     return _wrap(ops.digitize(_to_tensor(x), _to_tensor(bins), right=right))
 
 
-def cumulative_sum(a: ArrayLikeSpec, axis: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def cumulative_sum(a: ArrayLikeSpec, axis: AxisSpec = None, dtype: DTypeSpec = None) -> ndarray:
     """Return the cumulative sum of the elements along a given axis.
 
     Args:
@@ -1024,7 +1043,7 @@ def cumulative_prod(
     axis: int | None = None,
     dtype: DTypeSpec = None,
     include_initial: builtins.bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Return the cumulative product of elements along a given axis.
 
     Args:
@@ -1046,7 +1065,7 @@ def cumulative_prod(
     return res
 
 
-def count_nonzero(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def count_nonzero(a: ArrayLikeSpec, axis: AxisSpec = None) -> ndarray:
     """JAX API implementation for count_nonzero.
 
     Args:
@@ -1061,12 +1080,12 @@ def count_nonzero(a: ArrayLikeSpec, axis: ArrayLikeSpec = None) -> ArrayLikeSpec
 
 def minmax(
     a: ArrayLikeSpec,
-    axis: ArrayLikeSpec = None,
+    axis: AxisSpec = None,
     keepdims: builtins.bool = False,
     initial: ArrayLikeSpec = None,
     where: ArrayLikeSpec = None,
     out: ArrayLikeSpec = None,
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[ndarray, ndarray]:
     """Simultaneously compute the minimum and maximum of ``a`` along ``axis``.
 
     Args:
@@ -1091,12 +1110,12 @@ def minmax(
 
 
 def apply_along_axis(
-    func1d: VariadicCallable[ArrayLikeSpec],
+    func1d: Callable[P, R],
     axis: int,
     arr: ArrayLikeSpec,
     *args: ArrayLikeSpec,
     **kwargs: ArrayLikeSpec,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Apply a function to 1-D slices along the given axis.
 
     Args:
@@ -1107,12 +1126,14 @@ def apply_along_axis(
         **kwargs: Additional keyword arguments to func1d.
 
     Returns:
-        The output array.
+        ndarray: The output array.
     """
-    return func1d(_wrap(_to_tensor(arr)), *args, **kwargs)
+    _ = axis
+    var_fn = as_variadic_callable(func1d)
+    return _wrap(_to_tensor(var_fn(_wrap(_to_tensor(arr)), *args, **kwargs)))
 
 
-def apply_over_axes(func: ArrayLikeSpec, a: ArrayLikeSpec, axes: ArrayLikeSpec) -> ArrayLikeSpec:
+def apply_over_axes(func: Callable[[ndarray, int], ArrayLikeSpec], a: ArrayLikeSpec, axes: int | Sequence[int]) -> ndarray:
     """Apply a function repeatedly over multiple axes, keeping dimensions.
 
     Args:
@@ -1121,10 +1142,10 @@ def apply_over_axes(func: ArrayLikeSpec, a: ArrayLikeSpec, axes: ArrayLikeSpec) 
         axes: Axis or sequence of axes over which ``func`` is applied.
 
     Returns:
-        ArrayLikeSpec: Result array after applying ``func`` over ``axes``.
+        ndarray: Result array after applying ``func`` over ``axes``.
     """
     val = asarray(a)
-    axis_list = [axes] if isinstance(axes, int) else list(axes)
+    axis_list: list[int] = [axes] if isinstance(axes, int) else [int(ax) for ax in axes]
     for ax in axis_list:
         res = func(val, ax)
         res_arr = asarray(res)

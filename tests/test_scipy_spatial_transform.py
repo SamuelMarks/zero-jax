@@ -135,7 +135,7 @@ def test_align_vectors_none_weights() -> None:
 
         res = mod.Rotation.align_vectors(jnp.array([[1.0, 0.0, 0.0]]), jnp.array([[0.0, 1.0, 0.0]]), weights=None)
         assert mock_op_instance.call_args[0][2] is None
-        assert res.shape == (3, 3)
+        assert isinstance(res, jnp.ndarray) and res.shape == (3, 3)
 
 
 def test_mean_none_weights() -> None:

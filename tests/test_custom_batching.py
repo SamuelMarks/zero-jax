@@ -11,9 +11,34 @@ def test_custom_vmap() -> None:
     """Test custom_vmap."""
     obj = mod.custom_vmap()
     assert obj() is None
-    fn = mod.custom_vmap(lambda x: x + 1)
-    rule = lambda axis_size, in_batched, x: (x + 1, True)
-    assert fn.def_vmap(rule) is rule
+
+    def _inc(x: int) -> int:
+        """Increment ``x`` by 1.
+
+        Args:
+            x: Integer input.
+
+        Returns:
+            int: Incremented output.
+        """
+        return x + 1
+
+    def _inc_rule(axis_size: int, in_batched: bool, x: int) -> tuple[int, bool]:
+        """Batching rule incrementing ``x``.
+
+        Args:
+            axis_size: Batch dimension size.
+            in_batched: Input batched flag.
+            x: Batched value.
+
+        Returns:
+            tuple[int, bool]: ``(x + 1, True)``.
+        """
+        _ = (axis_size, in_batched)
+        return (x + 1, True)
+
+    fn = mod.custom_vmap(_inc)
+    assert fn.def_vmap(_inc_rule) is _inc_rule
     assert fn(3) == 4
 
 

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 
+from ml_switcheroo_compiler.core.shape import OpValue
+from ml_switcheroo_compiler.interpreter.environment import InterpreterValue
 from ml_switcheroo_ir import (
     ACYCLIC_CANONICAL_OPTIMIZE_PIPELINE,
     FROZEN_LOGICAL_GRAPH_EQ,
@@ -13,6 +16,7 @@ from ml_switcheroo_ir import (
     AcyclicSortedPhase,
     Err,
     FrozenLogicalGraph,
+    FullyVerifiedPhase,
     GraphCycleDiagnosticError,
     Invalid,
     LogicalGraph,
@@ -24,6 +28,7 @@ from ml_switcheroo_ir import (
     ShardingValidationBatchError,
     freeze_graph,
     prove_acyclic_sorted,
+    prove_fully_verified,
     upgrade_to_schema_valid,
     upgrade_to_sharding_valid,
 )
@@ -125,6 +130,41 @@ def compile_verified_jax_graph(
     return upgrade_jax_graph_sharding(schema_res.value)
 
 
+def prove_jax_graph_fully_verified(
+    graph: LogicalGraph,
+) -> Result[ZeroJaxDomainError, ProvenGraph[FullyVerifiedPhase]]:
+    """Prove all four cumulative IR phases (Acyclic, Schema, Sharding, Grounding) on ``graph``.
+
+    Args:
+        graph: Candidate ``LogicalGraph`` to certify to ``FullyVerifiedPhase``.
+
+    Returns:
+        Result[ZeroJaxDomainError, ProvenGraph[FullyVerifiedPhase]]: ``Ok`` fully-verified witness or ``Err``.
+    """
+    verified = prove_fully_verified(graph)
+    if isinstance(verified, Err):
+        return Err(IrUpstreamDomainFault(verified.error))
+    return Ok(verified.value)
+
+
+def evaluate_proven_jax_graph(
+    proven: ProvenGraph[AcyclicSortedPhase],
+    inputs: Mapping[str, InterpreterValue | OpValue],
+) -> dict[str, InterpreterValue]:
+    """Evaluate a certified ``ProvenGraph`` against concrete inputs via ``ZERO_JAX_INTERPRETER_BACKEND``.
+
+    Args:
+        proven: Certified ``ProvenGraph`` (including ``FullyVerifiedPhase`` by covariance).
+        inputs: Mapping from graph input IDs to backend buffers or scalars.
+
+    Returns:
+        dict[str, InterpreterValue]: Evaluated output node map.
+    """
+    from zero_jax.api._graph_eval import evaluate_jax_graph
+
+    return evaluate_jax_graph(proven, inputs)
+
+
 def freeze_jax_graph(graph: LogicalGraph) -> FrozenLogicalGraph:
     """Freeze a mutable ``LogicalGraph`` into an immutable, hashable ``FrozenLogicalGraph``.
 
@@ -190,12 +230,15 @@ __all__ = [
     "FROZEN_LOGICAL_GRAPH_EQ",
     "FROZEN_LOGICAL_GRAPH_HASH",
     "FrozenLogicalGraph",
+    "FullyVerifiedPhase",
     "ProvenGraph",
     "compile_verified_jax_graph",
     "estimate_frozen_graph_cost",
+    "evaluate_proven_jax_graph",
     "freeze_jax_graph",
     "optimize_proven_jax_graph",
     "prove_jax_graph_acyclic",
+    "prove_jax_graph_fully_verified",
     "render_frozen_graph_ir",
     "upgrade_jax_graph_schema",
     "upgrade_jax_graph_sharding",

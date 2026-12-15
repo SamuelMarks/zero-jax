@@ -23,7 +23,7 @@ def test_logsumexp() -> None:
     """Test logsumexp."""
     x = jnp.array([1.0, 2.0, 3.0])
     res = logsumexp(x)
-    assert isinstance(res, float) or res.shape is not None
+    assert res.shape is not None
 
     _res2, sign2 = logsumexp(
         x,

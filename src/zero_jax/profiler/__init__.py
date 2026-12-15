@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, VariadicCallable
+from zero_jax._types import ConfigValue, P, R
 
 
 class StepTraceAnnotation:
@@ -91,7 +91,7 @@ class TraceAnnotation:
         """
 
 
-def annotate_function(func: VariadicCallable[ArrayLikeSpec], name: str | None = None, **decorator_kwargs: ConfigValue) -> VariadicCallable[ArrayLikeSpec]:
+def annotate_function(func: Callable[P, R], name: str | None = None, **decorator_kwargs: ConfigValue) -> Callable[P, R]:
     """Decorator that generates a trace event for the execution of a function.
 
     Args:
@@ -100,7 +100,7 @@ def annotate_function(func: VariadicCallable[ArrayLikeSpec], name: str | None = 
         **decorator_kwargs: Additional trace metadata.
 
     Returns:
-        VariadicCallable[ArrayLikeSpec]: The annotated function.
+        Callable[P, R]: The annotated function.
     """
     _ = (name, decorator_kwargs)
     return func

@@ -6,7 +6,7 @@ from collections.abc import Sequence, Sized
 
 from ml_switcheroo_compiler.ops.registry import get_op
 
-from zero_jax._types import ArrayLike, ArrayProtocol, OptionalArrayLike
+from zero_jax._types import ArrayLike, ArrayProtocol, OptionalArrayLike, PyTree, call_pytree_target
 from zero_jax.numpy.lax_numpy import (
     _to_tensor,
     _wrap,
@@ -17,6 +17,18 @@ from zero_jax.numpy.lax_numpy import (
 from zero_jax.numpy.lax_numpy import (
     sum as _sum,
 )
+
+
+def _wrap_spatial_single(raw: PyTree) -> ndarray:
+    """Wrap a single spatial operation result into ``ndarray``.
+
+    Args:
+        raw: Evaluated spatial operation output.
+
+    Returns:
+        ndarray: Wrapped ``ndarray``.
+    """
+    return raw if isinstance(raw, ndarray) else _wrap(_to_tensor(raw))
 
 
 class Rotation:
@@ -62,7 +74,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationFromMatrix")
-        return cls(_wrap(op(_to_tensor(matrix))))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (_to_tensor(matrix),))))
 
     @classmethod
     def from_rotvec(cls, rotvec: ArrayLike) -> Rotation:
@@ -75,7 +87,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationFromRotvec")
-        return cls(_wrap(op(_to_tensor(rotvec))))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (_to_tensor(rotvec),))))
 
     @classmethod
     def from_mrp(cls, mrp: ArrayLike) -> Rotation:
@@ -88,7 +100,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationFromMrp")
-        return cls(_wrap(op(_to_tensor(mrp))))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (_to_tensor(mrp),))))
 
     @classmethod
     def from_euler(cls, seq: str, angles: ArrayLike, degrees: bool = False) -> Rotation:
@@ -103,7 +115,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationFromEuler")
-        return cls(_wrap(op(seq, _to_tensor(angles), degrees)))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (seq, _to_tensor(angles), degrees))))
 
     @classmethod
     def identity(cls, num: int | None = None) -> Rotation:
@@ -116,7 +128,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationIdentity")
-        return cls(_wrap(op(num)))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (num,))))
 
     @classmethod
     def random(cls, num: int | None = None, random_state: OptionalArrayLike = None) -> Rotation:
@@ -130,7 +142,7 @@ class Rotation:
             A new Rotation object.
         """
         op = get_op("ScipySpatialRotationRandom")
-        return cls(_wrap(op(num, random_state)))
+        return cls(_wrap_spatial_single(call_pytree_target(op, (num, random_state))))
 
     @classmethod
     def align_vectors(
@@ -152,14 +164,18 @@ class Rotation:
             Optimal rotation and optionally sensitivity.
         """
         op = get_op("ScipySpatialRotationAlignVectors")
-        return _wrap(
-            op(
+        raw_out = call_pytree_target(
+            op,
+            (
                 _to_tensor(a),
                 _to_tensor(b),
                 _to_tensor(weights) if weights is not None else None,
                 return_sensitivity,
-            )
+            ),
         )
+        if isinstance(raw_out, tuple):
+            return tuple(_wrap_spatial_single(item) for item in raw_out)
+        return _wrap_spatial_single(raw_out)
 
     @property
     def single(self) -> bool:
@@ -187,7 +203,7 @@ class Rotation:
             The rotation matrix.
         """
         op = get_op("ScipySpatialRotationAsMatrix")
-        return _wrap(op(_to_tensor(self._quat)))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat),)))
 
     def as_rotvec(self) -> ndarray:
         """Represent as rotation vector.
@@ -196,7 +212,7 @@ class Rotation:
             The rotation vector.
         """
         op = get_op("ScipySpatialRotationAsRotvec")
-        return _wrap(op(_to_tensor(self._quat)))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat),)))
 
     def as_mrp(self) -> ndarray:
         """Represent as Modified Rodrigues Parameters (MRPs).
@@ -205,7 +221,7 @@ class Rotation:
             The MRPs.
         """
         op = get_op("ScipySpatialRotationAsMrp")
-        return _wrap(op(_to_tensor(self._quat)))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat),)))
 
     def as_euler(self, seq: str, degrees: bool = False) -> ndarray:
         """Represent as Euler angles.
@@ -218,7 +234,7 @@ class Rotation:
             The Euler angles.
         """
         op = get_op("ScipySpatialRotationAsEuler")
-        return _wrap(op(_to_tensor(self._quat), seq, degrees))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat), seq, degrees)))
 
     def apply(self, vectors: ArrayLike, inverse: bool = False) -> ndarray:
         """Apply the rotation to a set of vectors.
@@ -231,7 +247,7 @@ class Rotation:
             The rotated vectors.
         """
         op = get_op("ScipySpatialRotationApply")
-        return _wrap(op(_to_tensor(self._quat), _to_tensor(vectors), inverse))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat), _to_tensor(vectors), inverse)))
 
     def inv(self) -> Rotation:
         """Invert the rotation.
@@ -240,7 +256,7 @@ class Rotation:
             The inverse rotation.
         """
         op = get_op("ScipySpatialRotationInv")
-        return Rotation(_wrap(op(_to_tensor(self._quat))))
+        return Rotation(_wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat),))))
 
     def magnitude(self) -> ndarray:
         """Compute the rotation magnitude values.
@@ -249,7 +265,7 @@ class Rotation:
             The rotation magnitude values.
         """
         op = get_op("ScipySpatialRotationMagnitude")
-        return _wrap(op(_to_tensor(self._quat)))
+        return _wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat),)))
 
     def mean(self, weights: OptionalArrayLike = None) -> Rotation:
         """Get the mean of the rotations.
@@ -262,10 +278,13 @@ class Rotation:
         """
         op = get_op("ScipySpatialRotationMean")
         return Rotation(
-            _wrap(
-                op(
-                    _to_tensor(self._quat),
-                    _to_tensor(weights) if weights is not None else None,
+            _wrap_spatial_single(
+                call_pytree_target(
+                    op,
+                    (
+                        _to_tensor(self._quat),
+                        _to_tensor(weights) if weights is not None else None,
+                    ),
                 )
             )
         )
@@ -280,7 +299,7 @@ class Rotation:
             The composed rotation.
         """
         op = get_op("ScipySpatialRotationMul")
-        return Rotation(_wrap(op(_to_tensor(self._quat), _to_tensor(other._quat))))
+        return Rotation(_wrap_spatial_single(call_pytree_target(op, (_to_tensor(self._quat), _to_tensor(other._quat)))))
 
     def __len__(self) -> int:
         """Get the number of rotations.
@@ -304,7 +323,7 @@ class Rotation:
         """
         op = get_op("ScipySpatialRotationConcatenate")
         quats = [_to_tensor(r._quat) for r in rotations]
-        return cls(_wrap(op(*quats)))
+        return cls(_wrap_spatial_single(call_pytree_target(op, quats)))
 
 
 class Slerp:
@@ -334,11 +353,14 @@ class Slerp:
         """
         op = get_op("ScipySpatialSlerpCall")
         return Rotation(
-            _wrap(
-                op(
-                    _to_tensor(self.times),
-                    _to_tensor(self.rotations._quat),
-                    _to_tensor(times),
+            _wrap_spatial_single(
+                call_pytree_target(
+                    op,
+                    (
+                        _to_tensor(self.times),
+                        _to_tensor(self.rotations._quat),
+                        _to_tensor(times),
+                    ),
                 )
             )
         )

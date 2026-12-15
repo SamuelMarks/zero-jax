@@ -3,29 +3,105 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Callable
+import typing
+from collections.abc import Callable, Iterator, Sequence
+from typing import Protocol, runtime_checkable
 
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler import Tensor
 from ml_switcheroo_compiler.core.config import config
+from ml_switcheroo_compiler.core.dtype import DType as CompilerDType
+from ml_switcheroo_compiler.core.shape import OpValue
 from ml_switcheroo_compiler.core.tensor import TensorConfig as _TensorConfig
 from ml_switcheroo_compiler.tracing.tracer import ProxyTensor
+from ml_switcheroo_ir import AttributeValue
 
 import zero_jax._compiler_proxy_ops as ops
 from zero_jax._types import (
     ArrayLikeSpec,
     ArrayProtocol,
+    AxisSpec,
+    ComparableProtocol,
     ConfigValue,
     DTypeSpec,
+    IndexSpec,
+    PyTree,
+    ScalarNumeric,
+    ShapeDim,
+    ToListProtocol,
     VariadicCallable,
 )
+from zero_jax._types import CompilerDType as _CompilerDTypeAlias
+from zero_jax.numpy._pure_indexing import pure_getitem, pure_index_update
 from zero_jax.numpy.tensor_utils import to_array as _to_array
+
+
+@runtime_checkable
+class _BackendItemProtocol(ComparableProtocol, Protocol):
+    """Protocol for concrete backend buffers supporting positional ``item(*args)`` extraction."""
+
+    def item(self, *args: int) -> ScalarNumeric:
+        """Extract a Python scalar at ``*args``.
+
+        Args:
+            *args: Optional flat or multi-dimensional integer indices.
+
+        Returns:
+            ScalarNumeric: Extracted Python scalar.
+        """
+        ...
+
+
+@runtime_checkable
+class _BackendByteswapProtocol(ComparableProtocol, Protocol):
+    """Protocol for concrete backend buffers supporting ``byteswap()``."""
+
+    def byteswap(self) -> ArrayLikeSpec:
+        """Return byte-swapped buffer.
+
+        Returns:
+            ArrayLikeSpec: Byte-swapped array buffer.
+        """
+        ...
+
+
+@runtime_checkable
+class _BackendViewProtocol(ComparableProtocol, Protocol):
+    """Protocol for concrete backend buffers supporting ``view(dtype)``."""
+
+    def view(self, dtype: DTypeSpec) -> ArrayLikeSpec:
+        """Return reinterpreted buffer view.
+
+        Args:
+            dtype: Target dtype descriptor.
+
+        Returns:
+            ArrayLikeSpec: Viewed array buffer.
+        """
+        ...
+
+
+def _unwrap_index_for_pure_ops(key: IndexSpec | ArrayLikeSpec) -> OpValue | PyTree:
+    """Convert any ``ndarray`` components inside ``key`` to underlying compiler ``Tensor``s without host copies.
+
+    Args:
+        key: Raw index specification passed to ``__getitem__`` or ``.at[...]``.
+
+    Returns:
+        OpValue | PyTree: Index specification with ``ndarray`` components replaced by ``Tensor``.
+    """
+    _ = _CompilerDTypeAlias
+    if isinstance(key, ndarray):
+        return key._tensor
+    if isinstance(key, tuple):
+        return tuple(k._tensor if isinstance(k, ndarray) else k for k in key)
+    return key
 
 
 class _IndexUpdateRef:
     """Reference to an indexed slice of an ``ndarray`` supporting functional immutable updates."""
 
-    def __init__(self, array_obj: ndarray, idx: ArrayLikeSpec) -> None:
+    def __init__(self, array_obj: ndarray, idx: IndexSpec) -> None:
         """Initialize ``_IndexUpdateRef``.
 
         Args:
@@ -35,19 +111,6 @@ class _IndexUpdateRef:
         self._array = array_obj
         self._idx = idx
 
-    def _unwrap_idx(self) -> ArrayLikeSpec:
-        """Convert any ``ndarray`` or ``Tensor`` indices into raw index objects.
-
-        Returns:
-            ArrayLikeSpec: Unwrapped index suitable for NumPy array indexing.
-        """
-        key = self._idx
-        if isinstance(key, ndarray):
-            return key.to_backend_array()
-        if isinstance(key, tuple):
-            return tuple(k.to_backend_array() if isinstance(k, (ndarray, Tensor)) else k for k in key)
-        return key
-
     def get(self) -> ndarray:
         """Return the sliced view at the specified index.
 
@@ -56,38 +119,18 @@ class _IndexUpdateRef:
         """
         return self._array[self._idx]
 
-    def _traced_mask(self) -> Tensor | None:
-        """Build a boolean broadcast mask Tensor when tracing an integer index update.
-
-        Returns:
-            Tensor | None: Boolean mask Tensor when tracing, or ``None`` in eager mode.
-        """
-        from ml_switcheroo_compiler.tracing.tracer import global_tracing_state
-
-        from zero_jax.numpy._creation import arange
-
-        if global_tracing_state.is_tracing and isinstance(self._idx, int) and len(self._array.shape) >= 1:
-            dim0 = self._array.shape[0]
-            idx_val = self._idx if self._idx >= 0 else dim0 + self._idx
-            mask = ops.equal(arange(0, dim0)._tensor, _to_tensor(int(idx_val)))
-            if len(self._array.shape) > 1:
-                mask = ops.reshape(mask, (dim0,) + (1,) * (len(self._array.shape) - 1))
-            return mask
-        return None
-
-    def _traced_where(self, mask: Tensor, updated: Tensor) -> ndarray:
-        """Select between ``updated`` and ``self._array._tensor`` under ``mask`` while preserving shape.
+    def _run_update(self, values: ArrayLikeSpec, op_kind: str) -> ndarray:
+        """Execute a pure compiler-op functional update on ``self._array``.
 
         Args:
-            mask: Boolean broadcast mask tensor.
-            updated: Candidate updated tensor.
+            values: Incoming update values.
+            op_kind: One of ``"set"``, ``"add"``, ``"mul"``, ``"div"``, ``"pow"``, ``"min"``, ``"max"``.
 
         Returns:
-            ndarray: Shape-preserving traced ``ndarray``.
+            ndarray: Updated ``ndarray``.
         """
-        raw = ops.where(mask, updated, self._array._tensor)
-        proxy = ProxyTensor(id=raw.data.id, shape=self._array.shape, dtype=self._array._tensor.dtype.value)
-        return ndarray(Tensor(data=proxy, config=self._array._tensor.config))
+        unwrapped_idx = _unwrap_index_for_pure_ops(self._idx)
+        return ndarray(pure_index_update(self._array._tensor, unwrapped_idx, _to_tensor(values), op_kind))
 
     def set(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` replaced by ``values``.
@@ -98,15 +141,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, _to_tensor(values))
-        base = self._array.to_backend_array().copy()
-        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
-        base[self._unwrap_idx()] = val_arr
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "set")
 
     def add(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with ``values`` added at ``self._idx``.
@@ -117,15 +152,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.add(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
-        base[self._unwrap_idx()] = base[self._unwrap_idx()] + val_arr
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "add")
 
     def multiply(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` multiplied by ``values``.
@@ -136,15 +163,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.multiply(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
-        base[self._unwrap_idx()] = base[self._unwrap_idx()] * val_arr
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "mul")
 
     def divide(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` divided by ``values``.
@@ -155,15 +174,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.divide(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
-        base[self._unwrap_idx()] = base[self._unwrap_idx()] / val_arr
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "div")
 
     def power(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` raised to ``values``.
@@ -174,15 +185,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.power(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        val_arr = values.to_backend_array() if isinstance(values, (ndarray, Tensor)) else values
-        base[self._unwrap_idx()] = base[self._unwrap_idx()] ** val_arr
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "pow")
 
     def min(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` set to the minimum with ``values``.
@@ -193,17 +196,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-        from zero_jax.numpy._math import minimum
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.minimum(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        cur = array(base[self._unwrap_idx()])
-        updated = minimum(cur, values)
-        base[self._unwrap_idx()] = updated.to_backend_array() if isinstance(updated, ndarray) else updated
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "min")
 
     def max(self, values: ArrayLikeSpec) -> ndarray:
         """Return a new ``ndarray`` with elements at ``self._idx`` set to the maximum with ``values``.
@@ -214,17 +207,7 @@ class _IndexUpdateRef:
         Returns:
             ndarray: Updated copy of the array.
         """
-        from zero_jax.numpy._creation import array
-        from zero_jax.numpy._math import maximum
-
-        mask = self._traced_mask()
-        if mask is not None:
-            return self._traced_where(mask, ops.maximum(self._array._tensor, _to_tensor(values)))
-        base = self._array.to_backend_array().copy()
-        cur = array(base[self._unwrap_idx()])
-        updated = maximum(cur, values)
-        base[self._unwrap_idx()] = updated.to_backend_array() if isinstance(updated, ndarray) else updated
-        return array(base, dtype=self._array.dtype)
+        return self._run_update(values, "max")
 
     def apply(self, func: Callable[[ndarray], ArrayLikeSpec]) -> ndarray:
         """Return a new ``ndarray`` with ``func`` applied to the slice at ``self._idx``.
@@ -249,7 +232,7 @@ class _IndexUpdateHelper:
         """
         self._array = array_obj
 
-    def __getitem__(self, idx: ArrayLikeSpec) -> _IndexUpdateRef:
+    def __getitem__(self, idx: IndexSpec) -> _IndexUpdateRef:
         """Create an :class:`_IndexUpdateRef` for ``idx``.
 
         Args:
@@ -268,7 +251,7 @@ class ndarray:
     standard arithmetic, comparison, and array-manipulation magic methods.
     """
 
-    def __init__(self, tensor: Tensor, sharding: ConfigValue = None) -> None:
+    def __init__(self, tensor: Tensor, sharding: PyTree = None) -> None:
         """Initialize the object.
 
         Args:
@@ -276,19 +259,19 @@ class ndarray:
             sharding: Optional sharding specification attached to this array.
         """
         self._tensor: Tensor = tensor
-        self._sharding: ConfigValue = sharding
+        self._sharding: PyTree = sharding
 
     @property
-    def sharding(self) -> ConfigValue:
+    def sharding(self) -> PyTree:
         """Return the sharding specification associated with this array.
 
         Returns:
-            ConfigValue: Active ``Sharding`` instance (defaults to ``SingleDeviceSharding``).
+            PyTree: Active ``Sharding`` instance (defaults to ``SingleDeviceSharding``).
         """
         if self._sharding is None:
             from zero_jax.sharding import SingleDeviceSharding
 
-            return SingleDeviceSharding(self._tensor.device)
+            return SingleDeviceSharding(str(self._tensor.device))
         return self._sharding
 
     @property
@@ -309,50 +292,58 @@ class ndarray:
         """
         import math
 
-        return int(math.prod(self.shape)) if self.shape else 1
+        int_dims = [int(d) for d in self.shape if isinstance(d, int)]
+        return int(math.prod(int_dims)) if int_dims else 1
 
     @property
-    def T(self) -> ArrayLikeSpec:
+    def T(self) -> ndarray:
         """Return the transposed array.
 
         Returns:
-            ArrayLikeSpec: Transposed array.
+            ndarray: Transposed array.
         """
         from zero_jax.numpy._manipulation import transpose
 
-        return transpose(self)
+        return _wrap(transpose(self))
 
     @property
-    def mT(self) -> ArrayLikeSpec:
+    def mT(self) -> ndarray:
         """Return the matrix-transposed array (swapping the last two axes).
 
         Returns:
-            ArrayLikeSpec: Matrix-transposed array.
+            ndarray: Matrix-transposed array.
         """
         from zero_jax.numpy._manipulation import swapaxes
 
-        return swapaxes(self, -2, -1)
+        return _wrap(swapaxes(self, -2, -1))
 
-    def item(self, *args: int) -> ArrayLikeSpec:
+    def item(self, *args: int) -> ScalarNumeric:
         """Copy an element of an array to a standard Python scalar and return it.
 
         Args:
             *args: Optional flat or multi-dimensional integer index.
 
         Returns:
-            ArrayLikeSpec: Python scalar value.
+            ScalarNumeric: Python scalar value.
         """
         if args:
-            return self.to_backend_array().item(*args)
+            buf = self.to_backend_array()
+            if isinstance(buf, _BackendItemProtocol):
+                return buf.item(*args)
         return self._tensor.item()
 
-    def tolist(self) -> ArrayLikeSpec:
+    def tolist(self) -> PyTree:
         """Return the array as a (possibly nested) Python list.
 
         Returns:
-            ArrayLikeSpec: Nested Python list or scalar.
+            PyTree: Nested Python list or scalar.
         """
-        return self.to_backend_array().tolist()
+        buf = self.to_backend_array()
+        if isinstance(buf, ToListProtocol):
+            return buf.tolist()
+        if isinstance(buf, (int, float, complex, builtins.bool)):
+            return buf
+        return self._tensor.item()
 
     def astype(
         self,
@@ -372,11 +363,11 @@ class ndarray:
         """
         from zero_jax.numpy._dtypes import astype
 
-        return astype(self, dtype, copy=copy, device=device)
+        return _wrap(astype(self, dtype, copy=copy, device=device))
 
     def reshape(
         self,
-        *args: ArrayLikeSpec,
+        *args: int | Sequence[int],
         order: str = "C",
         out_sharding: ConfigValue = None,
     ) -> ndarray:
@@ -393,10 +384,10 @@ class ndarray:
         from zero_jax.numpy._manipulation import reshape
 
         _ = (order, out_sharding)
-        newshape = tuple(int(d) for d in args[0]) if len(args) == 1 and isinstance(args[0], (tuple, list)) else tuple(int(d) for d in args)
-        return reshape(self, newshape)
+        newshape = tuple(int(d) for d in args[0]) if len(args) == 1 and isinstance(args[0], Sequence) else tuple(int(d) for d in args if isinstance(d, int))
+        return _wrap(reshape(self, newshape))
 
-    def transpose(self, *args: ArrayLikeSpec) -> ndarray:
+    def transpose(self, *args: int | Sequence[int] | None) -> ndarray:
         """Return a view of the array with axes transposed.
 
         Args:
@@ -411,7 +402,7 @@ class ndarray:
             return transpose(self, None)
         if len(args) == 1 and isinstance(args[0], (tuple, list)):
             return transpose(self, [int(a) for a in args[0]])
-        return transpose(self, [int(a) for a in args])
+        return transpose(self, [int(a) for a in args if isinstance(a, int)])
 
     def ravel(
         self,
@@ -451,7 +442,7 @@ class ndarray:
         _ = out_sharding
         return ravel(self, order=order)
 
-    def squeeze(self, axis: ArrayLikeSpec = None) -> ndarray:
+    def squeeze(self, axis: AxisSpec = None) -> ndarray:
         """Remove axes of length one from ``self``.
 
         Args:
@@ -466,7 +457,7 @@ class ndarray:
 
     def sum(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         dtype: DTypeSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
@@ -514,7 +505,7 @@ class ndarray:
 
     def all(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
         *,
@@ -539,7 +530,7 @@ class ndarray:
 
     def any(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
         *,
@@ -623,7 +614,7 @@ class ndarray:
         axis: int | None = -1,
         *,
         kind: str | None = None,
-        order: ConfigValue = None,
+        order: str | None = None,
         stable: builtins.bool = True,
         descending: builtins.bool = False,
     ) -> ndarray:
@@ -640,13 +631,14 @@ class ndarray:
             ndarray: Array of sort indices.
         """
         from zero_jax.numpy._indexing_set import argsort
-        from zero_jax.numpy._manipulation import flip
+        from zero_jax.numpy._manipulation import flip, ravel
 
         _ = stable
-        res = argsort(self, axis=axis, kind=kind, order=order)
+        src = ravel(self) if axis is None else self
+        eff_ax = 0 if axis is None else axis
+        res = argsort(src, axis=eff_ax, kind=kind, order=order)
         if descending:
-            flip_ax = 0 if axis is None else axis
-            return flip(res, axis=flip_ax)
+            return flip(res, axis=eff_ax)
         return res
 
     def byteswap(self) -> ndarray:
@@ -657,7 +649,10 @@ class ndarray:
         """
         from zero_jax.numpy._creation import array
 
-        return array(self.to_backend_array().byteswap(), dtype=self.dtype)
+        buf = self.to_backend_array()
+        if isinstance(buf, _BackendByteswapProtocol):
+            return array(buf.byteswap(), dtype=self.dtype)
+        return self
 
     def choose(
         self,
@@ -677,7 +672,8 @@ class ndarray:
         """
         from zero_jax.numpy._indexing_set import choose
 
-        return choose(self, choices, out=out, mode=mode)
+        choice_seq: Sequence[ArrayLikeSpec] = choices if isinstance(choices, Sequence) and not isinstance(choices, (str, bytes)) else (choices,)
+        return choose(self, choice_seq, out=out, mode=mode)
 
     def clip(
         self,
@@ -863,7 +859,7 @@ class ndarray:
 
     def prod(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         dtype: DTypeSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
@@ -897,7 +893,7 @@ class ndarray:
 
     def ptp(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
     ) -> ndarray:
@@ -987,7 +983,7 @@ class ndarray:
         axis: int | None = -1,
         *,
         kind: str | None = None,
-        order: ConfigValue = None,
+        order: str | None = None,
         stable: builtins.bool = True,
         descending: builtins.bool = False,
     ) -> ndarray:
@@ -1004,18 +1000,19 @@ class ndarray:
             ndarray: Sorted array.
         """
         from zero_jax.numpy._indexing_set import sort
-        from zero_jax.numpy._manipulation import flip
+        from zero_jax.numpy._manipulation import flip, ravel
 
         _ = stable
-        res = sort(self, axis=axis, kind=kind, order=order)
+        src = ravel(self) if axis is None else self
+        eff_ax = 0 if axis is None else axis
+        res = sort(src, axis=eff_ax, kind=kind, order=order)
         if descending:
-            flip_ax = 0 if axis is None else axis
-            return flip(res, axis=flip_ax)
+            return flip(res, axis=eff_ax)
         return res
 
     def std(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         dtype: DTypeSpec = None,
         out: ArrayLikeSpec = None,
         ddof: int = 0,
@@ -1138,7 +1135,7 @@ class ndarray:
 
     def var(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         dtype: DTypeSpec = None,
         out: ArrayLikeSpec = None,
         ddof: int = 0,
@@ -1185,12 +1182,15 @@ class ndarray:
 
         _ = type
         if dtype is not None:
-            return array(self.to_backend_array().view(dtype))
+            buf = self.to_backend_array()
+            if isinstance(buf, _BackendViewProtocol):
+                return array(buf.view(dtype))
+            return self.astype(dtype)
         return self
 
     def mean(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         dtype: DTypeSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
@@ -1224,7 +1224,7 @@ class ndarray:
 
     def min(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
         initial: ArrayLikeSpec = None,
@@ -1253,7 +1253,7 @@ class ndarray:
 
     def max(
         self,
-        axis: ArrayLikeSpec = None,
+        axis: AxisSpec = None,
         out: ArrayLikeSpec = None,
         keepdims: builtins.bool = False,
         initial: ArrayLikeSpec = None,
@@ -1302,13 +1302,13 @@ class ndarray:
         return matmul(other, self)
 
     @property
-    def shape(self) -> tuple[int, ...]:
-        """Get the shape of the array.
+    def shape(self) -> tuple[ShapeDim, ...]:
+        """Get the shape of the array preserving symbolic dimensions during AoT tracing.
 
         Returns:
-            tuple[int, ...]: The shape property of the underlying tensor.
+            tuple[ShapeDim, ...]: The shape property of the underlying tensor.
         """
-        return tuple(int(d) for d in self._tensor.shape)
+        return tuple(int(d) if isinstance(d, int) and not isinstance(d, builtins.bool) else d for d in self._tensor.shape)
 
     @property
     def ndim(self) -> int:
@@ -1320,15 +1320,19 @@ class ndarray:
         return len(self.shape)
 
     @property
-    def dtype(self) -> ArrayLikeSpec:
+    def dtype(self) -> CompilerDType:
         """Get the dtype of the array.
 
         Returns:
-            ArrayLikeSpec: The dtype property of the underlying tensor.
+            CompilerDType: The dtype property of the underlying tensor.
         """
         return self._tensor.dtype
 
-    def to_backend_array(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
+    def to_backend_array(
+        self,
+        dtype: DTypeSpec = None,
+        copy: builtins.bool | None = None,
+    ) -> OpValue | ComparableProtocol:
         """Convert this array into the underlying backend/NumPy array.
 
         Args:
@@ -1336,7 +1340,7 @@ class ndarray:
             copy: Optional flag indicating whether a copy should be returned.
 
         Returns:
-            ArrayLikeSpec: The converted backend array.
+            OpValue: The converted backend array.
         """
         from zero_jax.numpy._dtypes import astype
 
@@ -1345,7 +1349,7 @@ class ndarray:
             return _to_tensor(astype(self, dtype)).to_backend_array()
         return self._tensor.to_backend_array()
 
-    def to_numpy(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
+    def to_numpy(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> OpValue | ComparableProtocol:
         """Convert this array into a NumPy/backend array.
 
         Args:
@@ -1353,11 +1357,11 @@ class ndarray:
             copy: Optional flag indicating whether a copy should be returned.
 
         Returns:
-            ArrayLikeSpec: The converted array.
+            OpValue | ComparableProtocol: The converted array.
         """
         return self.to_backend_array(dtype=dtype, copy=copy)
 
-    def __array__(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> ArrayLikeSpec:
+    def __array__(self, dtype: DTypeSpec = None, copy: builtins.bool | None = None) -> OpValue | ComparableProtocol:
         """Convert to a host array representation, optionally cast to ``dtype``.
 
         Args:
@@ -1365,7 +1369,7 @@ class ndarray:
             copy: Optional flag indicating whether a copy should be returned.
 
         Returns:
-            ArrayLikeSpec: The result of the array operation.
+            OpValue | ComparableProtocol: The result of the array operation.
         """
         return self.to_backend_array(dtype=dtype, copy=copy)
 
@@ -1680,7 +1684,7 @@ class ndarray:
             return logical_not(self)
         return bitwise_not(self)
 
-    def __setitem__(self, key: ArrayLikeSpec, value: ArrayLikeSpec) -> None:
+    def __setitem__(self, key: IndexSpec, value: ArrayLikeSpec) -> None:
         """Disallow in-place mutation of ``ndarray`` instances.
 
         Args:
@@ -1693,57 +1697,17 @@ class ndarray:
         _ = (key, value)
         raise TypeError("JAX arrays are immutable; use arr.at[idx].set(val) instead.")
 
-    def __getitem__(self, key: ArrayLikeSpec) -> ndarray:
-        """Perform the getitem operation.
+    def __getitem__(self, key: IndexSpec) -> ndarray:
+        """Perform pure compiler-op indexing in both eager and AoT traced modes.
 
         Args:
-            key: Input parameter ``key``.
+            key: Index specification (``int``, ``slice``, ``Ellipsis``, ``None``, ``ndarray``, or tuple).
 
         Returns:
-            ndarray: The operation result.
+            ndarray: Indexed result array.
         """
-        if config.eager_mode:
-            arr = self.to_backend_array()
-            if isinstance(key, ndarray):
-                key = key._tensor.data
-            elif isinstance(key, tuple):
-                unwrapped_keys = []
-                for k in key:
-                    tk = k._tensor if isinstance(k, ndarray) else k
-                    rk = tk.data if isinstance(tk, Tensor) else tk
-                    unwrapped_keys.append(rk)
-                key = tuple(unwrapped_keys)
-            return _wrap(_to_tensor(arr[key]))
-
-        t = self._tensor
-        if isinstance(key, slice):
-            dim0 = t.shape[0]
-            start = (key.start if key.start >= 0 else dim0 + key.start) if key.start is not None else 0
-            stop = (key.stop if key.stop >= 0 else dim0 + key.stop) if key.stop is not None else dim0
-            step = key.step if key.step is not None else 1
-            return _wrap(ops.strided_slice(t, [start], [stop], [step]))
-
-        if isinstance(key, tuple) and builtins.all(isinstance(k, slice) or k is None for k in key):
-            starts = []
-            stops = []
-            steps = []
-            for k in key:
-                if k is None:
-                    continue
-                dim_sz = t.shape[len(starts)]
-                start = (k.start if k.start >= 0 else dim_sz + k.start) if k.start is not None else 0
-                stop = (k.stop if k.stop >= 0 else dim_sz + k.stop) if k.stop is not None else dim_sz
-                step = k.step if k.step is not None else 1
-                starts.append(start)
-                stops.append(stop)
-                steps.append(step)
-            for i in range(len(starts), len(t.shape)):
-                starts.append(0)
-                stops.append(t.shape[i])
-                steps.append(1)
-            return _wrap(ops.strided_slice(t, starts, stops, steps))
-
-        return _wrap(t[key])
+        unwrapped_key = _unwrap_index_for_pure_ops(key)
+        return ndarray(pure_getitem(self._tensor, unwrapped_key))
 
     def __eq__(self, other: ArrayLikeSpec) -> ndarray:
         """Perform the eq operation.
@@ -1764,9 +1728,8 @@ class ndarray:
         """
         import math
 
-        from ml_switcheroo_compiler.tracing.tracer import ProxyTensor
-
-        size = math.prod(self.shape) if self.shape else 1
+        int_dims = [int(d) for d in self.shape if isinstance(d, int)]
+        size = math.prod(int_dims) if int_dims else 1
         if size == 1:
             if isinstance(self._tensor.data, ProxyTensor):
                 return True
@@ -1782,22 +1745,20 @@ class ndarray:
         Returns:
             int: The result of the len operation.
         """
-        return self.shape[0] if self.shape else 0
+        return int(self.shape[0]) if self.shape and isinstance(self.shape[0], int) else 0
 
-    def __iter__(self) -> ArrayLikeSpec:
-        """Perform the iter operation.
+    def __iter__(self) -> Iterator[ndarray]:
+        """Iterate over the leading axis via pure compiler-op indexing.
 
-        Returns:
-            ArrayLikeSpec: The result of the iter operation.
+        Yields:
+            ndarray: Slices ``self[i]`` along axis 0.
         """
-        from zero_jax.numpy._creation import array
-
-        arr = self.to_backend_array()
-        for i in range(arr.shape[0]):
-            yield array(arr[i])
+        dim0 = int(self.shape[0]) if self.shape and isinstance(self.shape[0], int) else 0
+        for i in range(dim0):
+            yield self[i]
 
 
-def _to_tensor(x: ArrayLikeSpec) -> Tensor:
+def _to_tensor(x: ArrayLikeSpec | PyTree) -> Tensor:
     """Convert the input to an ml-switcheroo Tensor.
 
     Args:
@@ -1818,12 +1779,16 @@ def _to_tensor(x: ArrayLikeSpec) -> Tensor:
         if _tracer.is_tracing and not isinstance(x.data, ProxyTensor):
             # lift eager tensor as constant
             out_id = str(uuid.uuid4())
-            val = x.to_backend_array().tolist() if x.shape else x.item()
+            raw_buf = x.to_backend_array() if x.shape else None
+            val_raw = raw_buf.tolist() if isinstance(raw_buf, ToListProtocol) else x.item()
+            attr_val: AttributeValue = val_raw if isinstance(val_raw, (int, float, str, bytes, builtins.bool)) or val_raw is None else str(val_raw)
+            if isinstance(val_raw, list) and all(isinstance(v, (int, float, builtins.bool)) for v in val_raw):
+                attr_val = [float(v) if isinstance(v, float) else int(v) for v in val_raw if isinstance(v, (int, float, builtins.bool))]
             node = LogicalNode(
                 id=out_id,
                 op_type="Constant",
-                attributes={"value": val},
-                shape_metadata=x.shape,
+                attributes={"value": attr_val},
+                shape_metadata=tuple(d if isinstance(d, int) else str(d) for d in x.shape),
             )
             _tracer.add_node(node)
             pt = ProxyTensor(id=out_id, shape=x.shape, dtype=x.dtype.value)
@@ -1833,9 +1798,7 @@ def _to_tensor(x: ArrayLikeSpec) -> Tensor:
             )
         return x
     if isinstance(x, ProxyTensor):
-        from ml_switcheroo_ir import DType
-
-        parsed_dtype = x.dtype if isinstance(x.dtype, DType) else (DType(x.dtype) if isinstance(x.dtype, str) else config.default_float_dtype)
+        parsed_dtype = CompilerDType(x.dtype) if x.dtype in {m.value for m in CompilerDType} else config.default_float_dtype
         return _ml_switcheroo_compiler.Tensor(
             data=x,
             config=_TensorConfig(
@@ -1850,27 +1813,101 @@ def _to_tensor(x: ArrayLikeSpec) -> Tensor:
     return _to_tensor(arr)
 
 
-def _wrap(t: ArrayLikeSpec) -> ArrayLikeSpec:
-    """Wrap an ml-switcheroo Tensor in an ndarray.
+@typing.overload
+def _wrap(t: tuple[Tensor, Tensor]) -> tuple[ndarray, ndarray]:
+    """Wrap a 2-tuple of compiler Tensors into a 2-tuple of ndarrays.
 
     Args:
-        t (ArrayLikeSpec): Argument t.
+        t: Pair of compiler Tensors.
 
     Returns:
-        ArrayLikeSpec: The result of the operation.
+        tuple[ndarray, ndarray]: Pair of wrapped ndarrays.
     """
+
+
+@typing.overload
+def _wrap(t: tuple[Tensor, Tensor, Tensor]) -> tuple[ndarray, ndarray, ndarray]:
+    """Wrap a 3-tuple of compiler Tensors into a 3-tuple of ndarrays.
+
+    Args:
+        t: Triple of compiler Tensors.
+
+    Returns:
+        tuple[ndarray, ndarray, ndarray]: Triple of wrapped ndarrays.
+    """
+
+
+@typing.overload
+def _wrap(t: tuple[Tensor, Tensor, Tensor, Tensor]) -> tuple[ndarray, ndarray, ndarray, ndarray]:
+    """Wrap a 4-tuple of compiler Tensors into a 4-tuple of ndarrays.
+
+    Args:
+        t: Quadruple of compiler Tensors.
+
+    Returns:
+        tuple[ndarray, ndarray, ndarray, ndarray]: Quadruple of wrapped ndarrays.
+    """
+
+
+@typing.overload
+def _wrap(t: tuple[Tensor, ...]) -> tuple[ndarray, ...]:
+    """Wrap a variable-length tuple of compiler Tensors into a tuple of ndarrays.
+
+    Args:
+        t: Tuple of compiler Tensors.
+
+    Returns:
+        tuple[ndarray, ...]: Tuple of wrapped ndarrays.
+    """
+
+
+@typing.overload
+def _wrap(t: list[Tensor]) -> list[ndarray]:
+    """Wrap a list of compiler Tensors into a list of ndarrays.
+
+    Args:
+        t: List of compiler Tensors.
+
+    Returns:
+        list[ndarray]: List of wrapped ndarrays.
+    """
+
+
+@typing.overload
+def _wrap(t: Tensor | ndarray | ScalarNumeric | ArrayProtocol) -> ndarray:
+    """Wrap a single compiler Tensor, ArrayProtocol, or scalar into an ndarray.
+
+    Args:
+        t: Compiler Tensor, ArrayProtocol, or scalar value.
+
+    Returns:
+        ndarray: Wrapped ndarray.
+    """
+
+
+def _wrap(
+    t: Tensor | ndarray | ArrayProtocol | ScalarNumeric | ArrayLikeSpec | OpValue | tuple[Tensor, ...] | list[Tensor],
+) -> ndarray | tuple[ndarray, ...] | list[ndarray]:
+    """Wrap an ml-switcheroo Tensor (or tuple/list of Tensors) into ``ndarray`` instance(s).
+
+    Args:
+        t: Compiler Tensor, scalar, ArrayProtocol, or tuple/list of Tensors.
+
+    Returns:
+        ndarray | tuple[ndarray, ...] | list[ndarray]: Wrapped ndarray(s).
+    """
+    if isinstance(t, ndarray):
+        return t
     if isinstance(t, Tensor):
         return ndarray(t)
     if isinstance(t, tuple):
-        return tuple(_wrap(x) for x in t)
+        return tuple(ndarray(_to_tensor(x)) for x in t)
     if isinstance(t, list):
-        return [_wrap(x) for x in t]
-    if isinstance(t, ArrayProtocol):
-        return ndarray(_to_tensor(t))
-    return t
+        return [ndarray(_to_tensor(x)) for x in t]
+    return ndarray(_to_tensor(t if isinstance(t, (int, float, complex, builtins.bool, ArrayProtocol)) else 0.0))
 
 
-def _ensure_tensor(x: ArrayLikeSpec) -> Tensor:
+def _ensure_tensor(x: ArrayLikeSpec | PyTree) -> Tensor:
     """Convert an array-like input into a compiler ``Tensor``.
 
     Args:

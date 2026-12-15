@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import builtins
+from collections.abc import Callable
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, VariadicCallable
+from zero_jax._types import ArrayLikeSpec, ConfigValue, P, R, invoke_pytree_callable
 
 
 class DebugEffect:
@@ -41,7 +42,7 @@ def breakpoint(*, backend: str | None = None, filter_frames: bool = True, **kwar
 
 
 def callback(
-    callback_fn: VariadicCallable[ArrayLikeSpec],
+    callback_fn: Callable[P, R],
     *args: ArrayLikeSpec,
     ordered: bool = False,
     partitioned: bool = False,
@@ -57,10 +58,10 @@ def callback(
         **kwargs: Keyword arguments forwarded to ``callback_fn``.
     """
     _ = (ordered, partitioned)
-    callback_fn(*args, **kwargs)
+    invoke_pytree_callable(callback_fn, args, kwargs)
 
 
-def inspect_array_sharding(value: ArrayLikeSpec, *, callback: VariadicCallable[ArrayLikeSpec]) -> None:
+def inspect_array_sharding(value: ArrayLikeSpec, *, callback: Callable[P, R]) -> None:
     """Enable inspecting array sharding inside JIT-ted functions.
 
     Args:
@@ -68,7 +69,7 @@ def inspect_array_sharding(value: ArrayLikeSpec, *, callback: VariadicCallable[A
         callback: Function receiving the sharding object.
     """
     _ = value
-    callback(None)
+    invoke_pytree_callable(callback, (None,))
 
 
 def print(fmt: str, *args: ArrayLikeSpec, ordered: bool = False, **kwargs: ArrayLikeSpec) -> None:

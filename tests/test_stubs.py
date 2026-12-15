@@ -4054,7 +4054,7 @@ STUBS = [
 
 
 @pytest.mark.parametrize(("mod_name", "obj_name", "obj_type"), STUBS)
-def test_generated_stubs(mod_name: ArrayLikeSpec, obj_name: ArrayLikeSpec, obj_type: ArrayLikeSpec) -> None:
+def test_generated_stubs(mod_name: str, obj_name: str, obj_type: str) -> None:
     """Execute ``test_generated_stubs``.
 
     Args:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from zero_jax._types import ArrayLikeSpec, ConfigValue, ShapeTuple
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, clip, float32, floor, int32, linspace, maximum, moveaxis
 from zero_jax.numpy.lax_numpy import round as _round
 
@@ -42,7 +43,7 @@ def resize(
     shape: ShapeTuple,
     method: str | ResizeMethod = "linear",
     antialias: bool = True,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Resize ``image`` to ``shape`` using 1D separable interpolation along each axis.
 
     Args:
@@ -59,7 +60,8 @@ def resize(
     target_shape = tuple(int(s) for s in shape)
     method_str = str(method).lower()
     for axis, out_len in enumerate(target_shape):
-        in_len = res.shape[axis]
+        raw_in_len = res.shape[axis]
+        in_len = raw_in_len if isinstance(raw_in_len, int) else int(str(raw_in_len))
         if in_len == out_len:
             continue
         res = moveaxis(res, axis, -1)
@@ -88,7 +90,7 @@ def scale_and_translate(
     translation: ArrayLikeSpec,
     method: str | ResizeMethod = "linear",
     antialias: bool = True,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Apply scale and translation to ``image`` and resample onto ``shape``.
 
     Args:

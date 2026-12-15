@@ -37,12 +37,12 @@ def ravel_pytree(pytree: PyTree) -> tuple[ndarray, Callable[[ndarray], PyTree]]:
 
         return flat, unflatten_fn_empty
 
-    shapes = [jnp.shape(leaf) for leaf in leaves]
-    sizes = [math.prod(s) for s in shapes]
+    shapes = [jnp.shape(leaf) if isinstance(leaf, (ndarray, int, float, bool, complex)) else () for leaf in leaves]
+    sizes = [math.prod(d for d in s if isinstance(d, int)) for s in shapes]
 
-    dtypes = [leaf.dtype if isinstance(leaf, ArrayProtocol) else jnp.array(leaf).dtype for leaf in leaves]
+    dtypes = [leaf.dtype if isinstance(leaf, ArrayProtocol) else jnp.array(leaf if isinstance(leaf, (int, float, bool, complex)) else 0.0).dtype for leaf in leaves]
 
-    flat_leaves = [jnp.ravel(leaf) for leaf in leaves]
+    flat_leaves = [jnp.ravel(leaf if isinstance(leaf, (ndarray, int, float, bool, complex)) else 0.0) for leaf in leaves]
     flat = jnp.concatenate(flat_leaves)
 
     def unflatten_fn(flat_array: ndarray) -> PyTree:

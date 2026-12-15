@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, where
 from zero_jax.scipy.special import betainc, betaln, xlog1py, xlogy
 
 
-def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta log probability distribution function.
 
     Args:
@@ -30,7 +31,7 @@ def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeS
     return where((y > 0.0) & (y < 1.0), val, float("-inf"))
 
 
-def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta probability distribution function.
 
     Args:
@@ -46,7 +47,7 @@ def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec
     return exp(logpdf(x, a, b, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta cumulative distribution function.
 
     Args:
@@ -68,7 +69,7 @@ def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec
     return betainc(a_arr, b_arr, y)
 
 
-def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta log cumulative distribution function.
 
     Args:
@@ -84,7 +85,7 @@ def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeS
     return log(cdf(x, a, b, loc, scale))
 
 
-def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta distribution survival function.
 
     Args:
@@ -100,7 +101,7 @@ def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec 
     return 1.0 - cdf(x, a, b, loc, scale)
 
 
-def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Beta distribution log survival function.
 
     Args:

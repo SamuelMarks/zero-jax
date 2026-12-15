@@ -5,10 +5,11 @@ from __future__ import annotations
 import math
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, cos, exp, float32, log
 
 
-def logpdf(x: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, c: ArrayLikeSpec) -> ndarray:
     """Wrapped Cauchy log probability distribution function.
 
     Args:
@@ -23,7 +24,7 @@ def logpdf(x: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
     return log(1.0 - c_arr * c_arr) - math.log(2.0 * math.pi) - log(1.0 + c_arr * c_arr - 2.0 * c_arr * cos(x_arr))
 
 
-def pdf(x: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, c: ArrayLikeSpec) -> ndarray:
     """Wrapped Cauchy probability distribution function.
 
     Args:

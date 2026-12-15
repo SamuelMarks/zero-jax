@@ -56,8 +56,8 @@ def test_tree_util_added() -> None:
     assert len(leaves_with_path) == 2
     assert len(jtu.tree_leaves_with_path(tree)) == 2
 
-    mapped = jtu.tree_map_with_path(lambda p, x: x + 1, tree)
-    assert mapped["a"] == 2
+    mapped = jtu.tree_map_with_path(lambda p, x: (x if isinstance(x, int) else 0) + 1, tree)
+    assert isinstance(mapped, dict) and mapped["a"] == 2
 
     assert jtu.tree_reduce(lambda x, y: x + y, tree) == 3
 

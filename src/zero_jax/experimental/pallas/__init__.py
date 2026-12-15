@@ -3,9 +3,27 @@
 from __future__ import annotations
 
 import contextlib
+import typing
 from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
+from typing import TypeVar
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, DTypeSpec, PyTree, VariadicCallable
+from zero_jax._types import (
+    ArrayLikeSpec,
+    ArrayProtocol,
+    ComparableProtocol,
+    ConfigValue,
+    DTypeSpec,
+    P,
+    PyTree,
+    R,
+    T,
+    VariadicCallable,
+    call_pytree_target,
+    invoke_pytree_callable,
+)
+from zero_jax.numpy._ndarray import ndarray
+
+_StateT = TypeVar("_StateT", bound=PyTree)
 
 
 class RevisitMode:
@@ -62,7 +80,7 @@ class BlockSpec:
     def __init__(
         self,
         block_shape: Sequence[int | None] | None = None,
-        index_map: VariadicCallable[PyTree] | None = None,
+        index_map: Callable[P, R] | None = None,
         *,
         memory_space: ConfigValue = None,
         pipeline_mode: Buffered | None = None,
@@ -76,7 +94,7 @@ class BlockSpec:
             pipeline_mode: Optional :class:`Buffered` pipeline configuration.
         """
         self.block_shape = tuple(block_shape) if block_shape is not None else None
-        self.index_map = index_map
+        self.index_map: ComparableProtocol | None = index_map
         self.memory_space = memory_space
         self.pipeline_mode = pipeline_mode
 
@@ -163,8 +181,8 @@ class GridSpec:
     def __init__(
         self,
         grid: Sequence[int] = (),
-        in_specs: ConfigValue = None,
-        out_specs: ConfigValue = None,
+        in_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+        out_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
         scratch_shapes: Sequence[ConfigValue] = (),
     ) -> None:
         """Initialize ``GridSpec``.
@@ -303,7 +321,7 @@ def align_to(a: int, alignment: int) -> int:
     return ((a + alignment - 1) // alignment) * alignment
 
 
-def broadcast_to(a: ArrayLikeSpec, shape: tuple[int, ...]) -> ArrayLikeSpec:
+def broadcast_to(a: ArrayLikeSpec, shape: tuple[int, ...]) -> ndarray:
     """Broadcast ``a`` to the target ``shape``.
 
     Args:
@@ -311,7 +329,7 @@ def broadcast_to(a: ArrayLikeSpec, shape: tuple[int, ...]) -> ArrayLikeSpec:
         shape: Target shape tuple.
 
     Returns:
-        ArrayLikeSpec: Broadcast array.
+        ndarray: Broadcast array.
     """
     from zero_jax.numpy import broadcast_to as jnp_broadcast_to
 
@@ -393,7 +411,7 @@ def empty(
     dtype: DTypeSpec = "float32",
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Return an uninitialized array of ``shape`` and ``dtype``.
 
     Args:
@@ -402,7 +420,7 @@ def empty(
         out_sharding: Optional output sharding specification.
 
     Returns:
-        ArrayLikeSpec: Allocated zero-initialized array.
+        ndarray: Allocated zero-initialized array.
     """
     _ = out_sharding
     from zero_jax.numpy import empty as jnp_empty
@@ -410,28 +428,28 @@ def empty(
     return jnp_empty(shape, dtype=dtype)
 
 
-def empty_like(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def empty_like(x: ArrayLikeSpec) -> ndarray:
     """Return an uninitialized array with the same shape and dtype as ``x``.
 
     Args:
         x: Prototype array.
 
     Returns:
-        ArrayLikeSpec: Allocated array matching ``x``.
+        ndarray: Allocated array matching ``x``.
     """
     from zero_jax.numpy import empty_like as jnp_empty_like
 
     return jnp_empty_like(x)
 
 
-def empty_ref_like(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def empty_ref_like(x: ArrayLikeSpec) -> ndarray:
     """Return an uninitialized memory reference matching ``x``.
 
     Args:
         x: Prototype array or descriptor.
 
     Returns:
-        ArrayLikeSpec: Allocated buffer matching ``x``.
+        ndarray: Allocated buffer matching ``x``.
     """
     return empty_like(x)
 
@@ -463,7 +481,7 @@ def enable_poison_buffers(new_val: bool = True) -> Iterator[bool]:
 
 
 def estimate_cost(
-    fun: VariadicCallable[PyTree],
+    fun: Callable[P, R],
     *args: PyTree,
     **kwargs: PyTree,
 ) -> CostEstimate:
@@ -493,8 +511,9 @@ def get_global(what: ConfigValue) -> ConfigValue:
     return what
 
 
+@typing.overload
 def kernel(
-    body: VariadicCallable[PyTree] | None = None,
+    body: None = None,
     out_type: ConfigValue = (),
     *,
     mesh: ConfigValue = None,
@@ -505,7 +524,72 @@ def kernel(
     debug: bool = False,
     name: str | None = None,
     metadata: dict[str, str] | None = None,
-) -> VariadicCallable[PyTree]:
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Overload for parameterized :func:`kernel` decorator usage.
+
+    Args:
+        body: ``None`` when used with keyword arguments.
+        out_type: Output shape/dtype specification.
+        mesh: Target Pallas mesh or sequence of meshes.
+        scratch_types: Scratch buffer type specifications.
+        compiler_params: Optional backend compiler parameters.
+        interpret: Whether to execute in CPU interpret mode.
+        cost_estimate: Optional cost estimate metadata.
+        debug: Whether to print debug IR.
+        name: Optional kernel name.
+        metadata: Optional key-value metadata dictionary.
+
+    Returns:
+        Callable[[Callable[P, R]], Callable[P, R]]: Decorator preserving the kernel callable type.
+    """
+
+
+@typing.overload
+def kernel(
+    body: Callable[P, R],
+    out_type: ConfigValue = (),
+    *,
+    mesh: ConfigValue = None,
+    scratch_types: Sequence[ConfigValue] = (),
+    compiler_params: CompilerParams | None = None,
+    interpret: bool = False,
+    cost_estimate: CostEstimate | None = None,
+    debug: bool = False,
+    name: str | None = None,
+    metadata: dict[str, str] | None = None,
+) -> Callable[P, R]:
+    """Overload for direct :func:`kernel` wrapping of ``body``.
+
+    Args:
+        body: Kernel body function.
+        out_type: Output shape/dtype specification.
+        mesh: Target Pallas mesh or sequence of meshes.
+        scratch_types: Scratch buffer type specifications.
+        compiler_params: Optional backend compiler parameters.
+        interpret: Whether to execute in CPU interpret mode.
+        cost_estimate: Optional cost estimate metadata.
+        debug: Whether to print debug IR.
+        name: Optional kernel name.
+        metadata: Optional key-value metadata dictionary.
+
+    Returns:
+        Callable[P, R]: Wrapped kernel callable.
+    """
+
+
+def kernel(
+    body: Callable[P, R] | None = None,
+    out_type: ConfigValue = (),
+    *,
+    mesh: ConfigValue = None,
+    scratch_types: Sequence[ConfigValue] = (),
+    compiler_params: CompilerParams | None = None,
+    interpret: bool = False,
+    cost_estimate: CostEstimate | None = None,
+    debug: bool = False,
+    name: str | None = None,
+    metadata: dict[str, str] | None = None,
+) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorate or wrap a Pallas kernel body for execution over a hardware mesh.
 
     Args:
@@ -521,19 +605,19 @@ def kernel(
         metadata: Optional key-value metadata dictionary.
 
     Returns:
-        VariadicCallable[PyTree]: Wrapped kernel callable.
+        Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]: Wrapped kernel callable.
     """
     _ = (out_type, mesh, scratch_types, compiler_params, interpret, cost_estimate, debug, name, metadata)
     if body is None:
 
-        def _decorator(fn: VariadicCallable[PyTree]) -> VariadicCallable[PyTree]:
+        def _decorator(fn: Callable[P, R]) -> Callable[P, R]:
             """Wrap ``fn`` as a Pallas kernel.
 
             Args:
                 fn: Kernel function.
 
             Returns:
-                VariadicCallable[PyTree]: Wrapped function.
+                Callable[P, R]: Wrapped function.
             """
             return fn
 
@@ -548,7 +632,7 @@ def loop(
     step: int = 1,
     init_carry: PyTree = None,
     unroll: int | bool | None = None,
-) -> Callable[[VariadicCallable[PyTree]], PyTree]:
+) -> Callable[[Callable[P, R]], PyTree]:
     """Return a decorator executing a loop body from ``lower`` to ``upper``.
 
     Args:
@@ -559,11 +643,11 @@ def loop(
         unroll: Optional loop unroll factor.
 
     Returns:
-        Callable[[VariadicCallable[PyTree]], PyTree]: Decorator executing the loop.
+        Callable[[Callable[P, R]], PyTree]: Decorator executing the loop.
     """
     _ = unroll
 
-    def _runner(body: VariadicCallable[PyTree]) -> PyTree:
+    def _runner(body: Callable[P, R]) -> PyTree:
         """Run ``body`` across the loop range.
 
         Args:
@@ -572,16 +656,16 @@ def loop(
         Returns:
             PyTree: Final carry value or ``None``.
         """
-        carry = init_carry
+        carry: PyTree = init_carry
         for i in range(int(lower), int(upper), int(step)):
-            carry = body(i) if init_carry is None else body(i, carry)
+            carry = call_pytree_target(body, (i,)) if init_carry is None else call_pytree_target(body, (i, carry))
         return carry
 
     return _runner
 
 
 def lower_as_mlir(
-    f: VariadicCallable[PyTree],
+    f: Callable[P, R],
     *args: PyTree,
     dynamic_shapes: bool = False,
     device: ConfigValue = None,
@@ -607,7 +691,7 @@ def lower_as_mlir(
     return "module @pallas_kernel {}"
 
 
-def multiple_of(x: ArrayLikeSpec, values: Sequence[int] | int) -> ArrayLikeSpec:
+def multiple_of(x: T, values: Sequence[int] | int) -> T:
     """Annotate ``x`` as a static multiple of ``values`` for compiler alignment hints.
 
     Args:
@@ -615,7 +699,7 @@ def multiple_of(x: ArrayLikeSpec, values: Sequence[int] | int) -> ArrayLikeSpec:
         values: Alignment divisor or per-dimension divisors.
 
     Returns:
-        ArrayLikeSpec: The unmodified input ``x``.
+        T: The unmodified input ``x``.
     """
     _ = values
     return x
@@ -653,7 +737,33 @@ def num_programs(axis: int) -> int:
     return 1
 
 
-def pad_ref(ref: MemoryRef | ArrayLikeSpec, shape: tuple[int, ...]) -> MemoryRef | ArrayLikeSpec:
+@typing.overload
+def pad_ref(ref: MemoryRef, shape: tuple[int, ...]) -> MemoryRef:
+    """Overload for :func:`pad_ref` on a :class:`MemoryRef`.
+
+    Args:
+        ref: Input memory reference.
+        shape: Target padded shape tuple.
+
+    Returns:
+        MemoryRef: Padded memory reference.
+    """
+
+
+@typing.overload
+def pad_ref(ref: ArrayLikeSpec, shape: tuple[int, ...]) -> ndarray:
+    """Overload for :func:`pad_ref` on an array buffer.
+
+    Args:
+        ref: Input array buffer.
+        shape: Target padded shape tuple.
+
+    Returns:
+        ndarray: Padded array buffer.
+    """
+
+
+def pad_ref(ref: MemoryRef | ArrayLikeSpec, shape: tuple[int, ...]) -> MemoryRef | ndarray:
     """Translate ``ref`` to a zero-padded reference of ``shape`` for out-of-bounds reads.
 
     Args:
@@ -661,25 +771,148 @@ def pad_ref(ref: MemoryRef | ArrayLikeSpec, shape: tuple[int, ...]) -> MemoryRef
         shape: Target padded shape tuple.
 
     Returns:
-        MemoryRef | ArrayLikeSpec: Padded memory reference or array buffer.
+        MemoryRef | ndarray: Padded memory reference or array buffer.
     """
     if isinstance(ref, MemoryRef):
         return MemoryRef(inner_aval=tuple(shape), memory_space=ref.memory_space)
     from zero_jax.numpy import asarray, pad
 
     arr = asarray(ref)
-    pad_widths = [(0, max(0, int(target) - int(cur))) for cur, target in zip(arr.shape, shape)]
+    pad_widths = [(0, max(0, int(target) - (cur if isinstance(cur, int) else int(str(cur))))) for cur, target in zip(arr.shape, shape)]
     return pad(arr, pad_widths)
 
 
+@typing.overload
 def pallas_call(
-    kernel: VariadicCallable[PyTree],
+    kernel: Callable[P, R],
+    out_shape: ArrayProtocol,
+    *,
+    grid_spec: GridSpec | None = None,
+    grid: Sequence[int] = (),
+    in_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    out_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    scratch_shapes: Sequence[ConfigValue] = (),
+    input_output_aliases: Mapping[int, int] | None = None,
+    debug: bool = False,
+    interpret: bool = False,
+    name: str | None = None,
+    compiler_params: CompilerParams | None = None,
+    cost_estimate: CostEstimate | None = None,
+    metadata: dict[str, str] | None = None,
+) -> VariadicCallable[ndarray]:
+    """Overload for :func:`pallas_call` with a single array ``out_shape`` specification.
+
+    Args:
+        kernel: Kernel function taking input and output buffer references.
+        out_shape: Single array shape/dtype specification.
+        grid_spec: Optional :class:`GridSpec` instance.
+        grid: Grid dimension tuple.
+        in_specs: Input :class:`BlockSpec` specification.
+        out_specs: Output :class:`BlockSpec` specification.
+        scratch_shapes: Scratch buffer shape specifications.
+        input_output_aliases: Optional mapping from input index to output index.
+        debug: Whether to print debug diagnostics.
+        interpret: Whether to execute in CPU interpret mode.
+        name: Optional kernel call name.
+        compiler_params: Optional backend compiler parameters.
+        cost_estimate: Optional performance cost estimate.
+        metadata: Optional metadata dictionary.
+
+    Returns:
+        VariadicCallable[ndarray]: Callable returning a single ``ndarray``.
+    """
+
+
+@typing.overload
+def pallas_call(
+    kernel: Callable[P, R],
+    out_shape: tuple[PyTree, ...],
+    *,
+    grid_spec: GridSpec | None = None,
+    grid: Sequence[int] = (),
+    in_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    out_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    scratch_shapes: Sequence[ConfigValue] = (),
+    input_output_aliases: Mapping[int, int] | None = None,
+    debug: bool = False,
+    interpret: bool = False,
+    name: str | None = None,
+    compiler_params: CompilerParams | None = None,
+    cost_estimate: CostEstimate | None = None,
+    metadata: dict[str, str] | None = None,
+) -> VariadicCallable[tuple[ndarray, ...]]:
+    """Overload for :func:`pallas_call` with a tuple ``out_shape`` specification.
+
+    Args:
+        kernel: Kernel function taking input and output buffer references.
+        out_shape: Tuple of output shape/dtype specifications.
+        grid_spec: Optional :class:`GridSpec` instance.
+        grid: Grid dimension tuple.
+        in_specs: Input :class:`BlockSpec` specification.
+        out_specs: Output :class:`BlockSpec` specification.
+        scratch_shapes: Scratch buffer shape specifications.
+        input_output_aliases: Optional mapping from input index to output index.
+        debug: Whether to print debug diagnostics.
+        interpret: Whether to execute in CPU interpret mode.
+        name: Optional kernel call name.
+        compiler_params: Optional backend compiler parameters.
+        cost_estimate: Optional performance cost estimate.
+        metadata: Optional metadata dictionary.
+
+    Returns:
+        VariadicCallable[tuple[ndarray, ...]]: Callable returning a tuple of output arrays.
+    """
+
+
+@typing.overload
+def pallas_call(
+    kernel: Callable[P, R],
     out_shape: PyTree,
     *,
     grid_spec: GridSpec | None = None,
     grid: Sequence[int] = (),
-    in_specs: ConfigValue = None,
-    out_specs: ConfigValue = None,
+    in_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    out_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    scratch_shapes: Sequence[ConfigValue] = (),
+    input_output_aliases: Mapping[int, int] | None = None,
+    debug: bool = False,
+    interpret: bool = False,
+    name: str | None = None,
+    compiler_params: CompilerParams | None = None,
+    cost_estimate: CostEstimate | None = None,
+    metadata: dict[str, str] | None = None,
+) -> VariadicCallable[PyTree]:
+    """General overload for :func:`pallas_call` with arbitrary PyTree ``out_shape``.
+
+    Args:
+        kernel: Kernel function taking input and output buffer references.
+        out_shape: Output shape/dtype PyTree specification.
+        grid_spec: Optional :class:`GridSpec` instance.
+        grid: Grid dimension tuple.
+        in_specs: Input :class:`BlockSpec` specification.
+        out_specs: Output :class:`BlockSpec` specification.
+        scratch_shapes: Scratch buffer shape specifications.
+        input_output_aliases: Optional mapping from input index to output index.
+        debug: Whether to print debug diagnostics.
+        interpret: Whether to execute in CPU interpret mode.
+        name: Optional kernel call name.
+        compiler_params: Optional backend compiler parameters.
+        cost_estimate: Optional performance cost estimate.
+        metadata: Optional metadata dictionary.
+
+    Returns:
+        VariadicCallable[PyTree]: Callable executing the Pallas kernel.
+    """
+
+
+def pallas_call(
+    kernel: Callable[P, R],
+    out_shape: PyTree,
+    *,
+    grid_spec: GridSpec | None = None,
+    grid: Sequence[int] = (),
+    in_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
+    out_specs: ConfigValue | BlockSpec | Sequence[BlockSpec] = None,
     scratch_shapes: Sequence[ConfigValue] = (),
     input_output_aliases: Mapping[int, int] | None = None,
     debug: bool = False,
@@ -731,12 +964,10 @@ def pallas_call(
             out_shape,
         )
         if isinstance(out_bufs, tuple):
-            kernel(*args, *out_bufs)
+            call_pytree_target(kernel, (*args, *out_bufs))
         else:
-            kernel(*args, out_bufs)
+            call_pytree_target(kernel, (*args, out_bufs))
         return out_bufs
-
-    from zero_jax._types import ArrayProtocol
 
     return _invoker
 
@@ -768,11 +999,11 @@ def program_id(axis: int) -> int:
 
 
 def run_scoped(
-    f: VariadicCallable[PyTree],
+    f: Callable[P, R],
     *types: ConfigValue,
     collective_axes: Hashable | tuple[Hashable, ...] = (),
     **kw_types: ConfigValue,
-) -> PyTree:
+) -> R:
     """Call ``f`` with freshly allocated scoped scratch buffers.
 
     Args:
@@ -782,32 +1013,32 @@ def run_scoped(
         **kw_types: Keyword scratch type specifications.
 
     Returns:
-        PyTree: Return value of ``f(*types, **kw_types)``.
+        R: Return value of ``f(*types, **kw_types)``.
     """
     _ = collective_axes
-    return f(*types, **kw_types)
+    return invoke_pytree_callable(f, types, kw_types)
 
 
-def run_state(f: VariadicCallable[PyTree]) -> VariadicCallable[PyTree]:
+def run_state(f: Callable[P, R]) -> Callable[[_StateT], _StateT]:
     """Wrap a stateful function ``f`` so that it operates on state references and returns final values.
 
     Args:
         f: Function mutating state references.
 
     Returns:
-        VariadicCallable[PyTree]: Wrapped pure function returning updated state.
+        Callable[[_StateT], _StateT]: Wrapped pure function returning updated state.
     """
 
-    def _wrapped(init_state: PyTree) -> PyTree:
+    def _wrapped(init_state: _StateT) -> _StateT:
         """Execute ``f`` with ``init_state`` and return ``init_state``.
 
         Args:
             init_state: Initial state PyTree.
 
         Returns:
-            PyTree: Resulting state PyTree.
+            _StateT: Resulting state PyTree.
         """
-        f(init_state)
+        call_pytree_target(f, (init_state,))
         return init_state
 
     return _wrapped
@@ -896,24 +1127,24 @@ def strides_from_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(reversed(strides))
 
 
-def when(condition: bool) -> Callable[[VariadicCallable[PyTree]], PyTree]:
+def when(condition: bool) -> Callable[[Callable[[], R]], R | None]:
     """Return a decorator that executes the decorated function only when ``condition`` is True.
 
     Args:
         condition: Predicate boolean or scalar condition.
 
     Returns:
-        Callable[[VariadicCallable[PyTree]], PyTree]: Conditional execution decorator.
+        Callable[[Callable[[], R]], R | None]: Conditional execution decorator.
     """
 
-    def _decorator(fn: VariadicCallable[PyTree]) -> PyTree:
+    def _decorator(fn: Callable[[], R]) -> R | None:
         """Execute ``fn()`` if ``condition`` is True.
 
         Args:
             fn: Zero-argument callable.
 
         Returns:
-            PyTree: Result of ``fn()`` when ``condition`` is True, else ``None``.
+            R | None: Result of ``fn()`` when ``condition`` is True, else ``None``.
         """
         if condition:
             return fn()
@@ -926,7 +1157,7 @@ def with_scoped(
     *types: ConfigValue,
     collective_axes: Hashable | tuple[Hashable, ...] = (),
     **kw_types: ConfigValue,
-) -> Callable[[VariadicCallable[PyTree]], VariadicCallable[PyTree]]:
+) -> Callable[[Callable[P, R]], VariadicCallable[R]]:
     """Return a decorator binding scoped scratch buffers to a function.
 
     Args:
@@ -935,21 +1166,21 @@ def with_scoped(
         **kw_types: Keyword scratch buffer descriptors.
 
     Returns:
-        Callable[[VariadicCallable[PyTree]], VariadicCallable[PyTree]]: Decorator wrapping the target function.
+        Callable[[Callable[P, R]], VariadicCallable[R]]: Decorator wrapping the target function.
     """
     _ = collective_axes
 
-    def _decorator(f: VariadicCallable[PyTree]) -> VariadicCallable[PyTree]:
+    def _decorator(f: Callable[P, R]) -> VariadicCallable[R]:
         """Bind ``types`` and ``kw_types`` to ``f``.
 
         Args:
             f: Target function.
 
         Returns:
-            VariadicCallable[PyTree]: Wrapped zero-argument callable invoking ``f``.
+            VariadicCallable[R]: Wrapped callable invoking ``f``.
         """
 
-        def _wrapped(*args: PyTree, **kwargs: PyTree) -> PyTree:
+        def _wrapped(*args: PyTree, **kwargs: PyTree) -> R:
             """Invoke ``f`` with user and scoped arguments.
 
             Args:
@@ -957,9 +1188,10 @@ def with_scoped(
                 **kwargs: User keyword arguments.
 
             Returns:
-                PyTree: Result of ``f``.
+                R: Result of ``f``.
             """
-            return f(*args, *types, **kwargs, **kw_types)
+            merged_kw: dict[str, PyTree] = {**kwargs, **kw_types}
+            return invoke_pytree_callable(f, (*args, *types), merged_kw)
 
         return _wrapped
 

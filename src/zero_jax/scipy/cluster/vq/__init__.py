@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import argmin, asarray, float32, sqrt
 from zero_jax.numpy.lax_numpy import min as _min
 from zero_jax.numpy.lax_numpy import sum as _sum
 
 
-def vq(obs: ArrayLikeSpec, code_book: ArrayLikeSpec, check_finite: bool = True) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+def vq(obs: ArrayLikeSpec, code_book: ArrayLikeSpec, check_finite: bool = True) -> tuple[ndarray, ndarray]:
     """Assign observations to codes from a code book and return Euclidean distances.
 
     Args:

@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import ParamSpec, TypeVar
 
-from zero_jax._types import PyTree, VariadicCallable
+from zero_jax._types import ComparableProtocol, P, PyTree, R, call_pytree_target, invoke_pytree_callable
 from zero_jax.api.ad import CustomVJPWrapper
 from zero_jax.api.ad import custom_gradient as _api_custom_gradient
 from zero_jax.api.misc import closure_convert as _api_closure_convert
 from zero_jax.lax.mock_p import MockPrimitive
+from zero_jax.numpy.lax_numpy import ndarray
+
+_P2 = ParamSpec("_P2")
+_R2 = TypeVar("_R2")
 
 
 class CustomVJPPrimal:
@@ -39,9 +44,9 @@ class SymbolicZero:
 
 
 def closure_convert(
-    fun: VariadicCallable[PyTree],
+    fun: Callable[P, R],
     *example_args: PyTree,
-) -> tuple[VariadicCallable[PyTree], list[PyTree]]:
+) -> tuple[Callable[P, R], list[PyTree]]:
     """Closure conversion utility, for use with higher-order custom derivatives.
 
     Args:
@@ -49,12 +54,12 @@ def closure_convert(
         *example_args: Example positional arguments passed to ``fun``.
 
     Returns:
-        tuple[VariadicCallable[PyTree], list[PyTree]]: ``(converted_fun, residual_args)``.
+        tuple[Callable[P, R], list[PyTree]]: ``(converted_fun, residual_args)``.
     """
     return _api_closure_convert(fun, *example_args)
 
 
-def custom_gradient(fun: VariadicCallable[PyTree]) -> CustomVJPWrapper:
+def custom_gradient(fun: Callable[P, PyTree]) -> CustomVJPWrapper[P, ndarray]:
     """Convenience function for defining custom VJP rules (aka custom gradients).
 
     Args:
@@ -71,7 +76,7 @@ class custom_jvp:
 
     def __init__(
         self,
-        fun: VariadicCallable[PyTree] | None = None,
+        fun: Callable[P, R] | ComparableProtocol | None = None,
         nondiff_argnums: tuple[int, ...] = (),
     ) -> None:
         """Initialize ``custom_jvp``.
@@ -80,15 +85,15 @@ class custom_jvp:
             fun: Target primal function to wrap.
             nondiff_argnums: Tuple of non-differentiable argument indices.
         """
-        self.fun: VariadicCallable[PyTree] | None = fun
+        self.fun: ComparableProtocol | None = fun
         self.nondiff_argnums: tuple[int, ...] = tuple(nondiff_argnums)
-        self.jvp: VariadicCallable[PyTree] | None = None
+        self.jvp: ComparableProtocol | None = None
 
     def defjvp(
         self,
-        jvp_rule: VariadicCallable[PyTree],
+        jvp_rule: Callable[P, R],
         symbolic_zeros: bool = False,
-    ) -> VariadicCallable[PyTree]:
+    ) -> Callable[P, R]:
         """Define a custom JVP rule for this function.
 
         Args:
@@ -96,7 +101,7 @@ class custom_jvp:
             symbolic_zeros: Whether symbolic zeros are passed.
 
         Returns:
-            VariadicCallable[PyTree]: Registered ``jvp_rule``.
+            Callable[P, R]: Registered ``jvp_rule``.
         """
         _ = symbolic_zeros
         self.jvp = jvp_rule
@@ -113,7 +118,7 @@ class custom_jvp:
             PyTree: Function output.
         """
         if self.fun is not None:
-            return self.fun(*call_args, **call_kwargs)
+            return call_pytree_target(self.fun, call_args, call_kwargs)
         return None
 
 
@@ -146,7 +151,7 @@ class custom_vjp:
 
     def __init__(
         self,
-        fun: VariadicCallable[PyTree] | None = None,
+        fun: Callable[P, R] | ComparableProtocol | None = None,
         nondiff_argnums: tuple[int, ...] = (),
     ) -> None:
         """Initialize ``custom_vjp``.
@@ -155,15 +160,15 @@ class custom_vjp:
             fun: Target primal function to wrap.
             nondiff_argnums: Tuple of non-differentiable argument indices.
         """
-        self.fun: VariadicCallable[PyTree] | None = fun
+        self.fun: ComparableProtocol | None = fun
         self.nondiff_argnums: tuple[int, ...] = tuple(nondiff_argnums)
-        self.fwd: VariadicCallable[PyTree] | None = None
-        self.bwd: VariadicCallable[PyTree] | None = None
+        self.fwd: ComparableProtocol | None = None
+        self.bwd: ComparableProtocol | None = None
 
     def defvjp(
         self,
-        fwd: VariadicCallable[PyTree],
-        bwd: VariadicCallable[PyTree],
+        fwd: Callable[P, R],
+        bwd: Callable[_P2, _R2],
         symbolic_zeros: bool = False,
     ) -> None:
         """Define custom forward and backward VJP rules.
@@ -188,7 +193,7 @@ class custom_vjp:
             PyTree: Function output.
         """
         if self.fun is not None:
-            return self.fun(*call_args, **call_kwargs)
+            return call_pytree_target(self.fun, call_args, call_kwargs)
         return None
 
 
@@ -231,11 +236,11 @@ def custom_vjp_primal_tree_values(tree: PyTree) -> PyTree:
 
 
 def linear_call(
-    fun: VariadicCallable[PyTree],
-    fun_transpose: VariadicCallable[PyTree],
+    fun: Callable[P, R],
+    fun_transpose: Callable[_P2, _R2],
     *args: PyTree,
     **kwargs: PyTree,
-) -> PyTree:
+) -> R:
     """Call a linear function ``fun``, with a custom implementation ``fun_transpose`` for its transpose.
 
     Args:
@@ -245,10 +250,10 @@ def linear_call(
         **kwargs: Keyword arguments to ``fun``.
 
     Returns:
-        PyTree: Result of invoking ``fun(*args, **kwargs)``.
+        R: Result of invoking ``fun(*args, **kwargs)``.
     """
     _ = fun_transpose
-    return fun(*args, **kwargs)
+    return invoke_pytree_callable(fun, args, kwargs)
 
 
 __all__ = [

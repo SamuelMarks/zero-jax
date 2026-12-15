@@ -8,7 +8,9 @@ import ml_switcheroo_compiler
 
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ConfigValue
-from zero_jax.numpy.lax_numpy import ndarray as Array
+from zero_jax.numpy.lax_numpy import ndarray as _ndarray
+
+Array = _ndarray
 
 from . import linalg
 from .control_flow import *

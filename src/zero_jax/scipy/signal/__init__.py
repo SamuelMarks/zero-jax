@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ArrayLikeSpec, PrecisionType
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.fft import irfft, rfft, rfftfreq
 from zero_jax.numpy.lax_numpy import (
     _to_tensor,
@@ -27,7 +28,7 @@ def convolve(
     mode: str = "full",
     method: str = "auto",
     precision: PrecisionType = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Convolve two N-dimensional arrays.
 
     Args:
@@ -51,7 +52,7 @@ def convolve2d(
     boundary: str = "fill",
     fillvalue: float = 0.0,
     precision: PrecisionType = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Convolve two 2-dimensional arrays.
 
     Args:
@@ -68,8 +69,10 @@ def convolve2d(
     _ = (mode, boundary, fillvalue, precision)
     arr1 = asarray(in1, dtype=float32)
     arr2 = asarray(in2, dtype=float32)
-    h1, w1 = arr1.shape[0], arr1.shape[1]
-    h2, w2 = arr2.shape[0], arr2.shape[1]
+    h1 = arr1.shape[0] if isinstance(arr1.shape[0], int) else int(str(arr1.shape[0]))
+    w1 = arr1.shape[1] if isinstance(arr1.shape[1], int) else int(str(arr1.shape[1]))
+    h2 = arr2.shape[0] if isinstance(arr2.shape[0], int) else int(str(arr2.shape[0]))
+    w2 = arr2.shape[1] if isinstance(arr2.shape[1], int) else int(str(arr2.shape[1]))
     out = zeros((h1 + h2 - 1, w1 + w2 - 1), dtype=float32)
     for i in range(h2):
         for j in range(w2):
@@ -83,7 +86,7 @@ def correlate(
     mode: str = "full",
     method: str = "auto",
     precision: PrecisionType = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Cross-correlate two N-dimensional arrays.
 
     Args:
@@ -107,7 +110,7 @@ def correlate2d(
     boundary: str = "fill",
     fillvalue: float = 0.0,
     precision: PrecisionType = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Cross-correlate two 2-dimensional arrays.
 
     Args:
@@ -139,7 +142,7 @@ def csd(
     scaling: str = "density",
     axis: int = -1,
     average: str = "mean",
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[ndarray, ndarray]:
     """Estimate cross power spectral density (CSD) using Welch's method.
 
     Args:
@@ -169,7 +172,7 @@ def detrend(
     type: str = "linear",
     bp: int | Sequence[int] = 0,
     overwrite_data: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Remove linear or constant trend along ``axis`` from ``data``.
 
     Args:
@@ -200,7 +203,7 @@ def fftconvolve(
     in2: ArrayLikeSpec,
     mode: str = "full",
     axes: int | Sequence[int] | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Convolve two N-dimensional arrays using Fast Fourier Transform (FFT).
 
     Args:
@@ -230,7 +233,7 @@ def istft(
     boundary: bool = True,
     time_axis: int = -1,
     freq_axis: int = -2,
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[ndarray, ndarray]:
     """Perform the inverse short-time Fourier transform (ISTFT).
 
     Args:
@@ -267,7 +270,7 @@ def stft(
     boundary: str | None = "zeros",
     padded: bool = True,
     axis: int = -1,
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[ndarray, ndarray, ndarray]:
     """Compute the short-time Fourier transform (STFT).
 
     Args:
@@ -288,7 +291,7 @@ def stft(
     """
     _ = (fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis)
     arr = asarray(x, dtype=float32)
-    n = int(arr.shape[-1])
+    n = arr.shape[-1] if isinstance(arr.shape[-1], int) else int(str(arr.shape[-1]))
     freqs = rfftfreq(n)
     times = arange(0, 1, dtype=float32)
     spec = rfft(arr)[..., :, None]
@@ -307,7 +310,7 @@ def welch(
     scaling: str = "density",
     axis: int = -1,
     average: str = "mean",
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[ndarray, ndarray]:
     """Estimate power spectral density (PSD) using Welch's method.
 
     Args:
@@ -328,7 +331,7 @@ def welch(
     """
     _ = (fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average)
     arr = asarray(x, dtype=float32)
-    n = int(arr.shape[-1])
+    n = arr.shape[-1] if isinstance(arr.shape[-1], int) else int(str(arr.shape[-1]))
     freqs = rfftfreq(n)
     spec = _abs(rfft(arr))
     psd = (spec * spec) / float(max(n, 1))

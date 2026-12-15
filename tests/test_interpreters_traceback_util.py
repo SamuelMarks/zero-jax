@@ -22,8 +22,8 @@ def test_SimplifiedTraceback() -> None:
 
 def test_TypeVar() -> None:
     """Test TypeVar."""
-    t_var = mod.TypeVar("T")
-    assert t_var.__name__ == "T"
+    T = mod.TypeVar("T")
+    assert T.__name__ == "T"
 
 
 def test_UnfilteredStackTrace() -> None:

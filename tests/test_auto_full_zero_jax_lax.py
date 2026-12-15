@@ -562,7 +562,7 @@ def test_dynamic_update_slice_in_dim() -> None:
 def test_eq() -> None:
     """Test eq."""
     res = mod.eq(jnp.array([0.5, 1.5]), jnp.array([0.5, 2.5]))
-    assert list(res.to_backend_array()) == [True, False]
+    assert res.tolist() == [True, False]
 
 
 def test_erf() -> None:
@@ -649,13 +649,13 @@ def test_gather() -> None:
 def test_ge() -> None:
     """Test ge."""
     res = mod.ge(jnp.array([1.5, 0.5]), jnp.array([0.5, 1.5]))
-    assert list(res.to_backend_array()) == [True, False]
+    assert res.tolist() == [True, False]
 
 
 def test_gt() -> None:
     """Test gt."""
     res = mod.gt(jnp.array([1.5, 0.5]), jnp.array([0.5, 1.5]))
-    assert list(res.to_backend_array()) == [True, False]
+    assert res.tolist() == [True, False]
 
 
 def test_igamma() -> None:
@@ -718,13 +718,13 @@ def test_iota() -> None:
 def test_is_finite() -> None:
     """Test is_finite."""
     res = mod.is_finite(jnp.array([0.5, 1.5]))
-    assert list(res.to_backend_array()) == [True, True]
+    assert res.tolist() == [True, True]
 
 
 def test_le() -> None:
     """Test le."""
     res = mod.le(jnp.array([0.5, 1.5]), jnp.array([0.5, 0.5]))
-    assert list(res.to_backend_array()) == [True, False]
+    assert res.tolist() == [True, False]
 
 
 def test_lgamma() -> None:
@@ -754,7 +754,7 @@ def test_logistic() -> None:
 def test_lt() -> None:
     """Test lt."""
     res = mod.lt(jnp.array([0.5, 1.5]), jnp.array([1.5, 0.5]))
-    assert list(res.to_backend_array()) == [True, False]
+    assert res.tolist() == [True, False]
 
 
 def test_map() -> None:
@@ -785,7 +785,7 @@ def test_mul() -> None:
 def test_ne() -> None:
     """Test ne."""
     res = mod.ne(jnp.array([0.5, 1.5]), jnp.array([0.5, 2.5]))
-    assert list(res.to_backend_array()) == [False, True]
+    assert res.tolist() == [False, True]
 
 
 def test_neg() -> None:
@@ -946,8 +946,8 @@ def test_reduce_precision() -> None:
 
 def test_reduce_window() -> None:
     """Test reduce_window."""
-    with pytest.raises(TypeError):
-        mod.reduce_window(jnp.array([1.0, 2.0]), 0.0, mod.add, (1,), (1,), "VALID")
+    res = mod.reduce_window(jnp.array([1.0, 2.0]), 0.0, mod.add, (1,), (1,), "VALID")
+    assert_allclose(res, [1.0, 2.0])
 
 
 def test_reduce_window_shape_tuple() -> None:
@@ -1002,7 +1002,20 @@ def test_rsqrt() -> None:
 
 def test_scan() -> None:
     """Test scan."""
-    carry, ys = mod.scan(lambda c, x: (c + x, c + x), jnp.array(0.0), jnp.array([1.0, 2.0]))
+
+    def _scan_add(c: jnp.ndarray, x: jnp.ndarray) -> tuple[jnp.ndarray, jnp.ndarray]:
+        """Accumulate ``c + x`` as both carry and output.
+
+        Args:
+            c: Running carry array.
+            x: Current step array.
+
+        Returns:
+            tuple[jnp.ndarray, jnp.ndarray]: ``(c + x, c + x)``.
+        """
+        return (c + x, c + x)
+
+    carry, ys = mod.scan(_scan_add, jnp.array(0.0), jnp.array([1.0, 2.0]))
     assert carry.item() == 3.0
     assert len(ys) == 2
 
@@ -1164,7 +1177,7 @@ def test_sub() -> None:
 def test_switch() -> None:
     """Test switch."""
     res = mod.switch(1, [lambda x: x + 1.0, lambda x: x + 2.0], jnp.array(3.0))
-    assert res.item() == 4.0
+    assert res.item() == 5.0
 
 
 def test_tan() -> None:

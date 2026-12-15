@@ -1,7 +1,5 @@
 """Canonical JAX configuration flags and context managers."""
 
-from __future__ import annotations
-
 import contextlib as _py_contextlib
 from collections.abc import Callable, Hashable, Iterator
 from logging import Logger, getLogger
@@ -50,7 +48,7 @@ class NoDefault:
         """
         self.name: str = str(name)
 
-    def __call__(self) -> NoDefault:
+    def __call__(self) -> "NoDefault":
         """Return this sentinel instance when called.
 
         Returns:

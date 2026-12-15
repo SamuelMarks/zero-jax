@@ -8,6 +8,7 @@ def test_to_dtype_coverage() -> None:
     import pytest
     from ml_switcheroo_compiler.core.dtype import DType
 
+    from zero_jax._types import call_pytree_target
     from zero_jax.nn.activation import _to_dtype as act_to_dtype
     from zero_jax.nn.initializers import _to_dtype as init_to_dtype
 
@@ -30,10 +31,10 @@ def test_to_dtype_coverage() -> None:
             """Test class ``Dummy2``."""
 
         with pytest.raises(ValueError):
-            to_dtype(Dummy2)
+            call_pytree_target(to_dtype, (Dummy2,))
 
         with pytest.raises(ValueError):
-            to_dtype(123)
+            call_pytree_target(to_dtype, (123,))
 
 
 def test_pytree_coverage() -> None:

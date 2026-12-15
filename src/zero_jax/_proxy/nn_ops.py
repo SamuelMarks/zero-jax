@@ -5,7 +5,9 @@ from __future__ import annotations
 import ml_switcheroo_compiler.ops as _original_ops
 from ml_switcheroo_compiler.core.tensor import Tensor
 
+from zero_jax._proxy import _pure_conv
 from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
+from zero_jax._proxy._canonical import c_mul, c_where
 from zero_jax._types import TensorOrScalar
 
 
@@ -21,15 +23,15 @@ def rrelu(x: Tensor, lower: float = 0.125, upper: float = 1.0 / 3.0) -> TensorOr
         TensorOrScalar: Activated tensor.
     """
     slope = (lower + upper) / 2.0
-    return bind_op("Where")(_original_ops.greater(x, 0.0), x, _original_ops.multiply(x, slope))
+    return c_where(_original_ops.greater(x, 0.0), x, c_mul(x, slope))
 
 
 approx_max_k = _original_ops.approx_max_k
 approx_min_k = _original_ops.approx_min_k
-conv_general_dilated = _original_ops.conv_general_dilated
-conv_general_dilated_local = _original_ops.conv_general_dilated_local
-conv_general_dilated_patches = _original_ops.conv_general_dilated_patches
-conv_with_general_padding = _original_ops.conv_with_general_padding
+conv_general_dilated = _pure_conv.conv_general_dilated
+conv_general_dilated_local = _pure_conv.conv_general_dilated_local
+conv_general_dilated_patches = _pure_conv.conv_general_dilated_patches
+conv_with_general_padding = _pure_conv.conv_with_general_padding
 reduce_window = _original_ops.reduce_window
 resize = _original_ops.resize
 segment_max = _original_ops.segment_max

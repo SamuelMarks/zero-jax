@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree, TensorOrScalar
 
 from . import config
 
 
-def AbstractedAxesSpec(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def AbstractedAxesSpec(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``AbstractedAxesSpec``.
 
     Args:
@@ -21,7 +21,7 @@ def AbstractedAxesSpec(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return ops.AbstractedAxesSpec(*args, **kwargs)
 
 
-def Const(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def Const(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``Const``.
 
     Args:
@@ -34,7 +34,7 @@ def Const(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.Const(*args, **kwargs)
 
 
-def ConstFoldRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ConstFoldRule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``ConstFoldRule``.
 
     Args:
@@ -47,7 +47,7 @@ def ConstFoldRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return ops.ConstFoldRule(*args, **kwargs)
 
 
-def DCERule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def DCERule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``DCERule``.
 
     Args:
@@ -60,7 +60,7 @@ def DCERule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.DCERule(*args, **kwargs)
 
 
-def ForwardingRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ForwardingRule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``ForwardingRule``.
 
     Args:
@@ -73,7 +73,7 @@ def ForwardingRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return ops.ForwardingRule(*args, **kwargs)
 
 
-def JaxprTracerRecipe(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def JaxprTracerRecipe(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``JaxprTracerRecipe``.
 
     Args:
@@ -86,7 +86,7 @@ def JaxprTracerRecipe(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return ops.JaxprTracerRecipe(*args, **kwargs)
 
 
-def ParamsUpdater(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ParamsUpdater(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``ParamsUpdater``.
 
     Args:
@@ -99,7 +99,7 @@ def ParamsUpdater(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return ops.ParamsUpdater(*args, **kwargs)
 
 
-def PartialEvalCustomRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def PartialEvalCustomRule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``PartialEvalCustomRule``.
 
     Args:
@@ -112,7 +112,7 @@ def PartialEvalCustomRule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     return ops.PartialEvalCustomRule(*args, **kwargs)
 
 
-def ResAvalUpdater(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ResAvalUpdater(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``ResAvalUpdater``.
 
     Args:
@@ -128,7 +128,7 @@ def ResAvalUpdater(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
 class AbstractedAxisName:
     """Frontend class for ``AbstractedAxisName``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -148,7 +148,7 @@ class AbstractedAxisName:
 class BoundedAxisSize:
     """Frontend class for ``BoundedAxisSize``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -168,7 +168,7 @@ class BoundedAxisSize:
 class ConstVar:
     """Frontend class for ``ConstVar``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -188,7 +188,7 @@ class ConstVar:
 class DebugInfo:
     """Frontend class for ``DebugInfo``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -208,7 +208,7 @@ class DebugInfo:
 class DynamicJaxprTracer:
     """Frontend class for ``DynamicJaxprTracer``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -228,7 +228,7 @@ class DynamicJaxprTracer:
 class FreeVar:
     """Frontend class for ``FreeVar``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -248,7 +248,7 @@ class FreeVar:
 class Jaxpr:
     """Frontend class for ``Jaxpr``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -268,7 +268,7 @@ class Jaxpr:
 class JaxprEqnRecipe:
     """Frontend class for ``JaxprEqnRecipe``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -288,7 +288,7 @@ class JaxprEqnRecipe:
 class JaxprStackFrame:
     """Frontend class for ``JaxprStackFrame``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -308,7 +308,7 @@ class JaxprStackFrame:
 class JaxprTrace:
     """Frontend class for ``JaxprTrace``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -328,7 +328,7 @@ class JaxprTrace:
 class JaxprTracer:
     """Frontend class for ``JaxprTracer``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -348,7 +348,7 @@ class JaxprTracer:
 class LambdaBinding:
     """Frontend class for ``LambdaBinding``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -368,7 +368,7 @@ class LambdaBinding:
 class PartialEvalCustomResult:
     """Frontend class for ``PartialEvalCustomResult``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -388,7 +388,7 @@ class PartialEvalCustomResult:
 class PartialVal:
     """Frontend class for ``PartialVal``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -408,7 +408,7 @@ class PartialVal:
 class TracerAsName:
     """Frontend class for ``TracerAsName``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -428,7 +428,7 @@ class TracerAsName:
 class TracerId:
     """Frontend class for ``TracerId``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -448,7 +448,7 @@ class TracerId:
 class Val:
     """Frontend class for ``Val``."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -469,7 +469,7 @@ class DynamicJaxprTrace(JaxprTrace):
     """Frontend class for ``DynamicJaxprTrace``."""
 
 
-def abstract_eval_fun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def abstract_eval_fun(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``abstract_eval_fun``.
 
     Args:
@@ -482,7 +482,7 @@ def abstract_eval_fun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return ops.abstract_eval_fun(*args, **kwargs)
 
 
-def arg_info_all(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def arg_info_all(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``arg_info_all``.
 
     Args:
@@ -495,7 +495,7 @@ def arg_info_all(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return ops.arg_info_all(*args, **kwargs)
 
 
-def call_padding_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_padding_rule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``call_padding_rule``.
 
     Args:
@@ -508,7 +508,7 @@ def call_padding_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return ops.call_padding_rule(*args, **kwargs)
 
 
-def call_partial_eval_custom_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_partial_eval_custom_rule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``call_partial_eval_custom_rule``.
 
     Args:
@@ -521,7 +521,7 @@ def call_partial_eval_custom_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     return ops.call_partial_eval_custom_rule(*args, **kwargs)
 
 
-def close_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def close_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``close_jaxpr``.
 
     Args:
@@ -534,7 +534,7 @@ def close_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.close_jaxpr(*args, **kwargs)
 
 
-def closed_call_partial_eval_custom_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def closed_call_partial_eval_custom_rule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``closed_call_partial_eval_custom_rule``.
 
     Args:
@@ -547,7 +547,7 @@ def closed_call_partial_eval_custom_rule(*args: ArrayLikeSpec, **kwargs: ArrayLi
     return ops.closed_call_partial_eval_custom_rule(*args, **kwargs)
 
 
-def convert_constvars_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def convert_constvars_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``convert_constvars_jaxpr``.
 
     Args:
@@ -560,7 +560,7 @@ def convert_constvars_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return ops.convert_constvars_jaxpr(*args, **kwargs)
 
 
-def convert_envvars_to_constvars(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def convert_envvars_to_constvars(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``convert_envvars_to_constvars``.
 
     Args:
@@ -573,7 +573,7 @@ def convert_envvars_to_constvars(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     return ops.convert_envvars_to_constvars(*args, **kwargs)
 
 
-def convert_invars_to_constvars(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def convert_invars_to_constvars(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``convert_invars_to_constvars``.
 
     Args:
@@ -586,7 +586,7 @@ def convert_invars_to_constvars(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -
     return ops.convert_invars_to_constvars(*args, **kwargs)
 
 
-def dce_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dce_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``dce_jaxpr``.
 
     Args:
@@ -599,7 +599,7 @@ def dce_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.dce_jaxpr(*args, **kwargs)
 
 
-def dce_jaxpr_call_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dce_jaxpr_call_rule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``dce_jaxpr_call_rule``.
 
     Args:
@@ -612,7 +612,7 @@ def dce_jaxpr_call_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return ops.dce_jaxpr_call_rule(*args, **kwargs)
 
 
-def dce_jaxpr_closed_call_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dce_jaxpr_closed_call_rule(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``dce_jaxpr_closed_call_rule``.
 
     Args:
@@ -625,7 +625,7 @@ def dce_jaxpr_closed_call_rule(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return ops.dce_jaxpr_closed_call_rule(*args, **kwargs)
 
 
-def dce_jaxpr_consts(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dce_jaxpr_consts(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``dce_jaxpr_consts``.
 
     Args:
@@ -638,7 +638,7 @@ def dce_jaxpr_consts(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return ops.dce_jaxpr_consts(*args, **kwargs)
 
 
-def debug_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def debug_info(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``debug_info``.
 
     Args:
@@ -651,7 +651,7 @@ def debug_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.debug_info(*args, **kwargs)
 
 
-def debug_info_final(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def debug_info_final(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``debug_info_final``.
 
     Args:
@@ -664,7 +664,7 @@ def debug_info_final(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return ops.debug_info_final(*args, **kwargs)
 
 
-def def_trivial_padding(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def def_trivial_padding(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``def_trivial_padding``.
 
     Args:
@@ -677,7 +677,7 @@ def def_trivial_padding(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return ops.def_trivial_padding(*args, **kwargs)
 
 
-def extend_jaxpr_stack(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def extend_jaxpr_stack(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``extend_jaxpr_stack``.
 
     Args:
@@ -690,7 +690,7 @@ def extend_jaxpr_stack(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return ops.extend_jaxpr_stack(*args, **kwargs)
 
 
-def infer_lambda_input_type(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def infer_lambda_input_type(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``infer_lambda_input_type``.
 
     Args:
@@ -703,7 +703,7 @@ def infer_lambda_input_type(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return ops.infer_lambda_input_type(*args, **kwargs)
 
 
-def instantiate_const_at(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def instantiate_const_at(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``instantiate_const_at``.
 
     Args:
@@ -716,7 +716,7 @@ def instantiate_const_at(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return ops.instantiate_const_at(*args, **kwargs)
 
 
-def make_jaxpr_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_jaxpr_effects(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``make_jaxpr_effects``.
 
     Args:
@@ -729,7 +729,7 @@ def make_jaxpr_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return ops.make_jaxpr_effects(*args, **kwargs)
 
 
-def move_binders_to_back(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def move_binders_to_back(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``move_binders_to_back``.
 
     Args:
@@ -742,7 +742,7 @@ def move_binders_to_back(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return ops.move_binders_to_back(*args, **kwargs)
 
 
-def move_binders_to_front(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def move_binders_to_front(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``move_binders_to_front``.
 
     Args:
@@ -755,7 +755,7 @@ def move_binders_to_front(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     return ops.move_binders_to_front(*args, **kwargs)
 
 
-def new_eqn_recipe(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def new_eqn_recipe(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``new_eqn_recipe``.
 
     Args:
@@ -768,7 +768,7 @@ def new_eqn_recipe(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return ops.new_eqn_recipe(*args, **kwargs)
 
 
-def pad_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pad_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``pad_jaxpr``.
 
     Args:
@@ -781,7 +781,7 @@ def pad_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.pad_jaxpr(*args, **kwargs)
 
 
-def partial_eval_jaxpr_custom(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def partial_eval_jaxpr_custom(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``partial_eval_jaxpr_custom``.
 
     Args:
@@ -794,7 +794,7 @@ def partial_eval_jaxpr_custom(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return ops.partial_eval_jaxpr_custom(*args, **kwargs)
 
 
-def partial_eval_jaxpr_custom_rule_not_implemented(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def partial_eval_jaxpr_custom_rule_not_implemented(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``partial_eval_jaxpr_custom_rule_not_implemented``.
 
     Args:
@@ -807,7 +807,7 @@ def partial_eval_jaxpr_custom_rule_not_implemented(*args: ArrayLikeSpec, **kwarg
     return ops.partial_eval_jaxpr_custom_rule_not_implemented(*args, **kwargs)
 
 
-def partial_eval_jaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def partial_eval_jaxpr_nounits(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``partial_eval_jaxpr_nounits``.
 
     Args:
@@ -820,7 +820,7 @@ def partial_eval_jaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return ops.partial_eval_jaxpr_nounits(*args, **kwargs)
 
 
-def partial_eval_wrapper_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def partial_eval_wrapper_nounits(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``partial_eval_wrapper_nounits``.
 
     Args:
@@ -833,7 +833,7 @@ def partial_eval_wrapper_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     return ops.partial_eval_wrapper_nounits(*args, **kwargs)
 
 
-def partition_pvals(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def partition_pvals(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``partition_pvals``.
 
     Args:
@@ -846,7 +846,7 @@ def partition_pvals(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return ops.partition_pvals(*args, **kwargs)
 
 
-def recipe_to_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def recipe_to_eqn(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``recipe_to_eqn``.
 
     Args:
@@ -859,7 +859,7 @@ def recipe_to_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return ops.recipe_to_eqn(*args, **kwargs)
 
 
-def result_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def result_info(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``result_info``.
 
     Args:
@@ -872,7 +872,7 @@ def result_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.result_info(*args, **kwargs)
 
 
-def sig_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def sig_info(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``sig_info``.
 
     Args:
@@ -885,7 +885,7 @@ def sig_info(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return ops.sig_info(*args, **kwargs)
 
 
-def trace_to_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr``.
 
     Args:
@@ -898,7 +898,7 @@ def trace_to_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return ops.trace_to_jaxpr(*args, **kwargs)
 
 
-def trace_to_jaxpr_dynamic(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr_dynamic(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr_dynamic``.
 
     Args:
@@ -911,7 +911,7 @@ def trace_to_jaxpr_dynamic(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return ops.trace_to_jaxpr_dynamic(*args, **kwargs)
 
 
-def trace_to_jaxpr_dynamic2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr_dynamic2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr_dynamic2``.
 
     Args:
@@ -924,7 +924,7 @@ def trace_to_jaxpr_dynamic2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return ops.trace_to_jaxpr_dynamic2(*args, **kwargs)
 
 
-def trace_to_jaxpr_final(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr_final(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr_final``.
 
     Args:
@@ -937,7 +937,7 @@ def trace_to_jaxpr_final(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return ops.trace_to_jaxpr_final(*args, **kwargs)
 
 
-def trace_to_jaxpr_final2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr_final2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr_final2``.
 
     Args:
@@ -950,7 +950,7 @@ def trace_to_jaxpr_final2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     return ops.trace_to_jaxpr_final2(*args, **kwargs)
 
 
-def trace_to_jaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_jaxpr_nounits(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_jaxpr_nounits``.
 
     Args:
@@ -963,7 +963,7 @@ def trace_to_jaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return ops.trace_to_jaxpr_nounits(*args, **kwargs)
 
 
-def trace_to_subjaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr``.
 
     Args:
@@ -976,7 +976,7 @@ def trace_to_subjaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return ops.trace_to_subjaxpr(*args, **kwargs)
 
 
-def trace_to_subjaxpr_dynamic(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr_dynamic(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr_dynamic``.
 
     Args:
@@ -989,7 +989,7 @@ def trace_to_subjaxpr_dynamic(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return ops.trace_to_subjaxpr_dynamic(*args, **kwargs)
 
 
-def trace_to_subjaxpr_dynamic2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr_dynamic2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr_dynamic2``.
 
     Args:
@@ -1002,7 +1002,7 @@ def trace_to_subjaxpr_dynamic2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return ops.trace_to_subjaxpr_dynamic2(*args, **kwargs)
 
 
-def trace_to_subjaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr_nounits(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr_nounits``.
 
     Args:
@@ -1015,7 +1015,7 @@ def trace_to_subjaxpr_nounits(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return ops.trace_to_subjaxpr_nounits(*args, **kwargs)
 
 
-def trace_to_subjaxpr_nounits_dyn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr_nounits_dyn(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr_nounits_dyn``.
 
     Args:
@@ -1028,7 +1028,7 @@ def trace_to_subjaxpr_nounits_dyn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     return ops.trace_to_subjaxpr_nounits_dyn(*args, **kwargs)
 
 
-def trace_to_subjaxpr_nounits_fwd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_to_subjaxpr_nounits_fwd(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trace_to_subjaxpr_nounits_fwd``.
 
     Args:
@@ -1041,7 +1041,7 @@ def trace_to_subjaxpr_nounits_fwd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     return ops.trace_to_subjaxpr_nounits_fwd(*args, **kwargs)
 
 
-def tracers_to_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def tracers_to_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``tracers_to_jaxpr``.
 
     Args:
@@ -1054,7 +1054,7 @@ def tracers_to_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return ops.tracers_to_jaxpr(*args, **kwargs)
 
 
-def trivial_ctx(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trivial_ctx(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Execute ``trivial_ctx``.
 
     Args:
@@ -1076,7 +1076,7 @@ import zero_jax._compiler_proxy_ops as _ops
 partial_eval_jaxpr_custom_rules: dict[ArrayLikeSpec, ArrayLikeSpec] = {}
 
 
-def call_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_param_updaters(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``call_param_updaters``.
 
     Args:
@@ -1088,7 +1088,7 @@ def call_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     """
 
 
-def call_partial_eval_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_partial_eval_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``call_partial_eval_rules``.
 
     Args:
@@ -1100,7 +1100,7 @@ def call_partial_eval_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     """
 
 
-def const_fold_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def const_fold_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``const_fold_rules``.
 
     Args:
@@ -1112,7 +1112,7 @@ def const_fold_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     """
 
 
-def custom_partial_eval_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def custom_partial_eval_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``custom_partial_eval_rules``.
 
     Args:
@@ -1124,7 +1124,7 @@ def custom_partial_eval_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     """
 
 
-def custom_staging_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def custom_staging_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``custom_staging_rules``.
 
     Args:
@@ -1136,7 +1136,7 @@ def custom_staging_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     """
 
 
-def dce_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dce_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``dce_rules``.
 
     Args:
@@ -1148,7 +1148,7 @@ def dce_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def forwarding_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def forwarding_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``forwarding_rules``.
 
     Args:
@@ -1160,7 +1160,7 @@ def forwarding_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     """
 
 
-def padding_rules(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def padding_rules(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``padding_rules``.
 
     Args:

@@ -2,18 +2,36 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ArrayProtocol, ConfigValue
+from collections.abc import Callable, Iterable, Sequence
+
+from zero_jax._types import ArrayLikeSpec, ArrayProtocol, ConfigValue, PyTree, VariadicCallable, call_pytree_target
 from zero_jax.api.transformations import ShapedArray
 from zero_jax.dtypes import result_type
 from zero_jax.tree_util.pytree import PyTreeDef, tree_flatten, tree_unflatten
 
 
+def _to_int_set(spec: int | Sequence[int] | None) -> set[int]:
+    """Normalize an optional integer or sequence of integers into a ``set[int]``.
+
+    Args:
+        spec: Integer index, sequence of integer indices, or ``None``.
+
+    Returns:
+        set[int]: Normalized index set.
+    """
+    if spec is None:
+        return set()
+    if isinstance(spec, int):
+        return {spec}
+    return {int(v) for v in spec}
+
+
 def argnums_partial(
-    f: ArrayLikeSpec = None,
-    dyn_argnums: ArrayLikeSpec = 0,
-    args: ArrayLikeSpec = (),
+    f: PyTree = None,
+    dyn_argnums: int | Sequence[int] = 0,
+    args: PyTree = (),
     require_static_args_hashable: bool = True,
-) -> ArrayLikeSpec:
+) -> tuple[VariadicCallable[PyTree] | None, tuple[PyTree, ...]]:
     """Partially apply ``f`` to static arguments while leaving ``dyn_argnums`` dynamic.
 
     Args:
@@ -23,15 +41,16 @@ def argnums_partial(
         require_static_args_hashable: Whether static arguments must be hashable.
 
     Returns:
-        ArrayLikeSpec: Tuple of ``(partially_applied_fun, dynamic_args)``.
+        tuple[VariadicCallable[PyTree] | None, tuple[PyTree, ...]]: Tuple of ``(partially_applied_fun, dynamic_args)``.
     """
+    _ = require_static_args_hashable
     if f is None or not callable(f):
         return (None, ())
-    dyn_set = {dyn_argnums} if isinstance(dyn_argnums, int) else set(dyn_argnums)
-    full_args = tuple(args) if isinstance(args, (tuple, list)) else (args,)
+    dyn_set = _to_int_set(dyn_argnums)
+    full_args: tuple[PyTree, ...] = tuple(args) if isinstance(args, (tuple, list)) else (args,)
     dyn_vals = tuple(a for idx, a in enumerate(full_args) if idx in dyn_set)
 
-    def _wrapped(*new_dyn: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+    def _wrapped(*new_dyn: PyTree, **kwargs: PyTree) -> PyTree:
         """Invoke ``f`` with merged static and dynamic arguments.
 
         Args:
@@ -39,23 +58,23 @@ def argnums_partial(
             **kwargs: Keyword arguments.
 
         Returns:
-            ArrayLikeSpec: Result of ``f``.
+            PyTree: Result of ``f``.
         """
-        merged: list[ArrayLikeSpec] = []
+        merged: list[PyTree] = []
         dyn_iter = iter(new_dyn)
         for idx, orig in enumerate(full_args):
             if idx in dyn_set:
                 merged.append(next(dyn_iter, orig))
             else:
                 merged.append(orig)
-        return f(*merged, **kwargs)
+        return call_pytree_target(f, merged, kwargs)
 
     return _wrapped, dyn_vals
 
 
 def donation_vector(
-    donate_argnums: ArrayLikeSpec = (),
-    donate_argnames: ArrayLikeSpec = (),
+    donate_argnums: int | Sequence[int] | None = (),
+    donate_argnames: Sequence[str] | str | None = (),
     in_tree: PyTreeDef | ConfigValue = None,
 ) -> tuple[bool, ...]:
     """Return a tuple of boolean buffer-donation flags for each flattened leaf.
@@ -68,7 +87,8 @@ def donation_vector(
     Returns:
         tuple[bool, ...]: Tuple of boolean donation flags.
     """
-    donated_nums = {donate_argnums} if isinstance(donate_argnums, int) else set(donate_argnums or ())
+    _ = donate_argnames
+    donated_nums = _to_int_set(donate_argnums)
     if isinstance(in_tree, PyTreeDef):
         result: list[bool] = []
         for idx, child_def in enumerate(in_tree.children_defs):
@@ -81,10 +101,10 @@ def donation_vector(
 def flatten_axes(
     name: str = "axes",
     treedef: PyTreeDef | ConfigValue = None,
-    axis_tree: ArrayLikeSpec = 0,
+    axis_tree: PyTree = 0,
     *,
     kws: bool = False,
-) -> list[ArrayLikeSpec]:
+) -> list[PyTree]:
     """Broadcast and flatten an axis specification ``axis_tree`` to match ``treedef`` leaves.
 
     Args:
@@ -94,8 +114,9 @@ def flatten_axes(
         kws: Whether ``treedef`` includes a keyword argument dictionary.
 
     Returns:
-        list[ArrayLikeSpec]: Flat list of axis specs, one per leaf of ``treedef``.
+        list[PyTree]: Flat list of axis specs, one per leaf of ``treedef``.
     """
+    _ = (name, kws)
     if isinstance(treedef, PyTreeDef):
         if isinstance(axis_tree, int) or axis_tree is None:
             return [axis_tree] * treedef.num_leaves
@@ -108,9 +129,9 @@ def flatten_axes(
 
 
 def flatten_fun(
-    fun: ArrayLikeSpec = None,
+    fun: PyTree = None,
     in_tree: PyTreeDef | ConfigValue = None,
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[VariadicCallable[list[PyTree]], Callable[[], PyTreeDef | None]]:
     """Transform a function taking ``(args, kwargs)`` PyTrees into one taking flat leaves.
 
     Args:
@@ -118,43 +139,55 @@ def flatten_fun(
         in_tree: ``PyTreeDef`` of ``(args, kwargs)``.
 
     Returns:
-        tuple[ArrayLikeSpec, ArrayLikeSpec]: ``(flat_fun, out_tree_thunk)``.
+        tuple[VariadicCallable[list[PyTree]], Callable[[], PyTreeDef | None]]: ``(flat_fun, out_tree_thunk)``.
     """
     holder: list[PyTreeDef | None] = [None]
 
-    def _flat_fun(*flat_args: ArrayLikeSpec) -> list[ArrayLikeSpec]:
+    def _flat_fun(*flat_args: PyTree, **unused_kw: PyTree) -> list[PyTree]:
         """Execute ``fun`` on unflattened arguments and return flat output leaves.
 
         Args:
             *flat_args: Flattened leaf arguments.
+            **unused_kw: Ignored keyword arguments.
 
         Returns:
-            list[ArrayLikeSpec]: Flattened output leaves.
+            list[PyTree]: Flattened output leaves.
         """
+        _ = unused_kw
         if not callable(fun):
             return []
         if isinstance(in_tree, PyTreeDef):
             unflat = tree_unflatten(in_tree, list(flat_args))
             if isinstance(unflat, tuple) and len(unflat) == 2 and isinstance(unflat[1], dict):
-                pos_args, kw_args = unflat
-                res = fun(*pos_args, **kw_args)
+                pos_part, kw_part = unflat
+                pos_seq: Sequence[PyTree] = pos_part if isinstance(pos_part, (tuple, list)) else (pos_part,)
+                str_kw: dict[str, PyTree] = {str(k): v for k, v in kw_part.items()}
+                res = call_pytree_target(fun, pos_seq, str_kw)
             elif isinstance(unflat, (tuple, list)):
-                res = fun(*unflat)
+                res = call_pytree_target(fun, unflat)
             else:
-                res = fun(unflat)
+                res = call_pytree_target(fun, (unflat,))
         else:
-            res = fun(*flat_args)
+            res = call_pytree_target(fun, flat_args)
         out_leaves, out_def = tree_flatten(res)
         holder[0] = out_def
         return out_leaves
 
-    return _flat_fun, lambda: holder[0]
+    def _get_out_tree() -> PyTreeDef | None:
+        """Return the captured output ``PyTreeDef``.
+
+        Returns:
+            PyTreeDef | None: Output tree structure once ``_flat_fun`` has executed.
+        """
+        return holder[0]
+
+    return _flat_fun, _get_out_tree
 
 
 def flatten_fun_nokwargs(
-    fun: ArrayLikeSpec = None,
+    fun: PyTree = None,
     in_tree: PyTreeDef | ConfigValue = None,
-) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+) -> tuple[VariadicCallable[list[PyTree]], Callable[[], PyTreeDef | None]]:
     """Transform a function taking positional PyTree args into one taking flat leaves.
 
     Args:
@@ -162,14 +195,14 @@ def flatten_fun_nokwargs(
         in_tree: ``PyTreeDef`` of positional arguments.
 
     Returns:
-        tuple[ArrayLikeSpec, ArrayLikeSpec]: ``(flat_fun, out_tree_thunk)``.
+        tuple[VariadicCallable[list[PyTree]], Callable[[], PyTreeDef | None]]: ``(flat_fun, out_tree_thunk)``.
     """
     return flatten_fun(fun, in_tree)
 
 
 def rebase_donate_argnums(
-    donate_argnums: ArrayLikeSpec = (),
-    static_argnums: ArrayLikeSpec = (),
+    donate_argnums: int | Sequence[int] | None = (),
+    static_argnums: int | Sequence[int] | None = (),
 ) -> tuple[int, ...]:
     """Shift ``donate_argnums`` indices down to account for removed ``static_argnums``.
 
@@ -180,8 +213,8 @@ def rebase_donate_argnums(
     Returns:
         tuple[int, ...]: Rebased donated argument indices in sorted order.
     """
-    donated = {donate_argnums} if isinstance(donate_argnums, int) else set(donate_argnums or ())
-    static = {static_argnums} if isinstance(static_argnums, int) else set(static_argnums or ())
+    donated = _to_int_set(donate_argnums)
+    static = _to_int_set(static_argnums)
     rebased: list[int] = []
     for d in sorted(donated):
         if d not in static:
@@ -190,7 +223,7 @@ def rebase_donate_argnums(
     return tuple(rebased)
 
 
-def safe_map(f: ArrayLikeSpec = None, *args: ArrayLikeSpec) -> list[ArrayLikeSpec]:
+def safe_map(f: PyTree = None, *args: Iterable[PyTree]) -> list[PyTree]:
     """Map callable ``f`` over one or more equal-length sequences.
 
     Args:
@@ -198,7 +231,7 @@ def safe_map(f: ArrayLikeSpec = None, *args: ArrayLikeSpec) -> list[ArrayLikeSpe
         *args: Sequences of equal length.
 
     Returns:
-        list[ArrayLikeSpec]: List of mapped values.
+        list[PyTree]: List of mapped values.
 
     Raises:
         ValueError: If input sequences have mismatched lengths.
@@ -210,7 +243,7 @@ def safe_map(f: ArrayLikeSpec = None, *args: ArrayLikeSpec) -> list[ArrayLikeSpe
     for s in seqs[1:]:
         if len(s) != first_len:
             raise ValueError(f"safe_map requires equal lengths, got {first_len} and {len(s)}")
-    return [f(*items) for items in zip(*seqs)]
+    return [call_pytree_target(f, items) for items in zip(*seqs)]
 
 
 def shaped_abstractify(x: ArrayLikeSpec = 0.0) -> ShapedArray:

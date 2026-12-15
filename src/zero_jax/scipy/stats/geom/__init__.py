@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, log1p, where
 
 
-def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Geometric log probability mass function.
 
     Args:
@@ -23,7 +24,7 @@ def logpmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> Arra
     return where(k_arr >= 1.0, val, float("-inf"))
 
 
-def pmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ArrayLikeSpec:
+def pmf(k: ArrayLikeSpec, p: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0) -> ndarray:
     """Geometric probability mass function.
 
     Args:

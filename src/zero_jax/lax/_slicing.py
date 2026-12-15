@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Sequence
+
+from ml_switcheroo_compiler.core.tensor import Tensor
 
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec, ArrayProtocol
+from zero_jax._types import ArrayLikeSpec, ArrayProtocol, AxisSpec, CompilerDType, DType, DTypeSpec, P, PaddingSpec, PyTree, R, ShapeSpec, as_variadic_callable
 from zero_jax.lax.primitives import dynamic_slice, dynamic_update_slice, gather, scatter, scatter_add, slice
+from zero_jax.lax.types import GatherDimensionNumbers, ScatterDimensionNumbers
 from zero_jax.numpy import (
     arange,
     array,
@@ -15,6 +19,7 @@ from zero_jax.numpy import (
     broadcast_to,
     flip,
     int32,
+    ravel,
     reshape,
     take,
     zeros_like,
@@ -37,6 +42,21 @@ from zero_jax.numpy import (
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, ndarray
 
 
+def _flat_ints(val: PyTree) -> list[int]:
+    """Flatten ``val`` into a Python list of integers using pure ``ndarray`` indexing.
+
+    Args:
+        val: Integer, sequence, or array-like specification.
+
+    Returns:
+        list[int]: Flattened integer list.
+    """
+    if isinstance(val, int) and not isinstance(val, bool):
+        return [val]
+    arr = ravel(asarray(val if isinstance(val, (ndarray, int, float, bool, list, tuple)) else [0]))
+    return [int(arr[i].item().real) for i in range(arr.size)]
+
+
 def broadcast_like(arr: ArrayLikeSpec, like_arr: ArrayLikeSpec) -> ndarray:
     """Broadcast ``arr`` to the shape of ``like_arr``.
 
@@ -47,7 +67,8 @@ def broadcast_like(arr: ArrayLikeSpec, like_arr: ArrayLikeSpec) -> ndarray:
     Returns:
         ndarray: Broadcasted array.
     """
-    return broadcast_to(asarray(arr), asarray(like_arr).shape)
+    like_shape = tuple(int(d) for d in asarray(like_arr).shape if isinstance(d, int))
+    return broadcast_to(asarray(arr), like_shape)
 
 
 def broadcast_to_rank(operand: ArrayLikeSpec, rank: int) -> ndarray:
@@ -63,7 +84,7 @@ def broadcast_to_rank(operand: ArrayLikeSpec, rank: int) -> ndarray:
     return _wrap(ops.broadcast_to_rank(_to_tensor(operand), rank))
 
 
-def broadcasted_iota(dtype: ArrayLikeSpec, shape: ArrayLikeSpec, dimension: int) -> ndarray:
+def broadcasted_iota(dtype: DTypeSpec | int, shape: ShapeSpec | ArrayLikeSpec, dimension: int) -> ndarray:
     """Create an array of ``shape`` and ``dtype`` with iota indices along ``dimension``.
 
     Args:
@@ -74,7 +95,13 @@ def broadcasted_iota(dtype: ArrayLikeSpec, shape: ArrayLikeSpec, dimension: int)
     Returns:
         ndarray: Broadcasted iota array.
     """
-    return _wrap(ops.broadcasted_iota(dtype, shape, dimension))
+    sh_arg = tuple(_flat_ints(shape))
+    dim = dimension % max(1, len(sh_arg))
+    dim_sz = sh_arg[dim] if sh_arg else 1
+    dt: DTypeSpec = int32 if isinstance(dtype, int) else dtype
+    seq = arange(dim_sz, dtype=dt)
+    r_sh = tuple(dim_sz if i == dim else 1 for i in range(len(sh_arg)))
+    return broadcast_to(reshape(seq, r_sh) if r_sh else reshape(seq, ()), sh_arg)
 
 
 def collapse(operand: ArrayLikeSpec, start_dimension: int, stop_dimension: int | None = None) -> ndarray:
@@ -92,12 +119,14 @@ def collapse(operand: ArrayLikeSpec, start_dimension: int, stop_dimension: int |
     ndim = arr.ndim
     lo = start_dimension if start_dimension >= 0 else ndim + start_dimension
     hi = ndim if stop_dimension is None else (stop_dimension if stop_dimension >= 0 else ndim + stop_dimension)
-    collapsed_size = int(math.prod(arr.shape[lo:hi])) if hi > lo else 1
-    new_shape = (*arr.shape[:lo], collapsed_size, *arr.shape[hi:])
-    return reshape(arr, new_shape)
+    mid_dims = [int(d) for d in arr.shape[lo:hi] if isinstance(d, int)]
+    collapsed_size = int(math.prod(mid_dims)) if hi > lo else 1
+    pre_dims = [int(d) for d in arr.shape[:lo] if isinstance(d, int)]
+    post_dims = [int(d) for d in arr.shape[hi:] if isinstance(d, int)]
+    return reshape(arr, (*pre_dims, collapsed_size, *post_dims))
 
 
-def dtype(operand: ArrayLikeSpec) -> ArrayLikeSpec:
+def dtype(operand: ArrayLikeSpec) -> CompilerDType | DType | str | None:
     """Return the dtype of an operand if available.
 
     Args:
@@ -172,10 +201,10 @@ def dynamic_update_slice_in_dim(operand: ArrayLikeSpec, update: ArrayLikeSpec, s
 
 
 def empty(
-    shape: ArrayLikeSpec,
-    dtype: ArrayLikeSpec = "float32",
+    shape: ShapeSpec | ArrayLikeSpec,
+    dtype: DTypeSpec = "float32",
     *,
-    out_sharding: ArrayLikeSpec = None,
+    out_sharding: PyTree = None,
 ) -> ndarray:
     """Return an uninitialized array of ``shape`` and ``dtype``.
 
@@ -206,7 +235,7 @@ def index_in_dim(operand: ArrayLikeSpec, index: ArrayLikeSpec, dimension: int = 
     return _wrap(ops.index_in_dim(_to_tensor(operand), _to_tensor(index), dimension, keepdims))
 
 
-def index_take(operand: ArrayLikeSpec, indices: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
+def index_take(operand: ArrayLikeSpec, indices: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]] | ArrayLikeSpec) -> ndarray:
     """Take elements from ``operand`` along ``axes`` at ``indices``.
 
     Args:
@@ -218,13 +247,13 @@ def index_take(operand: ArrayLikeSpec, indices: ArrayLikeSpec, axes: ArrayLikeSp
         ndarray: Gathered elements.
     """
     arr = asarray(operand)
-    axes_flat = asarray(axes).to_backend_array().ravel()
-    axis = int(axes_flat[0]) % max(1, arr.ndim) if axes_flat.size > 0 else 0
+    axes_flat = _flat_ints(axes)
+    axis = int(axes_flat[0]) % max(1, arr.ndim) if axes_flat else 0
     idx_arr = astype(asarray(indices), int32)
     return take(arr, idx_arr, axis=axis)
 
 
-def iota(dtype: ArrayLikeSpec, size: int) -> ndarray:
+def iota(dtype: DTypeSpec, size: int) -> ndarray:
     """Return a 1-D array of ``[0, 1, ..., size - 1]`` with ``dtype``.
 
     Args:
@@ -238,10 +267,10 @@ def iota(dtype: ArrayLikeSpec, size: int) -> ndarray:
 
 
 def padtype_to_pads(
-    shape: ArrayLikeSpec,
+    shape: ShapeSpec | ArrayLikeSpec,
     window_shape: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int] | ArrayLikeSpec,
 ) -> list[tuple[int, int]]:
     """Convert a padding string (``"SAME"`` or ``"VALID"``) into explicit ``(low, high)`` padding pairs.
 
@@ -254,9 +283,9 @@ def padtype_to_pads(
     Returns:
         list[tuple[int, int]]: Explicit ``(pad_low, pad_high)`` tuple for each spatial dimension.
     """
-    in_dims = [max(1, int(s)) for s in asarray(shape).to_backend_array().ravel()]
-    win_dims = [max(1, int(w)) for w in asarray(window_shape).to_backend_array().ravel()]
-    str_dims = [max(1, int(st)) for st in asarray(window_strides).to_backend_array().ravel()]
+    in_dims = [max(1, s) for s in _flat_ints(shape)]
+    win_dims = [max(1, w) for w in _flat_ints(window_shape)]
+    str_dims = [max(1, st) for st in _flat_ints(window_strides)]
     if isinstance(padding, str):
         mode = padding.upper()
         if mode == "VALID":
@@ -268,10 +297,11 @@ def padtype_to_pads(
             pad_low = pad_total // 2
             pads.append((pad_low, pad_total - pad_low))
         return pads
-    pad_arr = asarray(padding).to_backend_array()
+    pad_arr = asarray(padding)
     if pad_arr.ndim == 2 and pad_arr.shape[1] == 2:
-        return [(int(row[0]), int(row[1])) for row in pad_arr]
-    return [(int(v), int(v)) for v in pad_arr.ravel()]
+        n_rows = int(pad_arr.shape[0]) if isinstance(pad_arr.shape[0], int) else 0
+        return [(int(pad_arr[r, 0].item().real), int(pad_arr[r, 1].item().real)) for r in range(n_rows)]
+    return [(v, v) for v in _flat_ints(pad_arr)]
 
 
 def rev(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ndarray:
@@ -287,7 +317,7 @@ def rev(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ndarray:
     arr = asarray(operand)
     if arr.ndim == 0:
         return arr
-    dims = sorted({int(d) % arr.ndim for d in asarray(dimensions).to_backend_array().ravel()})
+    dims = sorted({d % arr.ndim for d in _flat_ints(dimensions)})
     for d in dims:
         arr = flip(arr, axis=d)
     return arr
@@ -296,9 +326,9 @@ def rev(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ndarray:
 def scatter_apply(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
-    updates: ArrayLikeSpec,
-    update_computation: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    updates: Callable[P, R] | ArrayLikeSpec,
+    update_computation: Callable[P, R] | ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec = None,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
 ) -> ndarray:
@@ -317,22 +347,17 @@ def scatter_apply(
         ndarray: Updated array.
     """
     _ = (indices_are_sorted, unique_indices)
-    return _wrap(
-        ops.scatter_apply(
-            _to_tensor(operand),
-            _to_tensor(scatter_indices),
-            _to_tensor(updates),
-            _to_tensor(dimension_numbers),
-            update_computation,
-        )
-    )
+    upd_arg: PyTree = as_variadic_callable(updates) if callable(updates) else _to_tensor(updates)
+    dim_arg: PyTree = _to_tensor(dimension_numbers) if isinstance(dimension_numbers, (ndarray, Tensor)) else dimension_numbers
+    comp_arg: PyTree = as_variadic_callable(update_computation) if callable(update_computation) else update_computation
+    return _wrap(ops.scatter_apply(_to_tensor(operand), _to_tensor(scatter_indices), upd_arg, dim_arg, comp_arg))
 
 
 def scatter_max(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
 ) -> ndarray:
@@ -365,7 +390,7 @@ def scatter_min(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
 ) -> ndarray:
@@ -398,7 +423,7 @@ def scatter_mul(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
 ) -> ndarray:
@@ -431,11 +456,11 @@ def scatter_sub(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     *,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
-    mode: ArrayLikeSpec = None,
+    mode: str | None = None,
 ) -> ndarray:
     """Scatter-subtract ``updates`` from ``operand`` at ``scatter_indices``.
 
@@ -451,17 +476,20 @@ def scatter_sub(
     Returns:
         ndarray: Updated array.
     """
-    _ = (dimension_numbers, indices_are_sorted, unique_indices, mode)
-    op_arr = asarray(operand)
-    base = op_arr.to_backend_array().copy()
-    idx_np = asarray(scatter_indices).to_backend_array().ravel()
-    upd_np = asarray(updates).to_backend_array().ravel()
-    for i, idx_val in enumerate(idx_np):
-        base[int(idx_val)] -= upd_np[i % len(upd_np)]
-    return array(base, dtype=op_arr.dtype)
+    from zero_jax.lax.primitives import scatter_add
+
+    return scatter_add(
+        operand,
+        scatter_indices,
+        -asarray(updates),
+        dimension_numbers,
+        indices_are_sorted=indices_are_sorted,
+        unique_indices=unique_indices,
+        mode=mode,
+    )
 
 
-def shape_as_value(shape: ArrayLikeSpec) -> tuple[ndarray, ...]:
+def shape_as_value(shape: ShapeSpec | ArrayLikeSpec) -> tuple[ndarray, ...]:
     """Convert a static or dynamic ``shape`` tuple into a tuple of 0-D scalar arrays.
 
     Args:
@@ -470,7 +498,11 @@ def shape_as_value(shape: ArrayLikeSpec) -> tuple[ndarray, ...]:
     Returns:
         tuple[ndarray, ...]: Tuple of scalar arrays representing each dimension size.
     """
-    return tuple(array(int(d), dtype=int32) for d in shape)
+    if isinstance(shape, int):
+        return (array(int(shape), dtype=int32),)
+    if isinstance(shape, Sequence) and not isinstance(shape, (str, bytes)):
+        return tuple(array(d if isinstance(d, int) else int(str(d)), dtype=int32) for d in shape)
+    return tuple(array(int(d.item().real), dtype=int32) for d in asarray(shape))
 
 
 def slice_in_dim(
@@ -518,14 +550,14 @@ def split(operand: ArrayLikeSpec, sizes: ArrayLikeSpec, axis: int = 0) -> tuple[
     arr = asarray(operand)
     cuts: list[int] = []
     running = 0
-    size_list = list(sizes)
+    size_list: list[int] = [int(s) for s in sizes if isinstance(s, (int, float))] if isinstance(sizes, Sequence) and not isinstance(sizes, (str, bytes)) else [int(d.item().real) for d in asarray(sizes)]
     for s in size_list[:-1]:
         running += int(s)
         cuts.append(running)
     return tuple(jnp_split(arr, cuts, axis=axis))
 
 
-def stack(operands: ArrayLikeSpec, axis: int = 0) -> ndarray:
+def stack(operands: Sequence[ArrayLikeSpec], axis: int = 0) -> ndarray:
     """Stack a sequence of arrays ``operands`` along a new ``axis``.
 
     Args:
@@ -564,7 +596,7 @@ def unstack(x: ArrayLikeSpec, axis: int = 0) -> tuple[ndarray, ...]:
     return tuple(jnp_unstack(x, axis=axis))
 
 
-def zeros_like_array(x: ArrayLikeSpec, dtype: ArrayLikeSpec = None) -> ndarray:
+def zeros_like_array(x: ArrayLikeSpec, dtype: DTypeSpec = None) -> ndarray:
     """Return an array of zeros with the same shape and dtype as ``x``.
 
     Args:

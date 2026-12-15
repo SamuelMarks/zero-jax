@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import typing
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Optional
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, SliceSpec
+from zero_jax._types import ArrayLikeSpec, ConfigValue, P, PyTree, R, SliceSpec, TensorOrScalar, VariadicCallable
 
 
 class ArrayMapping(dict[str, int]):
@@ -16,9 +17,9 @@ class ArrayMapping(dict[str, int]):
         self,
         mapping: dict[str, int] | None = None,
         *,
-        id: ConfigValue = None,
+        id: PyTree = None,
         name: str = "ArrayMapping",
-        value: ConfigValue = None,
+        value: PyTree = None,
     ) -> None:
         """Initialize ``ArrayMapping``.
 
@@ -29,9 +30,9 @@ class ArrayMapping(dict[str, int]):
             value: Optional value metadata.
         """
         super().__init__(mapping or {})
-        self.id: ConfigValue = id
+        self.id: PyTree = id
         self.name: str = name
-        self.value: ConfigValue = value
+        self.value: PyTree = value
 
 
 @dataclass
@@ -43,7 +44,7 @@ class Chunked:
     value: ArrayLikeSpec | None = None
 
 
-def Index(idx: ArrayLikeSpec = slice(None)) -> ArrayLikeSpec:
+def Index(idx: PyTree = slice(None)) -> PyTree:
     """Canonicalize an index or slice specification for device shard indexing.
 
     Args:
@@ -148,7 +149,7 @@ class Unstacked:
     value: ArrayLikeSpec | None = None
 
 
-def are_op_shardings_equal(op1: ArrayLikeSpec = None, op2: ArrayLikeSpec = None) -> bool:
+def are_op_shardings_equal(op1: PyTree = None, op2: PyTree = None) -> bool:
     """Return ``True`` if two XLA ``OpSharding`` specifications are equivalent.
 
     Args:
@@ -158,7 +159,7 @@ def are_op_shardings_equal(op1: ArrayLikeSpec = None, op2: ArrayLikeSpec = None)
     Returns:
         bool: ``True`` when both shardings are equal.
     """
-    return op1 == op2
+    return bool(op1 == op2)
 
 
 def array_mapping_to_axis_resources(
@@ -178,8 +179,8 @@ def array_mapping_to_axis_resources(
 
 
 def global_aval_to_result_handler(
-    aval: ArrayLikeSpec = None,
-    sharding: ArrayLikeSpec = None,
+    aval: PyTree = None,
+    sharding: PyTree = None,
     committed: bool = False,
 ) -> Callable[[ArrayLikeSpec], ArrayLikeSpec]:
     """Return a handler function that wraps raw output buffers for a single abstract value.
@@ -197,8 +198,8 @@ def global_aval_to_result_handler(
 
 
 def global_avals_to_results_handler(
-    avals: ArrayLikeSpec = (),
-    shardings: ArrayLikeSpec = (),
+    avals: PyTree = (),
+    shardings: PyTree = (),
     committed: bool = False,
 ) -> Callable[[ArrayLikeSpec], ArrayLikeSpec]:
     """Return a handler function that wraps a sequence of raw output buffers.
@@ -218,7 +219,7 @@ def global_avals_to_results_handler(
 global_result_handlers: dict[str, ArrayLikeSpec] = {}
 
 
-def is_op_sharding_replicated(op: ArrayLikeSpec = None) -> bool:
+def is_op_sharding_replicated(op: PyTree = None) -> bool:
     """Return ``True`` if ``op`` represents a fully replicated sharding.
 
     Args:
@@ -231,7 +232,7 @@ def is_op_sharding_replicated(op: ArrayLikeSpec = None) -> bool:
 
 
 def op_sharding_to_indices(
-    op_sharding: ArrayLikeSpec = None,
+    op_sharding: PyTree = None,
     shape: tuple[int, ...] = (1,),
     num_devices: int = 1,
 ) -> tuple[tuple[SliceSpec, ...], ...]:
@@ -250,12 +251,72 @@ def op_sharding_to_indices(
     return tuple(full_slice for _ in range(max(1, int(num_devices))))
 
 
+@typing.overload
 def parallel_callable(
-    fun: ArrayLikeSpec = None,
+    fun: None = None,
     backend_name: str | None = None,
     axis_name: str = "i",
     axis_size: int = 1,
-) -> ArrayLikeSpec:
+) -> VariadicCallable[tuple[PyTree, ...]]:
+    """Overload for :func:`parallel_callable` when ``fun`` is ``None``.
+
+    Args:
+        fun: ``None`` placeholder.
+        backend_name: Optional backend identifier.
+        axis_name: Mapped collective axis name.
+        axis_size: Number of replicas along ``axis_name``.
+
+    Returns:
+        VariadicCallable[tuple[PyTree, ...]]: Passthrough callable returning arguments tuple.
+    """
+
+
+@typing.overload
+def parallel_callable(
+    fun: Callable[P, R],
+    backend_name: str | None = None,
+    axis_name: str = "i",
+    axis_size: int = 1,
+) -> Callable[P, R]:
+    """Overload for :func:`parallel_callable` wrapping callable ``fun``.
+
+    Args:
+        fun: Function to parallelize.
+        backend_name: Optional backend identifier.
+        axis_name: Mapped collective axis name.
+        axis_size: Number of replicas along ``axis_name``.
+
+    Returns:
+        Callable[P, R]: Parallelized callable.
+    """
+
+
+@typing.overload
+def parallel_callable(
+    fun: PyTree,
+    backend_name: str | None = None,
+    axis_name: str = "i",
+    axis_size: int = 1,
+) -> PyTree:
+    """Fallback overload for :func:`parallel_callable` on non-callable values.
+
+    Args:
+        fun: Input PyTree value.
+        backend_name: Optional backend identifier.
+        axis_name: Mapped collective axis name.
+        axis_size: Number of replicas along ``axis_name``.
+
+    Returns:
+        PyTree: Unmodified ``fun``.
+    """
+
+
+def parallel_callable(
+    fun: Callable[P, R] | PyTree = None,
+    backend_name: str | None = None,
+    axis_name: str = "i",
+    axis_size: int = 1,
+) -> Callable[P, R] | VariadicCallable[tuple[PyTree, ...]] | PyTree:
     """Compile ``fun`` for parallel execution across ``axis_name``.
 
     Args:
@@ -265,16 +326,30 @@ def parallel_callable(
         axis_size: Number of replicas along ``axis_name``.
 
     Returns:
-        ArrayLikeSpec: Parallelized callable.
+        PyTree: Parallelized callable.
     """
     _ = (backend_name, axis_name, axis_size)
-    return fun if fun is not None else (lambda *args: args)
+    if fun is not None:
+        return fun
+
+    def _passthrough(*args: PyTree) -> tuple[PyTree, ...]:
+        """Return ``args`` unchanged.
+
+        Args:
+            *args: Positional arguments.
+
+        Returns:
+            tuple[PyTree, ...]: Arguments tuple.
+        """
+        return args
+
+    return _passthrough
 
 
 def shard_args(
-    shardings: ArrayLikeSpec = (),
-    args: ArrayLikeSpec = (),
-) -> tuple[ArrayLikeSpec, ...]:
+    shardings: PyTree = (),
+    args: PyTree = (),
+) -> tuple[PyTree, ...]:
     """Shard input ``args`` according to ``shardings``.
 
     Args:
@@ -290,7 +365,7 @@ def shard_args(
 
 def spec_to_indices(
     shape: tuple[int, ...] = (1,),
-    spec: ArrayLikeSpec = None,
+    spec: PyTree = None,
 ) -> tuple[tuple[SliceSpec, ...], ...]:
     """Convert a :class:`ShardingSpec` into device buffer slice tuples for ``shape``.
 

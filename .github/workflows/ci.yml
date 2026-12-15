@@ -59,6 +59,7 @@ jobs:
     - name: Test & Branch Coverage (100%)
       run: |
         pytest --cov=src/zero_jax --cov=scripts --cov-branch --cov-report=term-missing --cov-report=xml --cov-report=json --cov-fail-under=100
+        python scripts/check_function_coverage.py coverage.json src/zero_jax scripts
 
     - name: Update Badges
       run: |

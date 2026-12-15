@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ConfigValue
+from zero_jax._types import ConfigValue, PyTree
 
-Tuple = tuple
+Tuple: type[tuple[PyTree, ...]] = tuple
 
 
 class _XlaOpNode:
     """Base class for XLA builder operation descriptors."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize ``_XlaOpNode``.
 
         Args:

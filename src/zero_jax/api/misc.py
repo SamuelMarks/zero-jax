@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import contextlib
 import types
-from collections.abc import Iterator, Sequence
+import typing
+from collections.abc import Callable, Iterator, Sequence
+from typing import Literal
 
 from zero_jax._types import (
     ArrayLikeSpec,
     ArrayProtocol,
+    P,
     PyTree,
+    R,
     ShapeSpec,
+    SliceSpec,
     StatefulProtocol,
+    SymbolicShapeTuple,
     T,
-    VariadicCallable,
+    as_variadic_callable,
 )
 from zero_jax.ad_checkpoint import (
     _CheckpointPoliciesNamespace as _CheckpointPolicies,
@@ -32,10 +38,10 @@ from zero_jax.tree_util import tree_flatten, tree_map
 
 
 def closure_convert(
-    fun: VariadicCallable[PyTree],
+    fun: Callable[P, R],
     *args: PyTree,
     **kwargs: PyTree,
-) -> tuple[VariadicCallable[PyTree], list[PyTree]]:
+) -> tuple[Callable[P, R], list[PyTree]]:
     """Closure-convert a Python function for higher-order differentiation.
 
     Args:
@@ -44,7 +50,7 @@ def closure_convert(
         **kwargs: Example keyword arguments.
 
     Returns:
-        tuple[VariadicCallable[PyTree], list[PyTree]]: Tuple of ``(converted_fun, residual_env)``.
+        tuple[Callable[P, R], list[PyTree]]: Tuple of ``(converted_fun, residual_env)``.
     """
     _ = (args, kwargs)
     aux_args: list[PyTree] = []
@@ -55,7 +61,7 @@ def closure_convert(
     return fun, aux_args
 
 
-def getattr_safe_dict(obj: VariadicCallable[PyTree] | StatefulProtocol | PyTree) -> dict[str, PyTree]:
+def getattr_safe_dict(obj: Callable[P, R] | StatefulProtocol | PyTree) -> dict[str, PyTree]:
     """Return residual state mapping of a callable or PyTree-registered object without dunder dict access.
 
     Args:
@@ -81,7 +87,7 @@ def getattr_safe_dict(obj: VariadicCallable[PyTree] | StatefulProtocol | PyTree)
     return result
 
 
-def named_call(fun: VariadicCallable[R], name: str | None = None) -> VariadicCallable[R]:
+def named_call(fun: Callable[P, R], name: str | None = None) -> Callable[P, R]:
     """Annotate a function with a custom name for debugging and profiling.
 
     Args:
@@ -89,13 +95,10 @@ def named_call(fun: VariadicCallable[R], name: str | None = None) -> VariadicCal
         name: Optional scope name to use.
 
     Returns:
-        VariadicCallable[R]: The annotated function.
+        Callable[P, R]: The annotated function.
     """
     _ = name
     return fun
-
-
-R = T
 
 
 def named_scope(name: str) -> contextlib.AbstractContextManager[None]:
@@ -121,14 +124,40 @@ def named_scope(name: str) -> contextlib.AbstractContextManager[None]:
     return _scope()
 
 
-def ensure_compile_time_eval(fun: VariadicCallable[R] | None = None) -> VariadicCallable[R] | contextlib.AbstractContextManager[None]:
+@typing.overload
+def ensure_compile_time_eval(fun: None = None) -> contextlib.AbstractContextManager[None]:
+    """Return a compile-time evaluation context manager when ``fun`` is ``None``.
+
+    Args:
+        fun: ``None`` placeholder.
+
+    Returns:
+        contextlib.AbstractContextManager[None]: Compile-time evaluation context manager.
+    """
+
+
+@typing.overload
+def ensure_compile_time_eval(fun: Callable[P, R]) -> Callable[P, R]:
+    """Return ``fun`` directly when wrapping a callable for compile-time evaluation.
+
+    Args:
+        fun: Function to wrap.
+
+    Returns:
+        Callable[P, R]: Wrapped callable.
+    """
+
+
+def ensure_compile_time_eval(
+    fun: Callable[P, R] | None = None,
+) -> Callable[P, R] | contextlib.AbstractContextManager[None]:
     """Ensure a function or context block is evaluated at compile time.
 
     Args:
         fun: Optional function to wrap.
 
     Returns:
-        VariadicCallable[R] | contextlib.AbstractContextManager[None]: Wrapped function or no-op context manager.
+        Callable[P, R] | contextlib.AbstractContextManager[None]: Wrapped function or no-op context manager.
     """
     if fun is not None:
         return fun
@@ -148,7 +177,7 @@ def ensure_compile_time_eval(fun: VariadicCallable[R] | None = None) -> Variadic
 class _TracedJaxprRepr:
     """Structured representation returned by :func:`make_jaxpr`."""
 
-    def __init__(self, fun_name: str, num_inputs: int, out_shape: tuple[int, ...] = ()) -> None:
+    def __init__(self, fun_name: str, num_inputs: int, out_shape: SymbolicShapeTuple = ()) -> None:
         """Initialize ``_TracedJaxprRepr``.
 
         Args:
@@ -170,11 +199,66 @@ class _TracedJaxprRepr:
         return f"{{ lambda ; a[{self.num_inputs}]. let b = {self.fun_name}(a) in (b,) }}"
 
 
+@typing.overload
 def make_jaxpr(
-    fun: VariadicCallable[PyTree],
+    fun: Callable[P, PyTree],
+    static_argnums: int | Sequence[int] = (),
+    *,
+    return_shape: Literal[True],
+) -> Callable[P, tuple[_TracedJaxprRepr, PyTree]]:
+    """Overload for :func:`make_jaxpr` with ``return_shape=True``.
+
+    Args:
+        fun: Function to trace.
+        static_argnums: Argument indices to treat as static.
+        return_shape: Must be ``True``.
+
+    Returns:
+        Callable[P, tuple[_TracedJaxprRepr, PyTree]]: Callable returning ``(jaxpr, shape_tree)``.
+    """
+
+
+@typing.overload
+def make_jaxpr(
+    fun: Callable[P, PyTree],
+    static_argnums: int | Sequence[int] = (),
+    return_shape: Literal[False] = False,
+) -> Callable[P, _TracedJaxprRepr]:
+    """Overload for :func:`make_jaxpr` with ``return_shape=False``.
+
+    Args:
+        fun: Function to trace.
+        static_argnums: Argument indices to treat as static.
+        return_shape: Must be ``False``.
+
+    Returns:
+        Callable[P, _TracedJaxprRepr]: Callable returning traced JAXpr representation.
+    """
+
+
+@typing.overload
+def make_jaxpr(
+    fun: Callable[P, PyTree],
     static_argnums: int | Sequence[int] = (),
     return_shape: bool = False,
-) -> VariadicCallable[PyTree]:
+) -> Callable[P, _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]]:
+    """General overload for :func:`make_jaxpr`.
+
+    Args:
+        fun: Function to trace.
+        static_argnums: Argument indices to treat as static.
+        return_shape: Whether to return ``(jaxpr, out_shape)``.
+
+    Returns:
+        Callable[P, _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]]: JAXpr producer callable.
+    """
+
+
+def make_jaxpr(
+    fun: Callable[P, PyTree],
+    static_argnums: int | Sequence[int] = (),
+    return_shape: bool = False,
+) -> Callable[P, _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]]:
     """Create a function that produces a JAXpr representation of ``fun``.
 
     Args:
@@ -183,11 +267,11 @@ def make_jaxpr(
         return_shape: Whether to return ``(jaxpr, out_shape)`` tuple.
 
     Returns:
-        VariadicCallable[PyTree]: A callable returning the traced JAXpr representation.
+        Callable[P, _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]]: A callable returning the traced JAXpr representation.
     """
     _ = static_argnums
 
-    def wrapper(*args: PyTree, **kwargs: PyTree) -> PyTree:
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]:
         """Trace ``fun`` with the given arguments and return its JAXpr representation.
 
         Args:
@@ -195,16 +279,25 @@ def make_jaxpr(
             **kwargs: Keyword arguments.
 
         Returns:
-            PyTree: ``_TracedJaxprRepr`` or ``(_TracedJaxprRepr, out)`` when ``return_shape=True``.
+            _TracedJaxprRepr | tuple[_TracedJaxprRepr, PyTree]: ``_TracedJaxprRepr`` or ``(_TracedJaxprRepr, out)`` when ``return_shape=True``.
         """
-        flat_in, _ = tree_flatten((args, kwargs))
+        pos_list: list[PyTree] = list(as_variadic_callable(lambda *xs, **kws: xs)(*args, **kwargs))
+        kw_dict: dict[str, PyTree] = dict(as_variadic_callable(lambda *xs, **kws: kws)(*args, **kwargs))
+        flat_in, _ = tree_flatten((pos_list, kw_dict))
         name = getattr_safe_dict(fun).get("__name__", "fun")
         out = fun(*args, **kwargs)
         flat_out, _ = tree_flatten(out)
-        first_shape = _to_tensor(flat_out[0]).shape if flat_out else ()
+        first_leaf = flat_out[0] if flat_out else None
+        first_shape: SymbolicShapeTuple = _to_tensor(first_leaf).shape if isinstance(first_leaf, (ndarray, int, float, complex, bool)) else ()
         jaxpr_doc = _TracedJaxprRepr(str(name), len(flat_in), first_shape)
         if return_shape:
-            shape_tree = tree_map(lambda leaf: ShapeDtypeStruct(_to_tensor(leaf).shape, _to_tensor(leaf).dtype), out)
+            shape_tree = tree_map(
+                lambda leaf: ShapeDtypeStruct(
+                    _to_tensor(leaf if isinstance(leaf, (ndarray, int, float, complex, bool)) else 0.0).shape,
+                    _to_tensor(leaf if isinstance(leaf, (ndarray, int, float, complex, bool)) else 0.0).dtype,
+                ),
+                out,
+            )
             return jaxpr_doc, shape_tree
         return jaxpr_doc
 
@@ -212,11 +305,11 @@ def make_jaxpr(
 
 
 def pure_callback(
-    callback: VariadicCallable[PyTree],
+    callback: Callable[P, R],
     result_shape_dtypes: ArrayProtocol | Sequence[ArrayProtocol] | PyTree,
-    *args: PyTree,
-    **kwargs: PyTree,
-) -> PyTree:
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> R:
     """Invoke a pure Python callback function from within a JAX computation.
 
     Args:
@@ -226,7 +319,7 @@ def pure_callback(
         **kwargs: Keyword arguments forwarded to ``callback``.
 
     Returns:
-        PyTree: Result of invoking ``callback(*args, **kwargs)``.
+        R: Result of invoking ``callback(*args, **kwargs)``.
     """
     _ = result_shape_dtypes
     return callback(*args, **kwargs)
@@ -235,7 +328,7 @@ def pure_callback(
 def make_array_from_callback(
     shape: ShapeSpec,
     sharding: Sharding | None,
-    callback: VariadicCallable[ArrayLikeSpec],
+    callback: Callable[[tuple[SliceSpec, ...]], ArrayLikeSpec],
 ) -> ndarray:
     """Create a sharded array by invoking ``callback`` for the global shard index tuple.
 
@@ -248,8 +341,8 @@ def make_array_from_callback(
         ndarray: Constructed array of ``shape``.
     """
     _ = sharding
-    shape_tup = (int(shape),) if isinstance(shape, int) else tuple(int(d) for d in shape)
-    idx_tuple = tuple(slice(None) for _ in shape_tup)
+    shape_tup = (int(shape),) if isinstance(shape, int) else tuple(d if isinstance(d, int) else int(str(d)) for d in shape)
+    idx_tuple: tuple[SliceSpec, ...] = tuple(slice(None) for _ in shape_tup)
     res = asarray(callback(idx_tuple))
     if res.shape == shape_tup:
         return res

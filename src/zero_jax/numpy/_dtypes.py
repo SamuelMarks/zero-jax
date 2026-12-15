@@ -9,16 +9,24 @@ import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler import Tensor
 from ml_switcheroo_compiler.core.config import config
 from ml_switcheroo_compiler.core.dtype import DType as _DType
+from ml_switcheroo_compiler.core.shape import OpValue
 from ml_switcheroo_compiler.core.tensor import TensorConfig as _TensorConfig
 
 import zero_jax._compiler_proxy_ops as ops
+from zero_jax._proxy._canonical import _resolve_cast_dtype
 from zero_jax._types import (
     ArrayLikeSpec,
     ArrayProtocol,
+    CompilerDType,
     ConfigValue,
+    DType,
     DTypeSpec,
+    PrecisionType,
+    PyTree,
     VariadicCallable,
 )
+from zero_jax.dtypes import finfo as _DtypesFInfo
+from zero_jax.dtypes import iinfo as _DtypesIInfo
 from zero_jax.numpy._ndarray import _to_tensor, _wrap, ndarray
 from zero_jax.numpy.tensor_utils import to_array as _to_array
 
@@ -134,14 +142,14 @@ class ComplexWarning(Warning):
 
 
 def dtype(
-    value: ArrayLikeSpec,
+    value: DTypeSpec | ArrayLikeSpec,
     names: ArrayLikeSpec = None,
     *,
     module: ArrayLikeSpec = None,
     qualname: ArrayLikeSpec = None,
     type: ArrayLikeSpec = None,
     start: int = 1,
-) -> ArrayLikeSpec:
+) -> CompilerDType | DTypeSpec | ArrayLikeSpec:
     """Create a data type object.
 
     Args:
@@ -153,46 +161,43 @@ def dtype(
         start: Optional.
 
     Returns:
-        A new dtype object.
+        CompilerDType | DTypeSpec | ArrayLikeSpec: A new dtype object.
     """
+    _ = (names, module, qualname, type, start)
     try:
         if isinstance(value, _DType):
             return value
-        name_str = value if isinstance(value, str) else (value.__name__ if isinstance(value, type) else str(value))
+        name_str = value if isinstance(value, str) else (value.__name__ if isinstance(value, builtins.type) else str(value))
         return _DType(name_str.lower())
     except Exception:
         return value
 
 
-def finfo(dtype: ArrayLikeSpec) -> ArrayLikeSpec:
+def finfo(dtype: DTypeSpec) -> _DtypesFInfo:
     """Machine limits for floating point types.
 
     Args:
         dtype: The kind of floating point data-type.
 
     Returns:
-        Machine limits.
+        _DtypesFInfo: Machine limits.
     """
-    from zero_jax.dtypes import finfo as _dtypes_finfo
-
-    return _dtypes_finfo(dtype)
+    return _DtypesFInfo(dtype)
 
 
-def iinfo(int_type: ArrayLikeSpec) -> ArrayLikeSpec:
+def iinfo(int_type: DTypeSpec | ArrayLikeSpec) -> _DtypesIInfo:
     """Machine limits for integer types.
 
     Args:
         int_type: The kind of integer data type.
 
     Returns:
-        Machine limits.
+        _DtypesIInfo: Machine limits.
     """
-    from zero_jax.dtypes import iinfo as _dtypes_iinfo
-
-    return _dtypes_iinfo(int_type)
+    return _DtypesIInfo(int_type)
 
 
-def can_cast(from_: ArrayLikeSpec, to: ArrayLikeSpec, casting: str = "safe") -> ArrayLikeSpec:
+def can_cast(from_: DTypeSpec | ArrayLikeSpec, to: DTypeSpec | ArrayLikeSpec, casting: str = "safe") -> builtins.bool:
     """Returns True if cast between data types can occur according to the casting rule.
 
     Args:
@@ -201,12 +206,14 @@ def can_cast(from_: ArrayLikeSpec, to: ArrayLikeSpec, casting: str = "safe") -> 
         casting: Casting rule.
 
     Returns:
-        True if cast can occur.
+        bool: True if cast can occur.
     """
-    return _safe_bool(ops.can_cast(from_, to, casting=casting))
+    f_arg: OpValue = _resolve_cast_dtype(from_) if not isinstance(from_, (Tensor, ndarray)) else _to_tensor(from_)
+    t_arg: OpValue = _resolve_cast_dtype(to) if not isinstance(to, (Tensor, ndarray)) else _to_tensor(to)
+    return _safe_bool(ops.can_cast(f_arg, t_arg, casting=casting))
 
 
-def promote_types(type1: ArrayLikeSpec, type2: ArrayLikeSpec) -> ArrayLikeSpec:
+def promote_types(type1: DTypeSpec | ArrayLikeSpec, type2: DTypeSpec | ArrayLikeSpec) -> CompilerDType | str:
     """Execute ``promote_types``.
 
     Args:
@@ -214,27 +221,29 @@ def promote_types(type1: ArrayLikeSpec, type2: ArrayLikeSpec) -> ArrayLikeSpec:
         type2: Input parameter ``type2``.
 
     Returns:
-        The operation result.
+        CompilerDType | str: The operation result.
     """
-    return _wrap(ops.promote_types(type1, type2))
+    t1 = _resolve_cast_dtype(type1) if not isinstance(type1, (Tensor, ndarray)) else _to_tensor(type1).dtype
+    t2 = _resolve_cast_dtype(type2) if not isinstance(type2, (Tensor, ndarray)) else _to_tensor(type2).dtype
+    raw = ops.promote_types(t1, t2)
+    return raw if isinstance(raw, (_DType, str)) else _resolve_cast_dtype(str(raw))
 
 
-def result_type(*arrays_and_dtypes: ArrayLikeSpec) -> ArrayLikeSpec:
+def result_type(*arrays_and_dtypes: DTypeSpec | ArrayLikeSpec) -> CompilerDType | str:
     """Execute ``result_type``.
 
     Args:
         *arrays_and_dtypes: Input parameter ``arrays_and_dtypes``.
 
     Returns:
-        The operation result.
+        CompilerDType | str: The operation result.
     """
-    import zero_jax._compiler_proxy_ops as ops
+    processed: list[OpValue] = [_to_tensor(x) if isinstance(x, (ndarray, Tensor, ArrayProtocol)) else _resolve_cast_dtype(x) for x in arrays_and_dtypes]
+    raw = ops.result_type(*processed)
+    return raw if isinstance(raw, (_DType, str)) else _resolve_cast_dtype(str(raw))
 
-    processed = [_to_tensor(x) if isinstance(x, (ndarray, Tensor, ArrayProtocol)) else x for x in arrays_and_dtypes]
-    return _wrap(ops.result_type(*processed))
 
-
-def issubdtype(arg1: ArrayLikeSpec, arg2: ArrayLikeSpec) -> bool:
+def issubdtype(arg1: DTypeSpec | ArrayLikeSpec | builtins.type, arg2: DTypeSpec | ArrayLikeSpec | builtins.type) -> builtins.bool:
     """Execute ``issubdtype``.
 
     Args:
@@ -242,12 +251,14 @@ def issubdtype(arg1: ArrayLikeSpec, arg2: ArrayLikeSpec) -> bool:
         arg2: Input parameter ``arg2``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
-    return _safe_bool(ops.issubdtype(arg1, arg2))
+    a1: OpValue = arg1 if isinstance(arg1, (str, _DType, builtins.type)) else str(arg1)
+    a2: OpValue = arg2 if isinstance(arg2, (str, _DType, builtins.type)) else str(arg2)
+    return _safe_bool(ops.issubdtype(a1, a2))
 
 
-def isdtype(dtype: ArrayLikeSpec, kind: ArrayLikeSpec) -> bool:
+def isdtype(dtype: DTypeSpec | builtins.type, kind: str | builtins.type | tuple[str | builtins.type, ...] | None) -> builtins.bool:
     """Execute ``isdtype``.
 
     Args:
@@ -255,12 +266,14 @@ def isdtype(dtype: ArrayLikeSpec, kind: ArrayLikeSpec) -> bool:
         kind: Input parameter ``kind``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
-    return _safe_bool(ops.issubdtype(dtype, kind))
+    dt_val: OpValue = dtype if isinstance(dtype, (str, _DType, builtins.type)) or dtype is None else str(dtype)
+    kind_val: OpValue = tuple(kind) if isinstance(kind, tuple) else kind
+    return _safe_bool(ops.issubdtype(dt_val, kind_val))
 
 
-def uint(x: ArrayLikeSpec = 0) -> ArrayLikeSpec:
+def uint(x: ArrayLikeSpec = 0) -> ndarray:
     """Execute ``uint``.
 
     Args:
@@ -274,7 +287,7 @@ def uint(x: ArrayLikeSpec = 0) -> ArrayLikeSpec:
     return array(x, dtype=_DType.UInt32)
 
 
-def uint4(x: ArrayLikeSpec = 0) -> ArrayLikeSpec:
+def uint4(x: ArrayLikeSpec = 0) -> ndarray:
     """Execute ``uint4``.
 
     Args:
@@ -288,7 +301,7 @@ def uint4(x: ArrayLikeSpec = 0) -> ArrayLikeSpec:
     return array(x, dtype=_DType.UInt8)
 
 
-def astype(x: ArrayLikeSpec, dtype: ArrayLikeSpec, copy: ArrayLikeSpec = False, device: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def astype(x: ArrayLikeSpec, dtype: DTypeSpec, copy: builtins.bool = False, device: PyTree = None) -> ndarray:
     """Copy of the array, cast to a specified type.
 
     Args:
@@ -298,89 +311,88 @@ def astype(x: ArrayLikeSpec, dtype: ArrayLikeSpec, copy: ArrayLikeSpec = False, 
         device: Device to place the returned array.
 
     Returns:
-        The cast array.
+        ndarray: The cast array.
     """
+    _ = (copy, device)
     return _wrap(ops.cast(_to_tensor(x), dtype))
 
 
-def isscalar(element: ArrayLikeSpec) -> builtins.bool:
+def isscalar(element: PyTree) -> builtins.bool:
     """Execute ``isscalar``.
 
     Args:
         element: Input parameter ``element``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
     if isinstance(element, (ndarray, Tensor)):
         return False
     return isinstance(element, (int, float, complex, builtins.bool, str, bytes)) or element is None
 
 
-def iterable(y: ArrayLikeSpec) -> bool:
+def iterable(y: PyTree) -> builtins.bool:
     """Execute ``iterable``.
 
     Args:
         y: Input parameter ``y``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
     raw = y._tensor.data if isinstance(y, ndarray) else (y.data if isinstance(y, Tensor) else y)
     return _safe_bool(ops.iterable(raw))
 
 
-def iscomplex(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def iscomplex(x: ArrayLikeSpec) -> ndarray:
     """Returns a bool array, where True if input element is complex.
 
     Args:
         x: Input array.
 
     Returns:
-        Boolean array.
+        ndarray: Boolean array.
     """
     return _wrap(ops.iscomplex(_to_tensor(x)))
 
 
-def iscomplexobj(x: ArrayLikeSpec) -> bool:
-    # Using proxy node if possible
+def iscomplexobj(x: ArrayLikeSpec) -> builtins.bool:
     """Execute ``iscomplexobj``.
 
     Args:
         x: Input parameter ``x``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
     return _safe_bool(ops.iscomplexobj(_to_tensor(x)))
 
 
-def isreal(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def isreal(x: ArrayLikeSpec) -> ndarray:
     """Returns a bool array, where True if input element is real.
 
     Args:
         x: Input array.
 
     Returns:
-        Boolean array.
+        ndarray: Boolean array.
     """
     return _wrap(ops.isreal(_to_tensor(x)))
 
 
-def isrealobj(x: ArrayLikeSpec) -> bool:
+def isrealobj(x: ArrayLikeSpec) -> builtins.bool:
     """Execute ``isrealobj``.
 
     Args:
         x: Input parameter ``x``.
 
     Returns:
-        The operation result.
+        bool: The operation result.
     """
-    raw = x._tensor.data if isinstance(x, ndarray) else (x.data if isinstance(x, Tensor) else x)
-    return _safe_bool(ops.isrealobj(raw))
+    return _safe_bool(ops.isrealobj(_to_tensor(x)))
 
 
-def _safe_bool(val: ArrayLikeSpec) -> builtins.bool:
+def _safe_bool(val: OpValue | PyTree) -> builtins.bool:
     """Safely convert a tensor or scalar to a Python boolean.
 
     Args:
@@ -394,7 +406,7 @@ def _safe_bool(val: ArrayLikeSpec) -> builtins.bool:
     return builtins.bool(val)
 
 
-def get_printoptions() -> ArrayLikeSpec:
+def get_printoptions() -> dict[str, int | str | builtins.bool | None]:
     """Return the current print options dictionary.
 
     Returns:
@@ -418,9 +430,9 @@ def get_printoptions() -> ArrayLikeSpec:
 def array_repr(
     arr: ArrayLikeSpec,
     max_line_width: ArrayLikeSpec = None,
-    precision: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
     suppress_small: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> str:
     """Return the string representation of an array.
 
     Args:
@@ -432,20 +444,22 @@ def array_repr(
     Returns:
         String representation.
     """
-    return ops.array_repr(
-        _to_tensor(arr),
-        max_line_width=max_line_width,
-        precision=precision,
-        suppress_small=suppress_small,
+    return str(
+        ops.array_repr(
+            _to_tensor(arr),
+            max_line_width=max_line_width,
+            precision=precision,
+            suppress_small=suppress_small,
+        )
     )
 
 
 def array_str(
     arr: ArrayLikeSpec,
     max_line_width: ArrayLikeSpec = None,
-    precision: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
     suppress_small: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> str:
     """Return a string representation of the data in an array.
 
     Args:
@@ -457,11 +471,13 @@ def array_str(
     Returns:
         String representation.
     """
-    return ops.array_str(
-        _to_tensor(arr),
-        max_line_width=max_line_width,
-        precision=precision,
-        suppress_small=suppress_small,
+    return str(
+        ops.array_str(
+            _to_tensor(arr),
+            max_line_width=max_line_width,
+            precision=precision,
+            suppress_small=suppress_small,
+        )
     )
 
 
@@ -471,7 +487,7 @@ def load(
     allow_pickle: builtins.bool = False,
     fix_imports: builtins.bool = True,
     encoding: str = "ASCII",
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Load arrays or pickled objects from ``.npy``, ``.npz`` or pickled files.
 
     Args:
@@ -495,7 +511,7 @@ def load(
     )
 
 
-def save(file: ArrayLikeSpec, arr: ArrayLikeSpec, allow_pickle: bool = True, fix_imports: bool = True) -> None:
+def save(file: ArrayLikeSpec, arr: ArrayLikeSpec, allow_pickle: builtins.bool = True, fix_imports: builtins.bool = True) -> None:
     """JAX API implementation for save.
 
     Args:
@@ -504,7 +520,7 @@ def save(file: ArrayLikeSpec, arr: ArrayLikeSpec, allow_pickle: bool = True, fix
         allow_pickle: Input parameter ``allow_pickle``.
         fix_imports: Input parameter ``fix_imports``.
     """
-    ops.save(file, _to_tensor(arr), allow_pickle, fix_imports)
+    ops.save(str(file), _to_tensor(arr), allow_pickle, fix_imports)
 
 
 def savez(file: ArrayLikeSpec, *args: ArrayLikeSpec, **kwds: ArrayLikeSpec) -> None:
@@ -516,7 +532,7 @@ def savez(file: ArrayLikeSpec, *args: ArrayLikeSpec, **kwds: ArrayLikeSpec) -> N
         **kwds: Input parameter ``kwds``.
     """
     ops.savez(
-        file,
+        str(file),
         *[_to_tensor(a) for a in args],
         **{k: _to_tensor(v) for k, v in kwds.items()},
     )

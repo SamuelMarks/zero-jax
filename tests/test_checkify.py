@@ -21,14 +21,14 @@ def test_checkify_pass_and_fail() -> None:
     """Verify checkify records failed assertions and returns None on success."""
 
     @checkify
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: int) -> int:
         """Checked function.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Doubled input.
+            int: Doubled input.
         """
         check(x > 0, "x must be positive, got {}", x)
         return x * 2

@@ -1,7 +1,5 @@
 """Frontend API routing for jax.version."""
 
-from __future__ import annotations
-
 from zero_jax import __version__, __version_info__
 
 from . import datetime, os, pathlib, subprocess

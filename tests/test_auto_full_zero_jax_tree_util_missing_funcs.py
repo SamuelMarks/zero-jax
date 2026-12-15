@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import zero_jax.tree_util.missing_funcs as mod
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import PyTree
 
 
 def test_missing_funcs_non_paired_key_children() -> None:
@@ -12,7 +12,7 @@ def test_missing_funcs_non_paired_key_children() -> None:
     class RawKeyNode:
         """Custom node returning plain children from flatten_with_keys."""
 
-        def __init__(self, val: ArrayLikeSpec) -> None:
+        def __init__(self, val: PyTree) -> None:
             """Initialize RawKeyNode.
 
             Args:

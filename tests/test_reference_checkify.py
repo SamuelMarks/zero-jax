@@ -9,14 +9,14 @@ from zero_jax._types import ArrayLikeSpec
 def test_checkify_basic() -> None:
     """Verify ``zero_jax.experimental.checkify.checkify`` wraps functions and returns ``(err, out)``."""
 
-    def f_zero(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f_zero(x: int) -> int:
         """Increment ``x`` by ``1``.
 
         Args:
             x: Input scalar or array.
 
         Returns:
-            ArrayLikeSpec: Incremented value.
+            int: Incremented value.
         """
         return x + 1
 

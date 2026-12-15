@@ -35,7 +35,19 @@ def test_custom_gradient() -> None:
 
 def test_class_custom_jvp() -> None:
     """Test class custom_jvp."""
-    obj = mod.custom_jvp(lambda x: x * 3.0)
+
+    def _scale3(x: jnp.ndarray) -> jnp.ndarray:
+        """Multiply ``x`` by ``3.0``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            jnp.ndarray: Scaled array.
+        """
+        return x * 3.0
+
+    obj = mod.custom_jvp(_scale3)
     assert_allclose(obj(jnp.array(2.0)), 6.0)
 
 
@@ -51,7 +63,19 @@ def test_custom_jvp_call_p() -> None:
 
 def test_class_custom_vjp() -> None:
     """Test class custom_vjp."""
-    obj = mod.custom_vjp(lambda x: x - 1.0)
+
+    def _sub1(x: jnp.ndarray) -> jnp.ndarray:
+        """Subtract ``1.0`` from ``x``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            jnp.ndarray: Shifted array.
+        """
+        return x - 1.0
+
+    obj = mod.custom_vjp(_sub1)
     assert_allclose(obj(jnp.array(5.0)), 4.0)
 
 

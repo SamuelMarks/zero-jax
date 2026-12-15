@@ -8,7 +8,7 @@ import pytest
 import zero_jax._compiler_proxy_ops as compiler_ops
 import zero_jax.numpy as jnp
 from tests.fuzz_utils import generate_random_arrays
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import VariadicCallable
 
 SKIP_OPS = {
     "OpDef",
@@ -73,7 +73,7 @@ def test_fuzz_utils_branches() -> None:
 
 
 @pytest.mark.parametrize("op_name", [op for op in compiler_ops.__all__ if op not in SKIP_OPS])
-def test_op_coverage(op_name: str, check_allclose: ArrayLikeSpec) -> None:
+def test_op_coverage(op_name: str, check_allclose: VariadicCallable[None]) -> None:
     """Execute ``test_op_coverage`` on ``zero_jax`` compiler proxy ops.
 
     Args:

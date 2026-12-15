@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import argmax, argsort, asarray, exp, float32, mean, pi, sqrt, std, unique, var
 
 from . import (
@@ -63,7 +64,7 @@ class gaussian_kde:
         self.name = name
         self.value = value
 
-    def __call__(self, points: ArrayLikeSpec) -> ArrayLikeSpec:
+    def __call__(self, points: ArrayLikeSpec) -> ndarray:
         """Evaluate the estimated density on ``points``.
 
         Args:
@@ -74,7 +75,7 @@ class gaussian_kde:
         """
         return self.evaluate(points)
 
-    def evaluate(self, points: ArrayLikeSpec) -> ArrayLikeSpec:
+    def evaluate(self, points: ArrayLikeSpec) -> ndarray:
         """Evaluate the estimated density on ``points``.
 
         Args:
@@ -116,7 +117,7 @@ def rankdata(
     *,
     axis: int | None = None,
     nan_policy: str = "propagate",
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Assign ranks to data, dealing with ties appropriately.
 
     Args:
@@ -141,7 +142,7 @@ def sem(
     nan_policy: str = "propagate",
     *,
     keepdims: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the standard error of the mean.
 
     Args:

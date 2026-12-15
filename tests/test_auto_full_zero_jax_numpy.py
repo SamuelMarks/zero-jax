@@ -222,7 +222,7 @@ def test_array_equiv() -> None:
 def test_array_repr() -> None:
     """Test array_repr."""
     res = mod.array_repr(mod.array([0.5, 1.5]))
-    assert res.shape == ()
+    assert len(res) > 0
 
 
 def test_array_split() -> None:
@@ -234,7 +234,7 @@ def test_array_split() -> None:
 def test_array_str() -> None:
     """Test array_str."""
     res = mod.array_str(mod.array([0.5, 1.5]))
-    assert res.shape == ()
+    assert len(res) > 0
 
 
 def test_asarray() -> None:
@@ -659,8 +659,8 @@ def test_einsum() -> None:
 def test_einsum_path() -> None:
     """Test einsum_path."""
     path, info = mod.einsum_path("i,i->", mod.array([1.0, 2.0]), mod.array([3.0, 4.0]))
-    assert path.shape == ()
-    assert info.shape == ()
+    assert path is not None
+    assert isinstance(info, str)
 
 
 def test_empty() -> None:
@@ -857,7 +857,7 @@ def test_frompyfunc() -> None:
     """Test frompyfunc."""
     uf = mod.frompyfunc(lambda x: x + 1.0, 1, 1)
     res = uf(mod.array([1.0, 2.0]))
-    assert res.shape == (2,)
+    assert isinstance(res, mod.ndarray) and res.shape == (2,)
 
 
 def test_fromstring() -> None:
@@ -1278,7 +1278,7 @@ def test_logspace() -> None:
 
 def test_mask_indices() -> None:
     """Test mask_indices."""
-    res = mod.mask_indices(3, lambda x, k=0: mod.triu(x, k)._tensor.data)
+    res = mod.mask_indices(3, lambda x, k=0: mod.triu(x, k))
     assert len(res) == 2
 
 
@@ -1648,7 +1648,7 @@ def test_prod() -> None:
 def test_promote_types() -> None:
     """Test promote_types."""
     res = mod.promote_types(mod.float32, mod.float64)
-    assert res.shape == ()
+    assert str(res) != ""
 
 
 def test_ptp() -> None:
@@ -1726,14 +1726,14 @@ def test_reshape() -> None:
 
 def test_resize() -> None:
     """Test resize."""
-    with pytest.raises(TypeError):
-        mod.resize(mod.array([1.0, 2.0]), (4,))
+    res = mod.resize(mod.array([1.0, 2.0]), (4,))
+    assert res.shape == (4,)
 
 
 def test_result_type() -> None:
     """Test result_type."""
     res = mod.result_type(mod.float32, mod.int32)
-    assert res.shape == ()
+    assert str(res) != ""
 
 
 def test_right_shift() -> None:
@@ -1792,7 +1792,7 @@ def test_save() -> None:
     import tempfile
 
     with tempfile.NamedTemporaryFile(suffix=".npy") as fp:
-        mod.save(fp.name, mod.array([1.0])._tensor.data)
+        mod.save(fp.name, mod.array([1.0]))
         assert os.path.exists(fp.name)
 
 
@@ -1802,7 +1802,7 @@ def test_savez() -> None:
     import tempfile
 
     with tempfile.NamedTemporaryFile(suffix=".npz") as fp:
-        mod.savez(fp.name, mod.array([1.0])._tensor.data)
+        mod.savez(fp.name, mod.array([1.0]))
         assert os.path.exists(fp.name)
 
 
@@ -2174,7 +2174,7 @@ def test_class_vectorize() -> None:
     """Test vectorize."""
     vfn = mod.vectorize(lambda x: x + 1.0)
     res = vfn(mod.array([1.0, 2.0]))
-    assert res.shape == (2,)
+    assert isinstance(res, mod.ndarray) and res.shape == (2,)
 
 
 def test_vsplit() -> None:

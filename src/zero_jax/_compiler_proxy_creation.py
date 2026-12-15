@@ -7,9 +7,19 @@ from collections.abc import Sequence
 import ml_switcheroo_compiler.ops.creation as _original_creation
 from ml_switcheroo_compiler.core.device import Device
 from ml_switcheroo_compiler.core.dtype import DType
-from ml_switcheroo_compiler.core.tensor import Tensor
+from ml_switcheroo_compiler.core.tensor import Tensor, ensure_tensor
 
-from zero_jax._types import RealScalar, ShapeSpec, ShapeTuple, TensorOrScalar
+from zero_jax._proxy._canonical import (
+    _resolve_cast_dtype,
+    c_arange,
+    c_full,
+    c_full_like,
+    c_ones,
+    c_ones_like,
+    c_zeros,
+    c_zeros_like,
+)
+from zero_jax._types import DTypeSpec, RealScalar, ShapeSpec, ShapeTuple, TensorOrScalar
 
 
 def _validate_shape(shape: ShapeSpec) -> int | ShapeTuple:
@@ -40,7 +50,7 @@ def _validate_shape(shape: ShapeSpec) -> int | ShapeTuple:
 
 def zeros(
     shape: ShapeSpec,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor filled with zeros.
@@ -53,12 +63,13 @@ def zeros(
     Returns:
         Tensor: A tensor filled with zeros.
     """
-    return _original_creation.zeros(shape=_validate_shape(shape), dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return c_zeros(shape=_validate_shape(shape), dtype=dt, device=device)
 
 
 def ones(
     shape: ShapeSpec,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor filled with ones.
@@ -71,13 +82,14 @@ def ones(
     Returns:
         Tensor: A tensor filled with ones.
     """
-    return _original_creation.ones(shape=_validate_shape(shape), dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return c_ones(shape=_validate_shape(shape), dtype=dt, device=device)
 
 
 def full(
     shape: ShapeSpec,
-    fill_value: RealScalar,
-    dtype: DType | None = None,
+    fill_value: RealScalar | TensorOrScalar,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor filled with a scalar value.
@@ -91,12 +103,14 @@ def full(
     Returns:
         Tensor: A tensor filled with ``fill_value``.
     """
-    return _original_creation.full(shape=_validate_shape(shape), fill_value=fill_value, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    fv: float = float(fill_value.item()) if isinstance(fill_value, Tensor) else (float(fill_value.real) if isinstance(fill_value, complex) else float(fill_value))
+    return c_full(shape=_validate_shape(shape), fill_value=fv, dtype=dt, device=device)
 
 
 def zeros_like(
     input: Tensor,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor of zeros with the same shape and type as ``input``.
@@ -109,12 +123,13 @@ def zeros_like(
     Returns:
         Tensor: A tensor of zeros with the same shape as ``input``.
     """
-    return _original_creation.zeros_like(input=input, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return c_zeros_like(input=input, dtype=dt, device=device)
 
 
 def ones_like(
     input: Tensor,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor of ones with the same shape and type as ``input``.
@@ -127,13 +142,14 @@ def ones_like(
     Returns:
         Tensor: A tensor of ones with the same shape as ``input``.
     """
-    return _original_creation.ones_like(input=input, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return c_ones_like(input=input, dtype=dt, device=device)
 
 
 def full_like(
     input: Tensor,
-    fill_value: RealScalar,
-    dtype: DType | None = None,
+    fill_value: RealScalar | TensorOrScalar,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
 ) -> Tensor:
     """Create a tensor filled with ``fill_value`` with the same shape as ``input``.
@@ -147,16 +163,18 @@ def full_like(
     Returns:
         Tensor: A tensor filled with ``fill_value``.
     """
-    return _original_creation.full_like(input=input, fill_value=fill_value, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    fv: float = float(fill_value.item()) if isinstance(fill_value, Tensor) else (float(fill_value.real) if isinstance(fill_value, complex) else float(fill_value))
+    return c_full_like(input=input, fill_value=fv, dtype=dt, device=device)
 
 
 def arange(
     start: RealScalar = 0,
     stop: RealScalar | None = None,
     step: RealScalar = 1,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
-) -> TensorOrScalar:
+) -> Tensor:
     """Create a 1-D tensor with evenly spaced values within a given interval.
 
     Args:
@@ -167,18 +185,19 @@ def arange(
         device: Target device for the output tensor.
 
     Returns:
-        TensorOrScalar: 1-D tensor of evenly spaced values.
+        Tensor: 1-D tensor of evenly spaced values.
     """
-    return _original_creation.arange(start=start, stop=stop, step=step, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return c_arange(start=start, stop=stop, step=step, dtype=dt, device=device)
 
 
 def eye(
     n: int,
     m: int | None = None,
     k: int = 0,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
-) -> TensorOrScalar:
+) -> Tensor:
     """Create a 2-D tensor with ones on the diagonal and zeros elsewhere.
 
     Args:
@@ -189,16 +208,17 @@ def eye(
         device: Target device for the returned tensor.
 
     Returns:
-        TensorOrScalar: 2-D identity-like tensor.
+        Tensor: 2-D identity-like tensor.
     """
-    return _original_creation.eye(n=n, m=m, k=k, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return ensure_tensor(_original_creation.eye(n=n, m=m, k=k, dtype=dt, device=device))
 
 
 def identity(
     n: int,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
-) -> TensorOrScalar:
+) -> Tensor:
     """Create a square identity matrix of size ``n x n``.
 
     Args:
@@ -207,18 +227,19 @@ def identity(
         device: Target device for the returned tensor.
 
     Returns:
-        TensorOrScalar: 2-D square identity tensor.
+        Tensor: 2-D square identity tensor.
     """
-    return _original_creation.identity(n=n, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return ensure_tensor(_original_creation.identity(n=n, dtype=dt, device=device))
 
 
 def linspace(
     start: RealScalar,
     stop: RealScalar,
     steps: int,
-    dtype: DType | None = None,
+    dtype: DTypeSpec = None,
     device: Device | None = None,
-) -> TensorOrScalar:
+) -> Tensor:
     """Create a 1-D tensor of ``steps`` evenly spaced points between ``start`` and ``stop``.
 
     Args:
@@ -229,9 +250,10 @@ def linspace(
         device: Target device for the output tensor.
 
     Returns:
-        TensorOrScalar: 1-D tensor of evenly spaced values.
+        Tensor: 1-D tensor of evenly spaced values.
     """
-    return _original_creation.linspace(start=start, stop=stop, steps=steps, dtype=dtype, device=device)
+    dt = _resolve_cast_dtype(dtype) if dtype is not None else None
+    return ensure_tensor(_original_creation.linspace(start=start, stop=stop, steps=steps, dtype=dt, device=device))
 
 
 __all__ = [

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, maximum, where
 from zero_jax.scipy.stats import norm as _norm
 
 
-def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal log probability distribution function.
 
     Args:
@@ -31,7 +32,7 @@ def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeS
     return where((z >= a_arr) & (z <= b_arr), val, float("-inf"))
 
 
-def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal probability distribution function.
 
     Args:
@@ -47,7 +48,7 @@ def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec
     return exp(logpdf(x, a, b, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal cumulative distribution function.
 
     Args:
@@ -72,7 +73,7 @@ def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec
     return where(z < a_arr, 0.0, where(z > b_arr, 1.0, val))
 
 
-def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal log cumulative distribution function.
 
     Args:
@@ -88,7 +89,7 @@ def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeS
     return log(cdf(x, a, b, loc, scale))
 
 
-def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal distribution survival function.
 
     Args:
@@ -104,7 +105,7 @@ def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec 
     return 1.0 - cdf(x, a, b, loc, scale)
 
 
-def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, b: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Truncated normal distribution log survival function.
 
     Args:

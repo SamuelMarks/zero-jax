@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec
+from collections.abc import Sequence
+
+from zero_jax._types import ArrayLikeSpec, Callable, P, PyTree, R
 from zero_jax.tree_util.missing_funcs import tree_reduce, tree_transpose
 from zero_jax.tree_util.pytree import (
     PyTreeDef,
@@ -15,7 +17,7 @@ from zero_jax.tree_util.pytree import (
 )
 
 
-def all(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
+def all(tree: PyTree, *, is_leaf: Callable[[PyTree], bool] | None = None) -> bool:
     """Check whether all leaves of a PyTree are truthy.
 
     Args:
@@ -28,7 +30,7 @@ def all(tree: ArrayLikeSpec, *, is_leaf: ArrayLikeSpec = None) -> bool:
     return tree_all(tree, is_leaf=is_leaf)
 
 
-def flatten(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> tuple[list[ArrayLikeSpec], PyTreeDef]:
+def flatten(tree: PyTree, is_leaf: Callable[[PyTree], bool] | None = None) -> tuple[list[PyTree], PyTreeDef]:
     """Flatten a PyTree into a list of leaves and a ``PyTreeDef``.
 
     Args:
@@ -41,7 +43,7 @@ def flatten(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> tuple[list[Ar
     return tree_flatten(tree, is_leaf=is_leaf)
 
 
-def leaves(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> list[ArrayLikeSpec]:
+def leaves(tree: PyTree, is_leaf: Callable[[PyTree], bool] | None = None) -> list[PyTree]:
     """Return the flat list of leaves of a PyTree.
 
     Args:
@@ -54,7 +56,12 @@ def leaves(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> list[ArrayLike
     return tree_leaves(tree, is_leaf=is_leaf)
 
 
-def map(f: ArrayLikeSpec, tree: ArrayLikeSpec, *rest: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def map(
+    f: Callable[P, R],
+    tree: PyTree,
+    *rest: PyTree,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> PyTree:
     """Map a multi-argument function ``f`` over the leaves of one or more PyTrees.
 
     Args:
@@ -64,17 +71,17 @@ def map(f: ArrayLikeSpec, tree: ArrayLikeSpec, *rest: ArrayLikeSpec, is_leaf: Ar
         is_leaf: Optional leaf predicate.
 
     Returns:
-        ArrayLikeSpec: New PyTree with mapped leaves.
+        PyTree: New PyTree with mapped leaves.
     """
     return tree_map(f, tree, *rest, is_leaf=is_leaf)
 
 
 def reduce(
-    f: ArrayLikeSpec,
-    tree: ArrayLikeSpec,
-    initializer: ArrayLikeSpec = None,
-    is_leaf: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    f: Callable[P, R],
+    tree: PyTree,
+    initializer: PyTree = None,
+    is_leaf: Callable[[PyTree], bool] | None = None,
+) -> PyTree:
     """Reduce a binary function ``f`` over the leaves of a PyTree.
 
     Args:
@@ -84,12 +91,12 @@ def reduce(
         is_leaf: Optional leaf predicate.
 
     Returns:
-        ArrayLikeSpec: Reduced value.
+        PyTree: Reduced value.
     """
     return tree_reduce(f, tree, initializer=initializer, is_leaf=is_leaf)
 
 
-def structure(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> PyTreeDef:
+def structure(tree: PyTree, is_leaf: Callable[[PyTree], bool] | None = None) -> PyTreeDef:
     """Return the :class:`PyTreeDef` structure of a PyTree.
 
     Args:
@@ -105,8 +112,8 @@ def structure(tree: ArrayLikeSpec, is_leaf: ArrayLikeSpec = None) -> PyTreeDef:
 def transpose(
     outer_treedef: PyTreeDef,
     inner_treedef: PyTreeDef,
-    pytree_to_transpose: ArrayLikeSpec,
-) -> ArrayLikeSpec:
+    pytree_to_transpose: PyTree,
+) -> PyTree:
     """Transpose a PyTree with structure ``outer_treedef`` of ``inner_treedef``.
 
     Args:
@@ -120,7 +127,7 @@ def transpose(
     return tree_transpose(outer_treedef, inner_treedef, pytree_to_transpose)
 
 
-def unflatten(treedef: PyTreeDef, leaves: list[ArrayLikeSpec]) -> ArrayLikeSpec:
+def unflatten(treedef: PyTreeDef, leaves: Sequence[PyTree]) -> PyTree:
     """Reconstruct a PyTree from its ``treedef`` and ``leaves``.
 
     Args:

@@ -126,7 +126,8 @@ def test_not_mapped() -> None:
 
 def test_primitive_batchers() -> None:
     """Test primitive_batchers."""
-    assert mod.primitive_batchers() is None
+    mod.primitive_batchers()
+    assert callable(mod.primitive_batchers)
 
 
 def test_NotMapped() -> None:

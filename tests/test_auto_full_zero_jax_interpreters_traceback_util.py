@@ -28,8 +28,8 @@ def test_class_SimplifiedTraceback() -> None:
 
 def test_class_TypeVar() -> None:
     """Test class TypeVar."""
-    obj = mod.TypeVar("T")
-    assert obj.__name__ == "T"
+    T = mod.TypeVar("T")
+    assert T.__name__ == "T"
 
 
 def test_class_UnfilteredStackTrace() -> None:

@@ -38,9 +38,32 @@ def test_custom_jvp() -> None:
     """Test custom_jvp."""
     obj = mod.custom_jvp()
     assert obj() is None
-    cj = mod.custom_jvp(lambda x: x + 2.0)
-    rule = lambda p, t: (p[0] + 2.0, t[0])
-    assert cj.defjvp(rule) is rule
+
+    def _add2(x: jnp.ndarray) -> jnp.ndarray:
+        """Add ``2.0`` to ``x``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            jnp.ndarray: Shifted array.
+        """
+        return x + 2.0
+
+    def _add2_jvp(p: tuple[jnp.ndarray, ...], t: tuple[jnp.ndarray, ...]) -> tuple[jnp.ndarray, jnp.ndarray]:
+        """Custom JVP rule for ``_add2``.
+
+        Args:
+            p: Primal inputs tuple.
+            t: Tangent inputs tuple.
+
+        Returns:
+            tuple[jnp.ndarray, jnp.ndarray]: ``(primal_out, tangent_out)``.
+        """
+        return (p[0] + 2.0, t[0])
+
+    cj = mod.custom_jvp(_add2)
+    assert cj.defjvp(_add2_jvp) is _add2_jvp
     assert_allclose(cj(jnp.array(5.0)), 7.0)
 
 
@@ -48,8 +71,44 @@ def test_custom_vjp() -> None:
     """Test custom_vjp."""
     obj = mod.custom_vjp()
     assert obj() is None
-    cv = mod.custom_vjp(lambda x: x * 4.0)
-    cv.defvjp(lambda x: (x * 4.0, None), lambda _, g: (g * 4.0,))
+
+    def _mul4(x: jnp.ndarray) -> jnp.ndarray:
+        """Multiply ``x`` by ``4.0``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            jnp.ndarray: Scaled array.
+        """
+        return x * 4.0
+
+    def _mul4_fwd(x: jnp.ndarray) -> tuple[jnp.ndarray, None]:
+        """Forward VJP rule for ``_mul4``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            tuple[jnp.ndarray, None]: ``(primal_out, residual)``.
+        """
+        return (x * 4.0, None)
+
+    def _mul4_bwd(res: None, g: jnp.ndarray) -> tuple[jnp.ndarray]:
+        """Backward VJP rule for ``_mul4``.
+
+        Args:
+            res: Unused residual.
+            g: Output cotangent.
+
+        Returns:
+            tuple[jnp.ndarray]: Input cotangent tuple.
+        """
+        _ = res
+        return (g * 4.0,)
+
+    cv = mod.custom_vjp(_mul4)
+    cv.defvjp(_mul4_fwd, _mul4_bwd)
     assert_allclose(cv(jnp.array(3.0)), 12.0)
 
 

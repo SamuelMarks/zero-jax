@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import typing
+
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLike, ArrayLikeSpec, PyTree, T
 from zero_jax.lax.primitives import pmean, psum
 from zero_jax.numpy import arange, array, asarray, uint8
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, ndarray
@@ -21,12 +23,14 @@ def pbkdf2(passphrase: ArrayLikeSpec, salt: ArrayLikeSpec, iterations: int = 100
     Returns:
         ndarray: Derived key array of shape ``(key_length,)`` and dtype ``uint8``.
     """
-    pass_arr = asarray(passphrase).to_backend_array().ravel()
-    salt_arr = asarray(salt).to_backend_array().ravel()
+    from zero_jax.lax._slicing import _flat_ints
+
+    pass_vals = _flat_ints(passphrase)
+    salt_vals = _flat_ints(salt)
     state = 0x811C9DC5
-    for val in pass_arr:
+    for val in pass_vals:
         state = ((state ^ int(val)) * 0x01000193) & 0xFFFFFFFF
-    for val in salt_arr:
+    for val in salt_vals:
         state = ((state ^ int(val)) * 0x01000193) & 0xFFFFFFFF
     rounds = max(1, min(int(iterations), 256))
     for r in range(rounds):
@@ -35,7 +39,7 @@ def pbkdf2(passphrase: ArrayLikeSpec, salt: ArrayLikeSpec, iterations: int = 100
     return array(derived, dtype=uint8)
 
 
-def after_all(*operands: ArrayLikeSpec) -> ArrayLikeSpec:
+def after_all(*operands: ArrayLikeSpec) -> ndarray:
     """Order side-effecting operations by merging input tokens into a single new token.
 
     Args:
@@ -45,10 +49,10 @@ def after_all(*operands: ArrayLikeSpec) -> ArrayLikeSpec:
         ArrayLikeSpec: Synchronization token created after all ``operands``.
     """
     _ = operands
-    return ops.create_token()
+    return _wrap(ops.create_token())
 
 
-def all_gather(operand: ArrayLikeSpec, axis_name: str, tiled: bool = False) -> ndarray:
+def all_gather(operand: ArrayLikeSpec, axis_name: str | int, tiled: bool = False) -> ndarray:
     """Gather values of ``operand`` across all replicas along ``axis_name``.
 
     Args:
@@ -64,7 +68,7 @@ def all_gather(operand: ArrayLikeSpec, axis_name: str, tiled: bool = False) -> n
 
     coll = apply_axis_collective("all_gather", operand, axis_name)
     if coll is not None:
-        return coll
+        return coll if isinstance(coll, ndarray) else asarray(coll if isinstance(coll, (int, float, bool, complex)) else 0.0)
     return _wrap(ops.all_gather(_to_tensor(operand), 0))
 
 
@@ -83,7 +87,7 @@ def all_to_all(operand: ArrayLikeSpec, axis_name: str, split_axis: int, concat_a
     return _wrap(ops.all_to_all(_to_tensor(operand), split_axis, concat_axis, axis_name))
 
 
-def axis_index(axis_name: str) -> ArrayLikeSpec:
+def axis_index(axis_name: str) -> ndarray:
     """Return the replica index along the mapped axis ``axis_name``.
 
     Args:
@@ -92,7 +96,7 @@ def axis_index(axis_name: str) -> ArrayLikeSpec:
     Returns:
         ArrayLikeSpec: Replica index along ``axis_name``.
     """
-    return ops.axis_index(axis_name)
+    return _wrap(ops.axis_index(axis_name))
 
 
 def axis_size(axis_name: ArrayLikeSpec) -> int:
@@ -108,7 +112,7 @@ def axis_size(axis_name: ArrayLikeSpec) -> int:
     return 1
 
 
-def composite(decomposition: ArrayLikeSpec, name: str, version: int = 0) -> ArrayLikeSpec:
+def composite(decomposition: T, name: str, version: int = 0) -> T:
     """Wrap ``decomposition`` as a named StableHLO composite operation.
 
     Args:
@@ -117,22 +121,22 @@ def composite(decomposition: ArrayLikeSpec, name: str, version: int = 0) -> Arra
         version: Composite version number.
 
     Returns:
-        ArrayLikeSpec: Wrapped decomposition callable.
+        T: Wrapped decomposition callable.
     """
     _ = (name, version)
     return decomposition
 
 
-def create_token() -> ArrayLikeSpec:
+def create_token() -> ndarray:
     """Create a fresh synchronization token for ordering side effects.
 
     Returns:
-        ArrayLikeSpec: Newly created token.
+        ndarray: Newly created token.
     """
-    return ops.create_token()
+    return _wrap(ops.create_token())
 
 
-def dce_sink(val: ArrayLikeSpec, prevent_mlir_dce: bool = False) -> ArrayLikeSpec:
+def dce_sink(val: PyTree, prevent_mlir_dce: bool = False) -> PyTree:
     """Prevent dead-code elimination of ``val``.
 
     Args:
@@ -140,29 +144,29 @@ def dce_sink(val: ArrayLikeSpec, prevent_mlir_dce: bool = False) -> ArrayLikeSpe
         prevent_mlir_dce: Whether to emit an MLIR side-effecting sink barrier.
 
     Returns:
-        ArrayLikeSpec: Unmodified ``val``.
+        PyTree: Unmodified ``val``.
     """
     _ = prevent_mlir_dce
     return val
 
 
-def infeed() -> ArrayLikeSpec:
+def infeed() -> ndarray:
     """Read a value from the device infeed queue.
 
     Returns:
-        ArrayLikeSpec: Value received from the host infeed stream.
+        ndarray: Value received from the host infeed stream.
     """
-    return ops.infeed()
+    return _wrap(ops.infeed())
 
 
-def optimization_barrier(operand: ArrayLikeSpec) -> ArrayLikeSpec:
+def optimization_barrier(operand: PyTree) -> PyTree:
     """Prevent compiler optimizations from moving computations across ``operand``.
 
     Args:
         operand: Input array or PyTree.
 
     Returns:
-        ArrayLikeSpec: Unmodified ``operand``.
+        PyTree: Unmodified ``operand``.
     """
     return operand
 
@@ -190,7 +194,7 @@ def pbroadcast(operand: ArrayLikeSpec, axis_name: str) -> ndarray:
     return asarray(operand)
 
 
-def pcast(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, *, to: str = "varying") -> ArrayLikeSpec:
+def pcast(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, *, to: str = "varying") -> ndarray:
     """Perform a parallel collective cast of ``x`` along ``axis_name``.
 
     Args:
@@ -202,7 +206,7 @@ def pcast(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, *, to: str = "varying") ->
         ArrayLikeSpec: Cast array ``x``.
     """
     _ = (axis_name, to)
-    return x
+    return asarray(x)
 
 
 def pdot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, axis_name: str) -> ndarray:
@@ -219,7 +223,7 @@ def pdot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, axis_name: str) -> ndarray:
     return _wrap(ops.pdot(_to_tensor(lhs), _to_tensor(rhs), axis_name))
 
 
-def platform_dependent(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def platform_dependent(x: PyTree, y: PyTree) -> PyTree:
     """Select platform-specific branch ``x`` (or fallback ``y``).
 
     Args:
@@ -227,7 +231,7 @@ def platform_dependent(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
         y: Fallback value or branch.
 
     Returns:
-        ArrayLikeSpec: Selected value ``x``.
+        PyTree: Selected value ``x``.
     """
     _ = y
     return x
@@ -307,6 +311,52 @@ def psum_scatter(operand: ArrayLikeSpec, axis_name: str, scatter_dimension: int 
     return _wrap(ops.psum_scatter(_to_tensor(operand), scatter_dimension, axis_name))
 
 
+@typing.overload
+def psum_scatter_start(
+    operand: None = None,
+    axis_name: str = "i",
+    *,
+    scatter_dimension: int = 0,
+    axis_index_groups: ArrayLikeSpec = None,
+    tiled: bool = False,
+) -> None:
+    """Overload for :func:`psum_scatter_start` when ``operand`` is ``None``.
+
+    Args:
+        operand: ``None`` placeholder.
+        axis_name: Mapped collective axis name.
+        scatter_dimension: Dimension along which to scatter.
+        axis_index_groups: Optional replica index groups.
+        tiled: Whether to use tiled scattering.
+
+    Returns:
+        None: ``None`` when ``operand`` is ``None``.
+    """
+
+
+@typing.overload
+def psum_scatter_start(
+    operand: ArrayLike,
+    axis_name: str = "i",
+    *,
+    scatter_dimension: int = 0,
+    axis_index_groups: ArrayLikeSpec = None,
+    tiled: bool = False,
+) -> ndarray:
+    """Overload for :func:`psum_scatter_start` when ``operand`` is an array-like value.
+
+    Args:
+        operand: Input array to reduce-scatter.
+        axis_name: Mapped collective axis name.
+        scatter_dimension: Dimension along which to scatter.
+        axis_index_groups: Optional replica index groups.
+        tiled: Whether to use tiled scattering.
+
+    Returns:
+        ndarray: Reduce-scattered array.
+    """
+
+
 def psum_scatter_start(
     operand: ArrayLikeSpec = None,
     axis_name: str = "i",
@@ -314,7 +364,7 @@ def psum_scatter_start(
     scatter_dimension: int = 0,
     axis_index_groups: ArrayLikeSpec = None,
     tiled: bool = False,
-) -> ArrayLikeSpec:
+) -> ndarray | None:
     """Initiate an asynchronous collective reduce-scatter operation.
 
     Args:
@@ -356,7 +406,7 @@ def ragged_all_to_all(
     *,
     axis_name: ArrayLikeSpec,
     axis_index_groups: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Perform a ragged all-to-all collective exchange along ``axis_name``.
 
     Args:
@@ -373,10 +423,10 @@ def ragged_all_to_all(
         ArrayLikeSpec: Populated ``output`` buffer.
     """
     _ = (operand, input_offsets, send_sizes, output_offsets, recv_sizes, axis_name, axis_index_groups)
-    return output
+    return asarray(output)
 
 
-def stage(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def stage(x: PyTree) -> PyTree:
     """Stage ``x`` into the current trace/computation.
 
     Args:
@@ -388,7 +438,7 @@ def stage(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return x
 
 
-def with_sharding_constraint(x: ArrayLikeSpec, sharding: ArrayLikeSpec) -> ArrayLikeSpec:
+def with_sharding_constraint(x: PyTree, sharding: PyTree) -> PyTree:
     """Constrain the sharding of ``x`` to ``sharding``.
 
     Args:

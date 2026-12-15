@@ -26,8 +26,8 @@ def test_array_methods_v005_coverage() -> None:
     assert arr.transpose(1, 0).shape == (3, 2)
     assert arr.ravel(order="C", out_sharding=None).shape == (6,)
     assert arr.flatten(order="C", out_sharding=None).shape == (6,)
-    assert float(arr.sum(promote_integers=True).item()) == 21.0
-    assert float(arr.sum(initial=1.0, dtype=jnp.float32).item()) == 22.0
+    assert float(arr.sum(promote_integers=True).item().real) == 21.0
+    assert float(arr.sum(initial=1.0, dtype=jnp.float32).item().real) == 22.0
     assert arr.addressable_data(0).shape == (2, 3)
 
     bool_arr = jnp.array([[True, False], [True, True]])
@@ -36,8 +36,8 @@ def test_array_methods_v005_coverage() -> None:
     assert bool(bool_arr.any().item()) is True
     assert bool(bool_arr.any(where=jnp.array([[False, True], [False, False]])).item()) is False
 
-    assert int(arr.argmax().item()) == 3
-    assert int(arr.argmin().item()) == 1
+    assert int(arr.argmax().item().real) == 3
+    assert int(arr.argmin().item().real) == 1
     assert arr.argpartition(1, axis=-1).shape == (2, 3)
     assert arr.argsort(axis=-1, descending=False).shape == (2, 3)
     assert arr.argsort(axis=-1, descending=True).shape == (2, 3)
@@ -57,23 +57,23 @@ def test_array_methods_v005_coverage() -> None:
     assert arr.dot(jnp.ones((3, 2)), preferred_element_type=jnp.float32).dtype == jnp.float32
     nz = arr.nonzero()
     assert len(nz) == 2
-    assert float(arr.prod().item()) == 720.0
-    assert float(arr.prod(where=jnp.array([[True, True, True], [False, False, False]]), initial=2.0).item()) == 12.0
-    assert float(arr.ptp().item()) == 5.0
+    assert float(arr.prod().item().real) == 720.0
+    assert float(arr.prod(where=jnp.array([[True, True, True], [False, False, False]]), initial=2.0).item().real) == 12.0
+    assert float(arr.ptp().item().real) == 5.0
     assert arr.repeat(2, axis=0).shape == (4, 3)
     assert arr.round(decimals=1).shape == (2, 3)
     assert jnp.array([1.0, 3.0, 5.0]).searchsorted(jnp.array([2.0, 4.0])).tolist() == [1, 2]
     assert arr.sort(axis=-1, descending=False).shape == (2, 3)
     assert arr.sort(axis=-1, descending=True).shape == (2, 3)
     assert arr.sort(axis=None, descending=True).shape == (6,)
-    assert float(arr.std().item()) > 0.0
-    assert float(arr.std(correction=1).item()) > 0.0
+    assert float(arr.std().item().real) > 0.0
+    assert float(arr.std(correction=1).item().real) > 0.0
     assert arr.swapaxes(0, 1).shape == (3, 2)
     assert arr.take(jnp.array([0, 2])).shape == (2,)
     assert arr.to_device("cpu:0").shape == (2, 3)
-    assert float(arr.trace().item()) == 7.0
-    assert float(arr.var().item()) > 0.0
-    assert float(arr.var(correction=1).item()) > 0.0
+    assert float(arr.trace().item().real) == 7.0
+    assert float(arr.var().item().real) > 0.0
+    assert float(arr.var(correction=1).item().real) > 0.0
     assert arr.view().shape == (2, 3)
     assert arr.view(dtype=jnp.float32).shape in ((2, 3), (2, 6))
 
@@ -309,28 +309,40 @@ def test_lax_and_numpy_v005_coverage() -> None:
     assert lax.switch(0, [lambda x: x + 1, lambda x: x + 2], operand=5) == 6
     assert lax.axis_size("x") == 1
     assert lax.broadcast_like(jnp.array([1.0, 2.0]), jnp.zeros((3, 2))).shape == (3, 2)
-    comp_fn = lax.composite(lambda x: x, "my_op")
+
+    def _id_int(x: int) -> int:
+        """Return integer ``x`` unchanged.
+
+        Args:
+            x: Integer input.
+
+        Returns:
+            int: Unmodified integer.
+        """
+        return x
+
+    comp_fn = lax.composite(_id_int, "my_op")
     assert comp_fn(3) == 3
     assert lax.dce_sink(7) == 7
     assert lax.empty((2, 3)).shape == (2, 3)
-    assert float(lax.log2(jnp.array(8.0)).item()) == pytest.approx(3.0)
-    assert int(lax.mulhi(jnp.array(1 << 20), jnp.array(1 << 20)).item()) == (1 << 8)
-    assert float(lax.one_minus_square(jnp.array(0.5)).item()) == pytest.approx(0.75)
+    assert float(lax.log2(jnp.array(8.0)).item().real) == pytest.approx(3.0)
+    assert int(lax.mulhi(jnp.array(1 << 20), jnp.array(1 << 20)).item().real) == (1 << 8)
+    assert float(lax.one_minus_square(jnp.array(0.5)).item().real) == pytest.approx(0.75)
     assert lax.optimization_barrier(9) == 9
     assert lax.pcast(jnp.array([1.0]), "x").shape == (1,)
-    assert float(lax.polynomial(jnp.array(2.0), [1.0, 0.0, 1.0]).item()) == pytest.approx(5.0)
+    assert float(lax.polynomial(jnp.array(2.0), [1.0, 0.0, 1.0]).item().real) == pytest.approx(5.0)
     assert lax.psum_scatter_start(jnp.array([1.0])).shape == (1,)
     assert lax.psum_scatter_start() is None
     out_buf = jnp.zeros((2, 2))
     assert lax.ragged_all_to_all(out_buf, out_buf, [0], [1], [0], [1], axis_name="x") is out_buf
     assert lax.ragged_dot_general(jnp.ones((2, 3)), jnp.ones((3, 2)), [2]).shape == (2, 2)
     assert bool(lax.reduce_and(jnp.array([True, False]), [0]).item()) is False
-    assert float(lax.reduce_max(jnp.array([1.0, 5.0]), [0]).item()) == 5.0
-    assert float(lax.reduce_min(jnp.array([1.0, 5.0]), [0]).item()) == 1.0
+    assert float(lax.reduce_max(jnp.array([1.0, 5.0]), [0]).item().real) == 5.0
+    assert float(lax.reduce_min(jnp.array([1.0, 5.0]), [0]).item().real) == 1.0
     assert bool(lax.reduce_or(jnp.array([True, False]), [0]).item()) is True
-    assert float(lax.reduce_prod(jnp.array([2.0, 3.0]), [0]).item()) == 6.0
-    assert float(lax.reduce_sum(jnp.array([2.0, 3.0]), [0]).item()) == 5.0
-    assert int(lax.reduce_xor(jnp.array([1, 3, 2], dtype=jnp.int32), 0).item()) == 0
+    assert float(lax.reduce_prod(jnp.array([2.0, 3.0]), [0]).item().real) == 6.0
+    assert float(lax.reduce_sum(jnp.array([2.0, 3.0]), [0]).item().real) == 5.0
+    assert int(lax.reduce_xor(jnp.array([1, 3, 2], dtype=jnp.int32), 0).item().real) == 0
     assert lax.scaled_dot(jnp.ones((2, 3)), jnp.ones((3, 2)), jnp.ones((2, 1)), jnp.ones((1, 2)), preferred_element_type=jnp.float32).shape == (2, 2)
     assert lax.scaled_dot(jnp.ones((2, 3)), jnp.ones((3, 2)), dimension_numbers=(((1,), (0,)), ((), ()))).shape == (2, 2)
     assert lax.scaled_dot(jnp.ones((2, 3)), jnp.ones((3, 2))).shape == (2, 2)
@@ -338,7 +350,7 @@ def test_lax_and_numpy_v005_coverage() -> None:
     sub_res = lax.scatter_sub(jnp.array([10.0, 20.0]), jnp.array([[0]]), jnp.array([3.0]), sdn)
     assert sub_res.tolist() == [7.0, 20.0]
     sav = lax.shape_as_value((2, 3))
-    assert len(sav) == 2 and int(sav[0].item()) == 2
+    assert len(sav) == 2 and int(sav[0].item().real) == 2
     sp = lax.split(jnp.arange(6), [2, 4], axis=0)
     assert len(sp) == 2 and sp[0].shape == (2,) and sp[1].shape == (4,)
     st = lax.stack([jnp.array([1, 2]), jnp.array([3, 4])], axis=0)
@@ -357,30 +369,30 @@ def test_lax_and_numpy_v005_coverage() -> None:
     vm = jnp.vecmat(jnp.ones((2,)), jnp.ones((2, 3)))
     assert vm.shape == (3,)
     mn_val, mx_val = jnp.minmax(jnp.array([3.0, 1.0, 5.0]), initial=(0.0, 10.0))
-    assert float(mn_val.item()) == 0.0 and float(mx_val.item()) == 10.0
+    assert float(mn_val.item().real) == 0.0 and float(mx_val.item().real) == 10.0
     paa_flat = jnp.put_along_axis(jnp.zeros((2, 2)), jnp.array([0, 3]), jnp.array([9.0, 8.0]), axis=None)
     assert paa_flat.tolist() == [[9.0, 0.0], [0.0, 8.0]]
     paa_ax = jnp.put_along_axis(jnp.zeros((2, 3)), jnp.array([[1], [2]]), jnp.array([[5.0], [7.0]]), axis=-1)
     assert paa_ax.tolist() == [[0.0, 5.0, 0.0], [0.0, 0.0, 7.0]]
     sp_val = jnp.spacing(jnp.array(1.0))
-    assert float(sp_val.item()) > 0.0
+    assert float(sp_val.item().real) > 0.0
     vals, idxs = jnp.top_k(jnp.array([1.0, 5.0, 3.0]), 2)
     assert vals.tolist() == [5.0, 3.0] and idxs.tolist() == [1, 2]
 
 
 def test_jax_v0121_snapshot_parity_coverage() -> None:
     """Verify all 13 JAX v0.12.1 snapshot parity endpoints across lax, sharding, and pallas."""
-    assert float(lax.acospi(jnp.array(0.0)).item()) == pytest.approx(0.5)
-    assert float(lax.asinpi(jnp.array(0.5)).item()) == pytest.approx(1.0 / 6.0, rel=1e-5)
-    assert float(lax.atanpi(jnp.array(1.0)).item()) == pytest.approx(0.25)
-    assert float(lax.atan2pi(jnp.array(1.0), jnp.array(1.0)).item()) == pytest.approx(0.25)
-    assert float(lax.cospi(jnp.array(0.5)).item()) == pytest.approx(0.0, abs=1e-6)
-    assert float(lax.sinpi(jnp.array(0.5)).item()) == pytest.approx(1.0, rel=1e-5)
-    assert float(lax.tanpi(jnp.array(0.25)).item()) == pytest.approx(1.0, rel=1e-5)
-    assert float(lax.exp2m1(jnp.array(3.0)).item()) == pytest.approx(7.0, rel=1e-5)
-    assert float(lax.log2p1(jnp.array(7.0)).item()) == pytest.approx(3.0, rel=1e-5)
-    assert float(lax.fma(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item()) == pytest.approx(10.0)
-    assert float(lax.fmuladd(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item()) == pytest.approx(10.0)
+    assert float(lax.acospi(jnp.array(0.0)).item().real) == pytest.approx(0.5)
+    assert float(lax.asinpi(jnp.array(0.5)).item().real) == pytest.approx(1.0 / 6.0, rel=1e-5)
+    assert float(lax.atanpi(jnp.array(1.0)).item().real) == pytest.approx(0.25)
+    assert float(lax.atan2pi(jnp.array(1.0), jnp.array(1.0)).item().real) == pytest.approx(0.25)
+    assert float(lax.cospi(jnp.array(0.5)).item().real) == pytest.approx(0.0, abs=1e-6)
+    assert float(lax.sinpi(jnp.array(0.5)).item().real) == pytest.approx(1.0, rel=1e-5)
+    assert float(lax.tanpi(jnp.array(0.25)).item().real) == pytest.approx(1.0, rel=1e-5)
+    assert float(lax.exp2m1(jnp.array(3.0)).item().real) == pytest.approx(7.0, rel=1e-5)
+    assert float(lax.log2p1(jnp.array(7.0)).item().real) == pytest.approx(3.0, rel=1e-5)
+    assert float(lax.fma(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item().real) == pytest.approx(10.0)
+    assert float(lax.fmuladd(jnp.array(2.0), jnp.array(3.0), jnp.array(4.0)).item().real) == pytest.approx(10.0)
 
     @jax.jit
     def _traced_fma_sinpi(x: jax.Array) -> jax.Array:
@@ -394,9 +406,21 @@ def test_jax_v0121_snapshot_parity_coverage() -> None:
         """
         return lax.fma(lax.sinpi(x), jnp.array(2.0), jnp.array(1.0))
 
-    assert float(_traced_fma_sinpi(jnp.array(0.5)).item()) == pytest.approx(3.0, rel=1e-5)
-    grad_exp2m1 = jax.grad(lambda v: lax.exp2m1(v))(jnp.array(0.0))
-    assert float(grad_exp2m1.item()) == pytest.approx(0.6931472, rel=1e-4)
+    assert float(_traced_fma_sinpi(jnp.array(0.5)).item().real) == pytest.approx(3.0, rel=1e-5)
+
+    def _exp2m1_arr(v: jax.Array) -> jax.Array:
+        """Compute ``lax.exp2m1(v)`` on a ``jax.Array``.
+
+        Args:
+            v: Scalar array input.
+
+        Returns:
+            jax.Array: ``2**v - 1``.
+        """
+        return lax.exp2m1(v)
+
+    grad_exp2m1 = jax.grad(_exp2m1_arr)(jnp.array(0.0))
+    assert float(grad_exp2m1.item().real) == pytest.approx(0.6931472, rel=1e-4)
 
     sds = sharding.make_single_device_sharding("cpu:0")
     named_s = sharding.NamedSharding(sharding.Mesh(("cpu:0",), ("x",)), sharding.PartitionSpec("x"))
@@ -412,4 +436,4 @@ def test_jax_v0121_snapshot_parity_coverage() -> None:
     padded_arr = pl.pad_ref(jnp.ones((2, 3)), (4, 5))
     assert isinstance(padded_arr, jax.Array)
     assert padded_arr.shape == (4, 5)
-    assert float(padded_arr.sum().item()) == 6.0
+    assert float(padded_arr.sum().item().real) == 6.0

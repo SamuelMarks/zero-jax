@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import typing
+from typing import Literal
 
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ArrayLike, AxisSpec
@@ -437,7 +439,8 @@ def log_softmax(x: ArrayLike, axis: AxisSpec = -1) -> ndarray:
     Returns:
         ndarray: Log-softmax array.
     """
-    return _nn_log_softmax(x, axis=axis)
+    norm_ax: int = axis if isinstance(axis, int) else -1
+    return _nn_log_softmax(x, axis=norm_ax)
 
 
 def logit(x: ArrayLike) -> ndarray:
@@ -450,6 +453,73 @@ def logit(x: ArrayLike) -> ndarray:
         ndarray: Log-odds values.
     """
     return _wrap(_ops.logit(_to_tensor(_as_float(x))))
+
+
+@typing.overload
+def logsumexp(
+    a: ArrayLike,
+    axis: AxisSpec = None,
+    b: ArrayLike | None = None,
+    keepdims: bool = False,
+    return_sign: Literal[False] = False,
+) -> ndarray:
+    """Overload for :func:`logsumexp` when ``return_sign=False``.
+
+    Args:
+        a: Input array-like value.
+        axis: Axis or axes over which the sum is taken.
+        b: Optional scaling factor.
+        keepdims: Whether reduced axes are retained.
+        return_sign: Must be ``False``.
+
+    Returns:
+        ndarray: Log-sum-exp result.
+    """
+
+
+@typing.overload
+def logsumexp(
+    a: ArrayLike,
+    axis: AxisSpec = None,
+    b: ArrayLike | None = None,
+    keepdims: bool = False,
+    *,
+    return_sign: Literal[True],
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`logsumexp` with keyword ``return_sign=True``.
+
+    Args:
+        a: Input array-like value.
+        axis: Axis or axes over which the sum is taken.
+        b: Optional scaling factor.
+        keepdims: Whether reduced axes are retained.
+        return_sign: Must be ``True``.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(log(|sum|), sign)`` pair.
+    """
+
+
+@typing.overload
+def logsumexp(
+    a: ArrayLike,
+    axis: AxisSpec,
+    b: ArrayLike | None,
+    keepdims: bool,
+    return_sign: Literal[True],
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`logsumexp` with positional ``return_sign=True``.
+
+    Args:
+        a: Input array-like value.
+        axis: Axis or axes over which the sum is taken.
+        b: Optional scaling factor.
+        keepdims: Whether reduced axes are retained.
+        return_sign: Must be ``True``.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(log(|sum|), sign)`` pair.
+    """
 
 
 def logsumexp(

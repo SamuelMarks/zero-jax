@@ -1,7 +1,5 @@
 """Frontend API routing for JAX config module."""
 
-from __future__ import annotations
-
 from zero_jax.experimental.x64_context.config import (
     UPGRADE_BOOL_EXTRA_DESC,
     UPGRADE_BOOL_HELP,

@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, VariadicCallable
+from collections.abc import Callable
+
+from zero_jax._types import (
+    ComparableProtocol,
+    P,
+    PyTree,
+    R,
+    call_pytree_target,
+    is_callable_target,
+)
 
 
 class custom_transpose:
@@ -10,11 +19,11 @@ class custom_transpose:
 
     def __init__(
         self,
-        fun: VariadicCallable[ArrayLikeSpec] | None = None,
+        fun: Callable[P, R] | ComparableProtocol | None = None,
         *,
-        id: ConfigValue = None,
-        name: ConfigValue = None,
-        value: ConfigValue = None,
+        id: PyTree = None,
+        name: PyTree = None,
+        value: PyTree = None,
     ) -> None:
         """Initialize ``custom_transpose`` wrapper.
 
@@ -24,25 +33,25 @@ class custom_transpose:
             name: Optional name metadata.
             value: Optional value metadata.
         """
-        self.fun = fun if callable(fun) else None
-        self.transpose_rule: VariadicCallable[ArrayLikeSpec] | None = None
+        self.fun: ComparableProtocol | None = fun if (fun is not None and is_callable_target(fun)) else None
+        self.transpose_rule: ComparableProtocol | None = None
         self.id = id
         self.name = name
         self.value = value
 
-    def def_transpose(self, transpose_rule: VariadicCallable[ArrayLikeSpec]) -> VariadicCallable[ArrayLikeSpec]:
+    def def_transpose(self, transpose_rule: Callable[P, R]) -> Callable[P, R]:
         """Register the custom transpose rule.
 
         Args:
             transpose_rule: Custom transpose callable.
 
         Returns:
-            VariadicCallable[ArrayLikeSpec]: Registered ``transpose_rule``.
+            Callable[P, R]: Registered ``transpose_rule``.
         """
         self.transpose_rule = transpose_rule
         return transpose_rule
 
-    def __call__(self, *call_args: ArrayLikeSpec, **call_kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+    def __call__(self, *call_args: PyTree, **call_kwargs: PyTree) -> PyTree:
         """Invoke the wrapped linear function.
 
         Args:
@@ -50,10 +59,10 @@ class custom_transpose:
             **call_kwargs: Keyword arguments.
 
         Returns:
-            ArrayLikeSpec: Function output.
+            PyTree: Function output.
         """
         if self.fun is not None:
-            return self.fun(*call_args, **call_kwargs)
+            return call_pytree_target(self.fun, call_args, call_kwargs)
         return None
 
 

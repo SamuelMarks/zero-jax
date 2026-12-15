@@ -1,9 +1,7 @@
 """Frontend API routing for jax.lib.xla_client."""
 
-from __future__ import annotations
-
 import zero_jax._compiler_proxy_ops as _ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree, TensorOrScalar
 
 DTYPE_TO_XLA_ELEMENT_TYPE: ArrayLikeSpec = None
 Union: ArrayLikeSpec = None
@@ -27,7 +25,7 @@ xla_platform_names: ArrayLikeSpec = None
 class ArrayImpl:
     """Frontend API routing for ArrayImpl."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -47,7 +45,7 @@ class ArrayImpl:
 class Client:
     """Frontend API routing for Client."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -67,7 +65,7 @@ class Client:
 class CompileOptions:
     """Frontend API routing for CompileOptions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -87,7 +85,7 @@ class CompileOptions:
 class ConvolutionDimensionNumbers:
     """Frontend API routing for ConvolutionDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -107,7 +105,7 @@ class ConvolutionDimensionNumbers:
 class CustomCallHandler:
     """Frontend API routing for CustomCallHandler."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -127,7 +125,7 @@ class CustomCallHandler:
 class CustomCallTargetTraits:
     """Frontend API routing for CustomCallTargetTraits."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -147,7 +145,7 @@ class CustomCallTargetTraits:
 class Device:
     """Frontend API routing for Device."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -167,7 +165,7 @@ class Device:
 class DeviceAssignment:
     """Frontend API routing for DeviceAssignment."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -187,7 +185,7 @@ class DeviceAssignment:
 class DeviceList:
     """Frontend API routing for DeviceList."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -207,7 +205,7 @@ class DeviceList:
 class DeviceTopology:
     """Frontend API routing for DeviceTopology."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -227,7 +225,7 @@ class DeviceTopology:
 class DotDimensionNumbers:
     """Frontend API routing for DotDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -247,7 +245,7 @@ class DotDimensionNumbers:
 class FftType:
     """Frontend API routing for FftType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -267,7 +265,7 @@ class FftType:
 class Frame:
     """Frontend API routing for Frame."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -287,7 +285,7 @@ class Frame:
 class GSPMDSharding:
     """Frontend API routing for GSPMDSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -307,7 +305,7 @@ class GSPMDSharding:
 class GatherDimensionNumbers:
     """Frontend API routing for GatherDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -327,7 +325,7 @@ class GatherDimensionNumbers:
 class HloSharding:
     """Frontend API routing for HloSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -347,7 +345,7 @@ class HloSharding:
 class HostBufferSemantics:
     """Frontend API routing for HostBufferSemantics."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -367,7 +365,7 @@ class HostBufferSemantics:
 class Layout:
     """Frontend API routing for Layout."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -387,7 +385,7 @@ class Layout:
 class LoadedExecutable:
     """Frontend API routing for LoadedExecutable."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -407,7 +405,7 @@ class LoadedExecutable:
 class Mapping:
     """Frontend API routing for Mapping."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -427,7 +425,7 @@ class Mapping:
 class Memory:
     """Frontend API routing for Memory."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -447,7 +445,7 @@ class Memory:
 class NamedSharding:
     """Frontend API routing for NamedSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -467,7 +465,7 @@ class NamedSharding:
 class OpMetadata:
     """Frontend API routing for OpMetadata."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -487,7 +485,7 @@ class OpMetadata:
 class OpSharding:
     """Frontend API routing for OpSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -507,7 +505,7 @@ class OpSharding:
 class PaddingConfig:
     """Frontend API routing for PaddingConfig."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -527,7 +525,7 @@ class PaddingConfig:
 class PaddingConfigDimension:
     """Frontend API routing for PaddingConfigDimension."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -547,7 +545,7 @@ class PaddingConfigDimension:
 class PaddingType:
     """Frontend API routing for PaddingType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -567,7 +565,7 @@ class PaddingType:
 class PjRtLayout:
     """Frontend API routing for PjRtLayout."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -587,7 +585,7 @@ class PjRtLayout:
 class PmapSharding:
     """Frontend API routing for PmapSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -607,7 +605,7 @@ class PmapSharding:
 class PrecisionConfig:
     """Frontend API routing for PrecisionConfig."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -627,7 +625,7 @@ class PrecisionConfig:
 class PrimitiveType:
     """Frontend API routing for PrimitiveType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -647,7 +645,7 @@ class PrimitiveType:
 class ProgramShape:
     """Frontend API routing for ProgramShape."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -667,7 +665,7 @@ class ProgramShape:
 class Protocol:
     """Frontend API routing for Protocol."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -687,7 +685,7 @@ class Protocol:
 class ReplicaGroup:
     """Frontend API routing for ReplicaGroup."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -707,7 +705,7 @@ class ReplicaGroup:
 class ScatterDimensionNumbers:
     """Frontend API routing for ScatterDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -727,7 +725,7 @@ class ScatterDimensionNumbers:
 class Sequence:
     """Frontend API routing for Sequence."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -747,7 +745,7 @@ class Sequence:
 class Shape:
     """Frontend API routing for Shape."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -767,7 +765,7 @@ class Shape:
 class ShapeIndex:
     """Frontend API routing for ShapeIndex."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -787,7 +785,7 @@ class ShapeIndex:
 class Sharding:
     """Frontend API routing for Sharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -807,7 +805,7 @@ class Sharding:
 class SingleDeviceSharding:
     """Frontend API routing for SingleDeviceSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -827,7 +825,7 @@ class SingleDeviceSharding:
 class Traceback:
     """Frontend API routing for Traceback."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -847,7 +845,7 @@ class Traceback:
 class XlaBuilder:
     """Frontend API routing for XlaBuilder."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -867,7 +865,7 @@ class XlaBuilder:
 class XlaComputation:
     """Frontend API routing for XlaComputation."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -887,7 +885,7 @@ class XlaComputation:
 class XlaOp:
     """Frontend API routing for XlaOp."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -907,7 +905,7 @@ class XlaOp:
 class XlaRuntimeError:
     """Frontend API routing for XlaRuntimeError."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -927,7 +925,7 @@ class XlaRuntimeError:
 class bfloat16:
     """Frontend API routing for bfloat16."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -947,7 +945,7 @@ class bfloat16:
 class float8_e4m3b11fnuz:
     """Frontend API routing for float8_e4m3b11fnuz."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -967,7 +965,7 @@ class float8_e4m3b11fnuz:
 class float8_e4m3fn:
     """Frontend API routing for float8_e4m3fn."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -987,7 +985,7 @@ class float8_e4m3fn:
 class float8_e4m3fnuz:
     """Frontend API routing for float8_e4m3fnuz."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1007,7 +1005,7 @@ class float8_e4m3fnuz:
 class float8_e5m2:
     """Frontend API routing for float8_e5m2."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1027,7 +1025,7 @@ class float8_e5m2:
 class float8_e5m2fnuz:
     """Frontend API routing for float8_e5m2fnuz."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1044,7 +1042,7 @@ class float8_e5m2fnuz:
         self.kwargs = kwargs
 
 
-def CurrentSourceInfoMetadata(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def CurrentSourceInfoMetadata(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for CurrentSourceInfoMetadata.
 
     Args:
@@ -1057,7 +1055,7 @@ def CurrentSourceInfoMetadata(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return _ops.CurrentSourceInfoMetadata(*args, **kwargs)
 
 
-def LoadedExecutable_execute(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def LoadedExecutable_execute(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for LoadedExecutable_execute.
 
     Args:
@@ -1070,7 +1068,7 @@ def LoadedExecutable_execute(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> A
     return _ops.LoadedExecutable_execute(*args, **kwargs)
 
 
-def LoadedExecutable_execute_with_token(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def LoadedExecutable_execute_with_token(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for LoadedExecutable_execute_with_token.
 
     Args:
@@ -1083,7 +1081,7 @@ def LoadedExecutable_execute_with_token(*args: ArrayLikeSpec, **kwargs: ArrayLik
     return _ops.LoadedExecutable_execute_with_token(*args, **kwargs)
 
 
-def dtype_to_etype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dtype_to_etype(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for dtype_to_etype.
 
     Args:
@@ -1096,7 +1094,7 @@ def dtype_to_etype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.dtype_to_etype(*args, **kwargs)
 
 
-def execute_with_python_values(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def execute_with_python_values(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for execute_with_python_values.
 
     Args:
@@ -1109,7 +1107,7 @@ def execute_with_python_values(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return _ops.execute_with_python_values(*args, **kwargs)
 
 
-def execute_with_python_values_replicated(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def execute_with_python_values_replicated(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for execute_with_python_values_replicated.
 
     Args:
@@ -1122,7 +1120,7 @@ def execute_with_python_values_replicated(*args: ArrayLikeSpec, **kwargs: ArrayL
     return _ops.execute_with_python_values_replicated(*args, **kwargs)
 
 
-def generate_pjrt_gpu_plugin_options(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def generate_pjrt_gpu_plugin_options(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for generate_pjrt_gpu_plugin_options.
 
     Args:
@@ -1135,7 +1133,7 @@ def generate_pjrt_gpu_plugin_options(*args: ArrayLikeSpec, **kwargs: ArrayLikeSp
     return _ops.generate_pjrt_gpu_plugin_options(*args, **kwargs)
 
 
-def heap_profile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def heap_profile(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for heap_profile.
 
     Args:
@@ -1148,7 +1146,7 @@ def heap_profile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.heap_profile(*args, **kwargs)
 
 
-def initialize_pjrt_plugin(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def initialize_pjrt_plugin(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for initialize_pjrt_plugin.
 
     Args:
@@ -1161,7 +1159,7 @@ def initialize_pjrt_plugin(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return _ops.initialize_pjrt_plugin(*args, **kwargs)
 
 
-def load_pjrt_plugin_dynamically(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def load_pjrt_plugin_dynamically(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for load_pjrt_plugin_dynamically.
 
     Args:
@@ -1174,7 +1172,7 @@ def load_pjrt_plugin_dynamically(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     return _ops.load_pjrt_plugin_dynamically(*args, **kwargs)
 
 
-def load_pjrt_plugin_with_c_api(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def load_pjrt_plugin_with_c_api(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for load_pjrt_plugin_with_c_api.
 
     Args:
@@ -1187,7 +1185,7 @@ def load_pjrt_plugin_with_c_api(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -
     return _ops.load_pjrt_plugin_with_c_api(*args, **kwargs)
 
 
-def make_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_c_api_client(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_c_api_client.
 
     Args:
@@ -1200,7 +1198,7 @@ def make_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.make_c_api_client(*args, **kwargs)
 
 
-def make_c_api_device_topology(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_c_api_device_topology(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_c_api_device_topology.
 
     Args:
@@ -1213,7 +1211,7 @@ def make_c_api_device_topology(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return _ops.make_c_api_device_topology(*args, **kwargs)
 
 
-def make_convolution_dimension_numbers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_convolution_dimension_numbers(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_convolution_dimension_numbers.
 
     Args:
@@ -1226,7 +1224,7 @@ def make_convolution_dimension_numbers(*args: ArrayLikeSpec, **kwargs: ArrayLike
     return _ops.make_convolution_dimension_numbers(*args, **kwargs)
 
 
-def make_cpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_cpu_client(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_cpu_client.
 
     Args:
@@ -1239,7 +1237,7 @@ def make_cpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.make_cpu_client(*args, **kwargs)
 
 
-def make_dot_dimension_numbers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_dot_dimension_numbers(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_dot_dimension_numbers.
 
     Args:
@@ -1252,7 +1250,7 @@ def make_dot_dimension_numbers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return _ops.make_dot_dimension_numbers(*args, **kwargs)
 
 
-def make_gpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_gpu_client(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_gpu_client.
 
     Args:
@@ -1265,7 +1263,7 @@ def make_gpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.make_gpu_client(*args, **kwargs)
 
 
-def make_padding_config(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_padding_config(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_padding_config.
 
     Args:
@@ -1278,7 +1276,7 @@ def make_padding_config(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return _ops.make_padding_config(*args, **kwargs)
 
 
-def make_replica_groups(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_replica_groups(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_replica_groups.
 
     Args:
@@ -1291,7 +1289,7 @@ def make_replica_groups(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return _ops.make_replica_groups(*args, **kwargs)
 
 
-def make_tfrt_tpu_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_tfrt_tpu_c_api_client(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_tfrt_tpu_c_api_client.
 
     Args:
@@ -1304,7 +1302,7 @@ def make_tfrt_tpu_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return _ops.make_tfrt_tpu_c_api_client(*args, **kwargs)
 
 
-def make_tfrt_tpu_c_api_device_topology(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_tfrt_tpu_c_api_device_topology(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_tfrt_tpu_c_api_device_topology.
 
     Args:
@@ -1317,7 +1315,7 @@ def make_tfrt_tpu_c_api_device_topology(*args: ArrayLikeSpec, **kwargs: ArrayLik
     return _ops.make_tfrt_tpu_c_api_device_topology(*args, **kwargs)
 
 
-def make_tpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_tpu_client(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for make_tpu_client.
 
     Args:
@@ -1330,7 +1328,7 @@ def make_tpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.make_tpu_client(*args, **kwargs)
 
 
-def pjrt_plugin_initialized(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pjrt_plugin_initialized(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for pjrt_plugin_initialized.
 
     Args:
@@ -1343,7 +1341,7 @@ def pjrt_plugin_initialized(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return _ops.pjrt_plugin_initialized(*args, **kwargs)
 
 
-def pjrt_plugin_loaded(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pjrt_plugin_loaded(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for pjrt_plugin_loaded.
 
     Args:
@@ -1356,7 +1354,7 @@ def pjrt_plugin_loaded(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.pjrt_plugin_loaded(*args, **kwargs)
 
 
-def register_custom_call_handler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def register_custom_call_handler(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for register_custom_call_handler.
 
     Args:
@@ -1369,7 +1367,7 @@ def register_custom_call_handler(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     return _ops.register_custom_call_handler(*args, **kwargs)
 
 
-def register_custom_call_target(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def register_custom_call_target(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for register_custom_call_target.
 
     Args:
@@ -1382,7 +1380,7 @@ def register_custom_call_target(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -
     return _ops.register_custom_call_target(*args, **kwargs)
 
 
-def shape_from_pyval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def shape_from_pyval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for shape_from_pyval.
 
     Args:
@@ -1395,7 +1393,7 @@ def shape_from_pyval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.shape_from_pyval(*args, **kwargs)
 
 
-def tracebacks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def tracebacks(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for tracebacks.
 
     Args:
@@ -1408,7 +1406,7 @@ def tracebacks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.tracebacks(*args, **kwargs)
 
 
-def window_padding_type_to_pad_values(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def window_padding_type_to_pad_values(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for window_padding_type_to_pad_values.
 
     Args:

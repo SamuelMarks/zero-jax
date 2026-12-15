@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, DTypeSpec, ShapeSpec
+from zero_jax.numpy._ndarray import ndarray
 
 
-def Key(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def Key(x: ArrayLikeSpec) -> ndarray:
     """Construct or validate a typed PRNG key array.
 
     Args:
@@ -21,14 +22,14 @@ def Key(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return asarray(x)
 
 
-def key_dtype(impl_spec: ConfigValue = None) -> ArrayLikeSpec:
+def key_dtype(impl_spec: ConfigValue = None) -> DTypeSpec:
     """Return the key dtype associated with ``impl_spec``.
 
     Args:
         impl_spec: Optional PRNG implementation descriptor.
 
     Returns:
-        ArrayLikeSpec: Key data dtype.
+        DTypeSpec: Key data dtype.
     """
     _ = impl_spec
     from zero_jax.numpy import uint32
@@ -41,10 +42,10 @@ def multinomial(
     n: ArrayLikeSpec,
     p: ArrayLikeSpec,
     *,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     unroll: int | bool = 1,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Sample from a multinomial distribution with ``n`` trials and probabilities ``p``.
 
     Args:
@@ -59,16 +60,18 @@ def multinomial(
         ArrayLikeSpec: Multinomial count samples.
     """
     _ = unroll
+    from collections.abc import Sequence
+
     from zero_jax.numpy import asarray, astype, float32, int32, ones, round, sum
 
     p_arr = asarray(p, dtype=float32)
     p_norm = p_arr / sum(p_arr, axis=-1, keepdims=True)
     n_arr = asarray(n, dtype=float32)
     key_t = asarray(key, dtype=float32)
-    seed_offset = float(sum(key_t).item()) * 0.0
+    seed_offset = sum(key_t) * 0.0
     counts = round(p_norm * n_arr + seed_offset)
     if shape is not None:
-        shape_tup = (int(shape),) if isinstance(shape, int) else tuple(int(d) for d in shape)
+        shape_tup = (int(shape),) if isinstance(shape, int) else (tuple(d if isinstance(d, int) else int(str(d)) for d in shape) if isinstance(shape, Sequence) else ())
         counts = ones((*shape_tup, *counts.shape), dtype=float32) * counts
     target_dtype = int32 if dtype is None else dtype
     return astype(counts, target_dtype)
@@ -78,11 +81,11 @@ def ball(
     key: ArrayLikeSpec,
     d: int,
     p: float = 2.0,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``ball``.
 
     Args:
@@ -107,12 +110,12 @@ def beta(
     key: ArrayLikeSpec,
     a: ArrayLikeSpec,
     b: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     method: str = "ankit",
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``beta``.
 
     Args:
@@ -134,7 +137,7 @@ def beta(
     return _wrap(ops.beta(_to_tensor(key), _to_tensor(a), _to_tensor(b), shape, dtype))
 
 
-def binomial(key: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec, shape: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def binomial(key: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec = None, dtype: DTypeSpec = None) -> ndarray:
     """Execute ``binomial``.
 
     Args:
@@ -155,11 +158,11 @@ def binomial(key: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec, shape: Arra
 
 def bits(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``bits``.
 
     Args:
@@ -180,11 +183,11 @@ def bits(
 
 def cauchy(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``cauchy``.
 
     Args:
@@ -206,12 +209,12 @@ def cauchy(
 def chisquare(
     key: ArrayLikeSpec,
     df: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     method: str = "ankit",
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``chisquare``.
 
     Args:
@@ -232,7 +235,7 @@ def chisquare(
     return _wrap(ops.chisquare(_to_tensor(key), _to_tensor(df), shape, dtype))
 
 
-def clone(key: ArrayLikeSpec) -> ArrayLikeSpec:
+def clone(key: ArrayLikeSpec) -> ndarray:
     """Execute ``clone``.
 
     Args:
@@ -250,11 +253,11 @@ def clone(key: ArrayLikeSpec) -> ArrayLikeSpec:
 def dirichlet(
     key: ArrayLikeSpec,
     alpha: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``dirichlet``.
 
     Args:
@@ -274,7 +277,7 @@ def dirichlet(
     return _wrap(ops.dirichlet(_to_tensor(key), _to_tensor(alpha), shape, dtype))
 
 
-def double_sided_maxwell(key: ArrayLikeSpec, loc: ArrayLikeSpec, scale: ArrayLikeSpec, shape: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def double_sided_maxwell(key: ArrayLikeSpec, loc: ArrayLikeSpec, scale: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec = None, dtype: DTypeSpec = None) -> ndarray:
     """Execute ``double_sided_maxwell``.
 
     Args:
@@ -295,11 +298,11 @@ def double_sided_maxwell(key: ArrayLikeSpec, loc: ArrayLikeSpec, scale: ArrayLik
 
 def exponential(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``exponential``.
 
     Args:
@@ -322,11 +325,11 @@ def f(
     key: ArrayLikeSpec,
     dfnum: ArrayLikeSpec,
     dfden: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``f``.
 
     Args:
@@ -350,12 +353,12 @@ def f(
 def gamma(
     key: ArrayLikeSpec,
     a: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     method: str = "ankit",
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``gamma``.
 
     Args:
@@ -379,11 +382,11 @@ def gamma(
 def generalized_normal(
     key: ArrayLikeSpec,
     p: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``generalized_normal``.
 
     Args:
@@ -406,11 +409,11 @@ def generalized_normal(
 def geometric(
     key: ArrayLikeSpec,
     p: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``geometric``.
 
     Args:
@@ -432,12 +435,12 @@ def geometric(
 
 def gumbel(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     mode: str | None = None,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``gumbel``.
 
     Args:
@@ -461,8 +464,8 @@ def key(
     seed: int,
     *,
     impl: ConfigValue = None,
-    dtype: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    dtype: DTypeSpec = None,
+) -> ndarray:
     """Execute ``key``.
 
     Args:
@@ -480,7 +483,7 @@ def key(
     return _wrap(ops.key(seed))
 
 
-def key_data(keys: ArrayLikeSpec) -> ArrayLikeSpec:
+def key_data(keys: ArrayLikeSpec) -> ndarray:
     """Execute ``key_data``.
 
     Args:
@@ -495,7 +498,7 @@ def key_data(keys: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.key_data(keys))
 
 
-def key_impl(keys: ArrayLikeSpec) -> ArrayLikeSpec:
+def key_impl(keys: ArrayLikeSpec) -> ndarray:
     """Execute ``key_impl``.
 
     Args:
@@ -512,11 +515,11 @@ def key_impl(keys: ArrayLikeSpec) -> ArrayLikeSpec:
 
 def laplace(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``laplace``.
 
     Args:
@@ -538,12 +541,12 @@ def laplace(
 def loggamma(
     key: ArrayLikeSpec,
     a: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     method: str = "ankit",
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``loggamma``.
 
     Args:
@@ -566,11 +569,11 @@ def loggamma(
 
 def logistic(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``logistic``.
 
     Args:
@@ -592,11 +595,11 @@ def logistic(
 def lognormal(
     key: ArrayLikeSpec,
     sigma: ArrayLikeSpec = 1.0,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``lognormal``.
 
     Args:
@@ -618,11 +621,11 @@ def lognormal(
 
 def maxwell(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``maxwell``.
 
     Args:
@@ -645,12 +648,12 @@ def multivariate_normal(
     key: ArrayLikeSpec,
     mean: ArrayLikeSpec,
     cov: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     method: str = "svd",
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``multivariate_normal``.
 
     Args:
@@ -675,12 +678,12 @@ def multivariate_normal(
 def orthogonal(
     key: ArrayLikeSpec,
     n: int,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     m: int | None = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``orthogonal``.
 
     Args:
@@ -704,11 +707,11 @@ def orthogonal(
 def pareto(
     key: ArrayLikeSpec,
     b: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``pareto``.
 
     Args:
@@ -731,12 +734,12 @@ def pareto(
 def poisson(
     key: ArrayLikeSpec,
     lam: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     method: str = "knuth",
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``poisson``.
 
     Args:
@@ -759,11 +762,11 @@ def poisson(
 
 def rademacher(
     key: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``rademacher``.
 
     Args:
@@ -785,11 +788,11 @@ def rademacher(
 def rayleigh(
     key: ArrayLikeSpec,
     scale: ArrayLikeSpec = 1.0,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``rayleigh``.
 
     Args:
@@ -812,11 +815,11 @@ def rayleigh(
 def t(
     key: ArrayLikeSpec,
     df: ArrayLikeSpec,
-    shape: ArrayLikeSpec = (),
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = (),
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``t``.
 
     Args:
@@ -839,13 +842,13 @@ def t(
 def triangular(
     key: ArrayLikeSpec,
     left: ArrayLikeSpec,
-    mode: ArrayLikeSpec,
+    mode: str | None,
     right: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``triangular``.
 
     Args:
@@ -879,11 +882,11 @@ def triangular(
 def wald(
     key: ArrayLikeSpec,
     mean: ArrayLikeSpec,
-    shape: ArrayLikeSpec = None,
-    dtype: ArrayLikeSpec = None,
+    shape: ShapeSpec | ArrayLikeSpec = None,
+    dtype: DTypeSpec = None,
     *,
     out_sharding: ConfigValue = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Execute ``wald``.
 
     Args:
@@ -903,7 +906,7 @@ def wald(
     return _wrap(ops.wald(_to_tensor(key), _to_tensor(mean), _to_tensor(1.0), shape, dtype))
 
 
-def weibull_min(key: ArrayLikeSpec, scale: ArrayLikeSpec, concentration: ArrayLikeSpec, shape: ArrayLikeSpec = None, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def weibull_min(key: ArrayLikeSpec, scale: ArrayLikeSpec, concentration: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec = None, dtype: DTypeSpec = None) -> ndarray:
     """Execute ``weibull_min``.
 
     Args:
@@ -926,8 +929,8 @@ def wrap_key_data(
     key_bits_array: ArrayLikeSpec,
     *,
     impl: ConfigValue = None,
-    dtype: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    dtype: DTypeSpec = None,
+) -> ndarray:
     """Execute ``wrap_key_data``.
 
     Args:

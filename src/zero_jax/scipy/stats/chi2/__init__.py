@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, float32
 from zero_jax.scipy.stats import gamma as _gamma
 
 
-def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square log probability distribution function.
 
     Args:
@@ -26,7 +27,7 @@ def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale:
     return _gamma.logpdf(x_arr, df_arr * 0.5, loc_arr, scale_arr * 2.0)
 
 
-def pdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square probability distribution function.
 
     Args:
@@ -45,7 +46,7 @@ def pdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Ar
     return _gamma.pdf(x_arr, df_arr * 0.5, loc_arr, scale_arr * 2.0)
 
 
-def cdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square cumulative distribution function.
 
     Args:
@@ -64,7 +65,7 @@ def cdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Ar
     return _gamma.cdf(x_arr, df_arr * 0.5, loc_arr, scale_arr * 2.0)
 
 
-def logcdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logcdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square log cumulative distribution function.
 
     Args:
@@ -83,7 +84,7 @@ def logcdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale:
     return _gamma.logcdf(x_arr, df_arr * 0.5, loc_arr, scale_arr * 2.0)
 
 
-def sf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def sf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square survival function.
 
     Args:
@@ -102,7 +103,7 @@ def sf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Arr
     return _gamma.sf(x_arr, df_arr * 0.5, loc_arr, scale_arr * 2.0)
 
 
-def logsf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logsf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Chi-square log survival function.
 
     Args:

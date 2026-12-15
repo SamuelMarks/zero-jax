@@ -38,7 +38,7 @@ def test_Partial_pytree() -> None:
     leaves, treedef = mod.tree_flatten(p)
     assert leaves == [10, 5]
     p2 = mod.tree_unflatten(treedef, [100, 50])
-    assert p2(20) == 170
+    assert isinstance(p2, mod.Partial) and p2(20) == 170
     assert p == mod.Partial(p.func, 10, c=5)
 
 
@@ -185,7 +185,8 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
 
     b = Box(7)
     assert mod.tree_leaves_with_path(b) == [((mod.FlattenedIndexKey(0),), 7)]
-    assert mod.tree_unflatten(mod.tree_structure(b), [8]).val == 8
+    b_unflat = mod.tree_unflatten(mod.tree_structure(b), [8])
+    assert isinstance(b_unflat, Box) and b_unflat.val == 8
 
     @mod.register_pytree_with_keys_class
     class KeyedBox:
@@ -223,4 +224,5 @@ def test_custom_with_keys_and_plain_custom_nodes() -> None:
     kb = KeyedBox(9)
     assert mod.tree_leaves(kb) == [9]
     assert mod.tree_leaves_with_path(kb) == [((mod.GetAttrKey("val"),), 9)]
-    assert mod.tree_unflatten(mod.tree_structure(kb), [10]).val == 10
+    kb_unflat = mod.tree_unflatten(mod.tree_structure(kb), [10])
+    assert isinstance(kb_unflat, KeyedBox) and kb_unflat.val == 10

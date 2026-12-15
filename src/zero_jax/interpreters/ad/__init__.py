@@ -1,12 +1,10 @@
 """Frontend API routing for jax.interpreters.ad."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Optional
 
 import zero_jax._compiler_proxy_ops as _ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree, TensorOrScalar
 
 
 class CustomJVPException(Exception):
@@ -103,7 +101,7 @@ class Zero:
     value: ArrayLikeSpec | None = None
 
 
-def add_jaxvals(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def add_jaxvals(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for add_jaxvals.
 
     Args:
@@ -116,7 +114,7 @@ def add_jaxvals(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.add_jaxvals(*args, **kwargs)
 
 
-def add_jaxvals_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def add_jaxvals_p(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``add_jaxvals_p``.
 
     Args:
@@ -126,10 +124,10 @@ def add_jaxvals_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def add_tangents(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def add_tangents(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for add_tangents.
 
     Args:
@@ -145,7 +143,7 @@ def add_tangents(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
 annotations: ArrayLikeSpec = None
 
 
-def backward_pass(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def backward_pass(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for backward_pass.
 
     Args:
@@ -158,7 +156,7 @@ def backward_pass(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.backward_pass(*args, **kwargs)
 
 
-def backward_pass_internal(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def backward_pass_internal(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for backward_pass_internal.
 
     Args:
@@ -171,7 +169,7 @@ def backward_pass_internal(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return _ops.backward_pass_internal(*args, **kwargs)
 
 
-def bilinear_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def bilinear_transpose(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for bilinear_transpose.
 
     Args:
@@ -184,7 +182,7 @@ def bilinear_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.bilinear_transpose(*args, **kwargs)
 
 
-def call_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_param_updaters(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``call_param_updaters``.
 
     Args:
@@ -194,10 +192,10 @@ def call_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def call_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_transpose(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for call_transpose.
 
     Args:
@@ -210,7 +208,7 @@ def call_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.call_transpose(*args, **kwargs)
 
 
-def call_transpose_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_transpose_param_updaters(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``call_transpose_param_updaters``.
 
     Args:
@@ -220,10 +218,10 @@ def call_transpose_param_updaters(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def closed_backward_pass(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def closed_backward_pass(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for closed_backward_pass.
 
     Args:
@@ -236,7 +234,7 @@ def closed_backward_pass(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.closed_backward_pass(*args, **kwargs)
 
 
-def custom_lin_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def custom_lin_p(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``custom_lin_p``.
 
     Args:
@@ -246,10 +244,10 @@ def custom_lin_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def defbilinear(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defbilinear(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defbilinear.
 
     Args:
@@ -262,7 +260,7 @@ def defbilinear(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.defbilinear(*args, **kwargs)
 
 
-def defjvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defjvp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defjvp.
 
     Args:
@@ -275,7 +273,7 @@ def defjvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.defjvp(*args, **kwargs)
 
 
-def defjvp2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defjvp2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defjvp2.
 
     Args:
@@ -288,7 +286,7 @@ def defjvp2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.defjvp2(*args, **kwargs)
 
 
-def defjvp_zero(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def defjvp_zero(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for defjvp_zero.
 
     Args:
@@ -301,7 +299,7 @@ def defjvp_zero(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.defjvp_zero(*args, **kwargs)
 
 
-def deflinear(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def deflinear(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for deflinear.
 
     Args:
@@ -314,7 +312,7 @@ def deflinear(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.deflinear(*args, **kwargs)
 
 
-def deflinear2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def deflinear2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for deflinear2.
 
     Args:
@@ -327,7 +325,7 @@ def deflinear2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.deflinear2(*args, **kwargs)
 
 
-def f_jvp_traceable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def f_jvp_traceable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -340,7 +338,7 @@ def f_jvp_traceable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.f_jvp_traceable(*args, **kwargs)
 
 
-def get_primitive_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def get_primitive_transpose(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for get_primitive_transpose.
 
     Args:
@@ -353,7 +351,7 @@ def get_primitive_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return _ops.get_primitive_transpose(*args, **kwargs)
 
 
-def instantiate_zeros(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def instantiate_zeros(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for instantiate_zeros.
 
     Args:
@@ -366,7 +364,7 @@ def instantiate_zeros(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.instantiate_zeros(*args, **kwargs)
 
 
-def is_undefined_primal(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def is_undefined_primal(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for is_undefined_primal.
 
     Args:
@@ -379,7 +377,7 @@ def is_undefined_primal(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return _ops.is_undefined_primal(*args, **kwargs)
 
 
-def jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jvp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for jvp.
 
     Args:
@@ -392,7 +390,7 @@ def jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.jvp(*args, **kwargs)
 
 
-def jvp_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jvp_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for jvp_jaxpr.
 
     Args:
@@ -405,7 +403,7 @@ def jvp_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.jvp_jaxpr(*args, **kwargs)
 
 
-def jvp_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jvp_subtrace(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -418,7 +416,7 @@ def jvp_subtrace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.jvp_subtrace(*args, **kwargs)
 
 
-def jvp_subtrace_aux(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jvp_subtrace_aux(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -431,7 +429,7 @@ def jvp_subtrace_aux(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.jvp_subtrace_aux(*args, **kwargs)
 
 
-def jvpfun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jvpfun(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -444,7 +442,7 @@ def jvpfun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.jvpfun(*args, **kwargs)
 
 
-def linear_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def linear_jvp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for linear_jvp.
 
     Args:
@@ -457,7 +455,7 @@ def linear_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.linear_jvp(*args, **kwargs)
 
 
-def linear_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def linear_transpose(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for linear_transpose.
 
     Args:
@@ -470,7 +468,7 @@ def linear_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.linear_transpose(*args, **kwargs)
 
 
-def linear_transpose2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def linear_transpose2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for linear_transpose2.
 
     Args:
@@ -483,7 +481,7 @@ def linear_transpose2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.linear_transpose2(*args, **kwargs)
 
 
-def linearize(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def linearize(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for linearize.
 
     Args:
@@ -496,7 +494,7 @@ def linearize(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.linearize(*args, **kwargs)
 
 
-def map_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def map_transpose(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for map_transpose.
 
     Args:
@@ -509,7 +507,7 @@ def map_transpose(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.map_transpose(*args, **kwargs)
 
 
-def nonzero_outputs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def nonzero_outputs(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -522,7 +520,7 @@ def nonzero_outputs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.nonzero_outputs(*args, **kwargs)
 
 
-def nonzero_tangent_outputs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def nonzero_tangent_outputs(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -535,7 +533,7 @@ def nonzero_tangent_outputs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return _ops.nonzero_tangent_outputs(*args, **kwargs)
 
 
-def primitive_jvps(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def primitive_jvps(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``primitive_jvps``.
 
     Args:
@@ -545,10 +543,10 @@ def primitive_jvps(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def primitive_transposes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def primitive_transposes(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``primitive_transposes``.
 
     Args:
@@ -558,10 +556,10 @@ def primitive_transposes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def rearrange_binders(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def rearrange_binders(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for rearrange_binders.
 
     Args:
@@ -574,7 +572,7 @@ def rearrange_binders(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.rearrange_binders(*args, **kwargs)
 
 
-def recast_to_float0(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def recast_to_float0(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for recast_to_float0.
 
     Args:
@@ -587,7 +585,7 @@ def recast_to_float0(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.recast_to_float0(*args, **kwargs)
 
 
-def reducing_transposes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def reducing_transposes(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``reducing_transposes``.
 
     Args:
@@ -597,10 +595,10 @@ def reducing_transposes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def replace_float0s(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def replace_float0s(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for replace_float0s.
 
     Args:
@@ -613,7 +611,7 @@ def replace_float0s(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.replace_float0s(*args, **kwargs)
 
 
-def standard_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def standard_jvp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for standard_jvp.
 
     Args:
@@ -626,7 +624,7 @@ def standard_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.standard_jvp(*args, **kwargs)
 
 
-def standard_jvp2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def standard_jvp2(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for standard_jvp2.
 
     Args:
@@ -639,7 +637,7 @@ def standard_jvp2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.standard_jvp2(*args, **kwargs)
 
 
-def traceable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def traceable(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -652,7 +650,7 @@ def traceable(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.traceable(*args, **kwargs)
 
 
-def unpair_pval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def unpair_pval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for unpair_pval.
 
     Args:
@@ -665,7 +663,7 @@ def unpair_pval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.unpair_pval(*args, **kwargs)
 
 
-def vjp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def vjp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for vjp.
 
     Args:
@@ -678,7 +676,7 @@ def vjp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.vjp(*args, **kwargs)
 
 
-def zero_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def zero_jvp(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for zero_jvp.
 
     Args:
@@ -691,7 +689,7 @@ def zero_jvp(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.zero_jvp(*args, **kwargs)
 
 
-def zeros_like_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def zeros_like_aval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for zeros_like_aval.
 
     Args:
@@ -704,7 +702,7 @@ def zeros_like_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.zeros_like_aval(*args, **kwargs)
 
 
-def zeros_like_jaxval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def zeros_like_jaxval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Frontend wrapper for zeros_like_jaxval.
 
     Args:
@@ -717,7 +715,7 @@ def zeros_like_jaxval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.zeros_like_jaxval(*args, **kwargs)
 
 
-def zeros_like_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def zeros_like_p(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``zeros_like_p``.
 
     Args:
@@ -727,13 +725,13 @@ def zeros_like_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
 class JVP_rules:
     """Stub class for JVP_rules."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize JVP_rules.
 
         Args:
@@ -744,7 +742,7 @@ class JVP_rules:
         self.kwargs = kwargs
 
 
-def call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def call_p(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for call_p.
 
     Args:
@@ -757,7 +755,7 @@ def call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
     return None
 
 
-def closed_call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def closed_call_p(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for closed_call_p.
 
     Args:
@@ -770,7 +768,7 @@ def closed_call_p(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
     return None
 
 
-def primitive_ivps(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def primitive_ivps(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for primitive_ivps.
 
     Args:

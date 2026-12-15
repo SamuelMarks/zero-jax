@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, ones_like, where, zeros_like
 
 
-def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Uniform log probability distribution function.
 
     Args:
@@ -23,7 +24,7 @@ def logpdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.
     return where((x_arr >= loc_arr) & (x_arr <= loc_arr + scale_arr), -log(scale_arr) * ones_like(x_arr), float("-inf"))
 
 
-def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Uniform probability distribution function.
 
     Args:
@@ -37,7 +38,7 @@ def pdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) 
     return exp(logpdf(x, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Uniform cumulative distribution function.
 
     Args:
@@ -55,7 +56,7 @@ def cdf(x: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) 
     return where(z < 0.0, zeros_like(z), where(z > 1.0, ones_like(z), z))
 
 
-def ppf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def ppf(q: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Uniform distribution percent point function.
 
     Args:

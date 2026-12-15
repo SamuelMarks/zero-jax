@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import math
+import typing
+from collections.abc import Sequence
 
 from ml_switcheroo_compiler.core.tensor import Tensor
+from ml_switcheroo_compiler.ops.configs import WindowConfig
 
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLikeSpec, AxisSpec, DTypeSpec, PaddingSpec, PrecisionType, PyTree, ShapeSpec, ShapeTuple, getattr_safe_name
+from zero_jax.lax.types import ConvDimensionNumbers, GatherDimensionNumbers, ScatterDimensionNumbers
+from zero_jax.numpy import asarray
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import (
     _to_tensor,
     _wrap,
@@ -17,7 +23,7 @@ from zero_jax.numpy.lax_numpy import (
 )
 
 
-def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Elementwise addition.
 
     Args:
@@ -30,7 +36,7 @@ def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.add(_to_tensor(x), _to_tensor(y)))
 
 
-def sub(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def sub(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Elementwise subtraction.
 
     Args:
@@ -43,7 +49,7 @@ def sub(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.subtract(_to_tensor(x), _to_tensor(y)))
 
 
-def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Elementwise multiplication.
 
     Args:
@@ -56,7 +62,7 @@ def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.multiply(_to_tensor(x), _to_tensor(y)))
 
 
-def div(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def div(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Elementwise division.
 
     Args:
@@ -69,7 +75,26 @@ def div(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(_to_tensor(x), _to_tensor(y)))
 
 
-def broadcast(x: ArrayLikeSpec, sizes: ArrayLikeSpec) -> ArrayLikeSpec:
+def _to_int_seq_prim(val: ShapeSpec | ArrayLikeSpec) -> list[int]:
+    """Normalize an integer, sequence, or array-like shape/index spec into ``list[int]``.
+
+    Args:
+        val: Integer, sequence of dims, or array-like specification.
+
+    Returns:
+        list[int]: Concrete integer list.
+    """
+    if isinstance(val, int):
+        return [int(val)]
+    if isinstance(val, Sequence) and not isinstance(val, (str, bytes)):
+        return [d if isinstance(d, int) else int(str(d)) for d in val]
+    if val is None:
+        return []
+    arr = asarray(val)
+    return [int(arr.item().real)] if not arr.shape else [int(d.item().real) for d in arr]
+
+
+def broadcast(x: ArrayLikeSpec, sizes: Sequence[int] | ArrayLikeSpec) -> ndarray:
     """Broadcasts an array by adding new leading dimensions.
 
     Args:
@@ -77,13 +102,15 @@ def broadcast(x: ArrayLikeSpec, sizes: ArrayLikeSpec) -> ArrayLikeSpec:
         sizes: The new leading dimensions to prepend.
 
     Returns:
-        The broadcasted array.
+        ndarray: The broadcasted array.
     """
-    sizes_tuple = tuple(sizes) + _to_tensor(x).shape
-    return _wrap(ops.broadcast_to(_to_tensor(x), sizes_tuple))
+    t = _to_tensor(x)
+    t_ints = [d if isinstance(d, int) else int(str(d)) for d in t.shape]
+    sizes_tuple = (*_to_int_seq_prim(sizes), *t_ints)
+    return _wrap(ops.broadcast_to(t, sizes_tuple))
 
 
-def broadcast_in_dim(x: ArrayLikeSpec, shape: ArrayLikeSpec, broadcast_dimensions: ArrayLikeSpec) -> ArrayLikeSpec:
+def broadcast_in_dim(x: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec, broadcast_dimensions: Sequence[int] | ArrayLikeSpec) -> ndarray:
     """Broadcasts an array to a specified shape by mapping existing dimensions.
 
     Args:
@@ -92,18 +119,19 @@ def broadcast_in_dim(x: ArrayLikeSpec, shape: ArrayLikeSpec, broadcast_dimension
         broadcast_dimensions: The indices in the new shape that correspond to dimensions in x.
 
     Returns:
-        The broadcasted array.
+        ndarray: The broadcasted array.
     """
-    # First reshape x to insert 1s for non-broadcasted dimensions
     t = _to_tensor(x)
-    new_shape = [1] * len(shape)
-    for d, s in zip(broadcast_dimensions, t.shape):
-        new_shape[d] = s
+    tgt_shape = _to_int_seq_prim(shape)
+    bcast_dims = _to_int_seq_prim(broadcast_dimensions)
+    new_shape = [1] * len(tgt_shape)
+    for d, s in zip(bcast_dims, t.shape):
+        new_shape[d] = s if isinstance(s, int) else int(str(s))
     reshaped = ops.reshape(t, tuple(new_shape))
-    return _wrap(ops.broadcast_to(reshaped, shape))
+    return _wrap(ops.broadcast_to(reshaped, tuple(tgt_shape)))
 
 
-def reshape(x: ArrayLikeSpec, new_sizes: ArrayLikeSpec, dimensions: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def reshape(x: ArrayLikeSpec, new_sizes: ShapeSpec | ArrayLikeSpec, dimensions: Sequence[int] | ArrayLikeSpec = None) -> ndarray:
     """Reshapes an array.
 
     Args:
@@ -112,15 +140,15 @@ def reshape(x: ArrayLikeSpec, new_sizes: ArrayLikeSpec, dimensions: ArrayLikeSpe
         dimensions: Optional sequence of dimensions used to transpose x prior to reshaping.
 
     Returns:
-        The reshaped array.
+        ndarray: The reshaped array.
     """
     t = _to_tensor(x)
     if dimensions is not None:
-        t = ops.transpose(t, axes=dimensions)
-    return _wrap(ops.reshape(t, tuple(new_sizes)))
+        t = ops.transpose(t, axes=_to_int_seq_prim(dimensions))
+    return _wrap(ops.reshape(t, tuple(_to_int_seq_prim(new_sizes))))
 
 
-def transpose(x: ArrayLikeSpec, permutation: ArrayLikeSpec) -> ArrayLikeSpec:
+def transpose(x: ArrayLikeSpec, permutation: Sequence[int] | ArrayLikeSpec) -> ndarray:
     """Transposes the dimensions of an array.
 
     Args:
@@ -128,12 +156,12 @@ def transpose(x: ArrayLikeSpec, permutation: ArrayLikeSpec) -> ArrayLikeSpec:
         permutation: The desired permutation of dimensions.
 
     Returns:
-        The transposed array.
+        ndarray: The transposed array.
     """
-    return _wrap(ops.permute(_to_tensor(x), permutation))
+    return _wrap(ops.permute(_to_tensor(x), _to_int_seq_prim(permutation)))
 
 
-def slice(operand: ArrayLikeSpec, start_indices: ArrayLikeSpec, limit_indices: ArrayLikeSpec, strides: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def slice(operand: ArrayLikeSpec, start_indices: Sequence[int] | ArrayLikeSpec, limit_indices: Sequence[int] | ArrayLikeSpec, strides: Sequence[int] | ArrayLikeSpec = None) -> ndarray:
     """Extracts a slice from an array.
 
     Args:
@@ -143,14 +171,15 @@ def slice(operand: ArrayLikeSpec, start_indices: ArrayLikeSpec, limit_indices: A
         strides: Optional sequence of strides for each dimension.
 
     Returns:
-        The sliced array.
+        ndarray: The sliced array.
     """
-    if strides is None:
-        strides = [1] * len(start_indices)
-    return _wrap(ops.strided_slice(_to_tensor(operand), start_indices, limit_indices, strides))
+    starts = _to_int_seq_prim(start_indices)
+    limits = _to_int_seq_prim(limit_indices)
+    steps = [1] * len(starts) if strides is None else _to_int_seq_prim(strides)
+    return _wrap(ops.strided_slice(_to_tensor(operand), starts, limits, steps))
 
 
-def dynamic_slice(operand: ArrayLikeSpec, start_indices: ArrayLikeSpec, slice_sizes: ArrayLikeSpec) -> ArrayLikeSpec:
+def dynamic_slice(operand: ArrayLikeSpec, start_indices: Sequence[ArrayLikeSpec] | ArrayLikeSpec, slice_sizes: Sequence[int] | ArrayLikeSpec) -> ndarray:
     """Extracts a dynamic slice from an array.
 
     Args:
@@ -159,13 +188,14 @@ def dynamic_slice(operand: ArrayLikeSpec, start_indices: ArrayLikeSpec, slice_si
         slice_sizes: The sizes of the slice to extract.
 
     Returns:
-        The extracted dynamic slice.
+        ndarray: The extracted dynamic slice.
     """
-    s_idx = [int(s.data) if isinstance(s, Tensor) else int(s) for s in start_indices]
-    return _wrap(ops.dynamic_slice(_to_tensor(operand), s_idx, slice_sizes))
+    s_idx = [_to_tensor(s) for s in start_indices] if isinstance(start_indices, Sequence) and not isinstance(start_indices, (str, bytes)) else [_to_tensor(start_indices)]
+    sizes = _to_int_seq_prim(slice_sizes)
+    return _wrap(ops.dynamic_slice(_to_tensor(operand), s_idx, sizes))
 
 
-def dynamic_update_slice(operand: ArrayLikeSpec, update: ArrayLikeSpec, start_indices: ArrayLikeSpec) -> ArrayLikeSpec:
+def dynamic_update_slice(operand: ArrayLikeSpec, update: ArrayLikeSpec, start_indices: Sequence[ArrayLikeSpec] | ArrayLikeSpec) -> ndarray:
     """Updates a dynamic slice of an array.
 
     Args:
@@ -174,13 +204,13 @@ def dynamic_update_slice(operand: ArrayLikeSpec, update: ArrayLikeSpec, start_in
         start_indices: The starting indices for the update.
 
     Returns:
-        The updated array.
+        ndarray: The updated array.
     """
-    s_idx = [int(s.data) if isinstance(s, Tensor) else int(s) for s in start_indices]
+    s_idx = [_to_tensor(s) for s in start_indices] if isinstance(start_indices, Sequence) and not isinstance(start_indices, (str, bytes)) else [_to_tensor(start_indices)]
     return _wrap(ops.update_slice(_to_tensor(operand), _to_tensor(update), s_idx))
 
 
-def reduce(operand: ArrayLikeSpec, init_value: ArrayLikeSpec, computation: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeSpec:
+def reduce(operand: ArrayLikeSpec, init_value: ArrayLikeSpec, computation: PyTree, dimensions: AxisSpec) -> ndarray:
     """JAX API implementation for reduce.
 
     Args:
@@ -190,31 +220,29 @@ def reduce(operand: ArrayLikeSpec, init_value: ArrayLikeSpec, computation: Array
         dimensions: Argument dimensions.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
     t_operand = _to_tensor(operand)
     _to_tensor(init_value)
 
-    # Simple dispatch based on the computation callable's name or identity.
-    # In a full implementation, we'd trace the computation or match against known functions.
-    comp_name = computation.__name__ if callable(computation) else ""
+    comp_name = getattr_safe_name(computation) if callable(computation) else str(computation)
+    norm_dims: int | tuple[int, ...] | None = dimensions if dimensions is None or isinstance(dimensions, int) else tuple(int(d) for d in dimensions)
 
     if comp_name == "add":
-        res = ops.sum(t_operand, axis=dimensions)
+        res = ops.sum(t_operand, axis=norm_dims)
     elif comp_name == "mul":
-        res = ops.prod(t_operand, axis=dimensions)
+        res = ops.prod(t_operand, axis=norm_dims)
     elif comp_name == "max":
-        res = ops.max(t_operand, axis=dimensions)
+        res = ops.max(t_operand, axis=norm_dims)
     elif comp_name == "min":
-        res = ops.min(t_operand, axis=dimensions)
+        res = ops.min(t_operand, axis=norm_dims)
     else:
-        # Fallback to sum if unknown
-        res = ops.sum(t_operand, axis=dimensions)
+        res = ops.sum(t_operand, axis=norm_dims)
 
     return _wrap(res)
 
 
-def select(pred: ArrayLikeSpec, on_true: ArrayLikeSpec, on_false: ArrayLikeSpec) -> ArrayLikeSpec:
+def select(pred: ArrayLikeSpec, on_true: ArrayLikeSpec, on_false: ArrayLikeSpec) -> ndarray:
     """Elementwise selection based on a predicate.
 
     Args:
@@ -228,7 +256,7 @@ def select(pred: ArrayLikeSpec, on_true: ArrayLikeSpec, on_false: ArrayLikeSpec)
     return _wrap(ops.where(_to_tensor(pred), _to_tensor(on_true), _to_tensor(on_false)))
 
 
-def clamp(min_val: ArrayLikeSpec, x: ArrayLikeSpec, max_val: ArrayLikeSpec) -> ArrayLikeSpec:
+def clamp(min_val: ArrayLikeSpec, x: ArrayLikeSpec, max_val: ArrayLikeSpec) -> ndarray:
     """Clamps the values of an array to a specified range.
 
     Args:
@@ -247,14 +275,14 @@ def clamp(min_val: ArrayLikeSpec, x: ArrayLikeSpec, max_val: ArrayLikeSpec) -> A
 def gather(
     operand: ArrayLikeSpec,
     start_indices: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: GatherDimensionNumbers | ArrayLikeSpec,
     slice_sizes: ArrayLikeSpec,
     *,
     unique_indices: bool = False,
     indices_are_sorted: bool = False,
-    mode: ArrayLikeSpec = None,
+    mode: str | None = None,
     fill_value: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Gather operator.
 
     Args:
@@ -291,12 +319,12 @@ def scatter(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     *,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
-    mode: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    mode: str | None = None,
+) -> ndarray:
     """Scatter operator.
 
     Args:
@@ -331,12 +359,12 @@ def scatter_add(
     operand: ArrayLikeSpec,
     scatter_indices: ArrayLikeSpec,
     updates: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ScatterDimensionNumbers | ArrayLikeSpec,
     *,
     indices_are_sorted: bool = False,
     unique_indices: bool = False,
-    mode: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    mode: str | None = None,
+) -> ndarray:
     """Scatter-add operator.
 
     Args:
@@ -366,7 +394,7 @@ def scatter_add(
     return _wrap(ops.scatter_add(t_op, 0, t_idx, t_up))
 
 
-def acos(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def acos(x: ArrayLikeSpec) -> ndarray:
     """Elementwise arc cosine.
 
     Args:
@@ -378,7 +406,7 @@ def acos(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acos(_to_tensor(x)))
 
 
-def acosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def acosh(x: ArrayLikeSpec) -> ndarray:
     """Elementwise inverse hyperbolic cosine.
 
     Args:
@@ -390,7 +418,7 @@ def acosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acosh(_to_tensor(x)))
 
 
-def asin(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def asin(x: ArrayLikeSpec) -> ndarray:
     """Elementwise arc sine.
 
     Args:
@@ -402,7 +430,7 @@ def asin(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asin(_to_tensor(x)))
 
 
-def asinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def asinh(x: ArrayLikeSpec) -> ndarray:
     """Elementwise inverse hyperbolic sine.
 
     Args:
@@ -414,7 +442,7 @@ def asinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asinh(_to_tensor(x)))
 
 
-def atan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def atan(x: ArrayLikeSpec) -> ndarray:
     """Elementwise arc tangent.
 
     Args:
@@ -426,7 +454,7 @@ def atan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan(_to_tensor(x)))
 
 
-def atan2(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def atan2(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Elementwise arc tangent of two variables.
 
     Args:
@@ -439,7 +467,7 @@ def atan2(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan2(_to_tensor(x), _to_tensor(y)))
 
 
-def atanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def atanh(x: ArrayLikeSpec) -> ndarray:
     """Elementwise inverse hyperbolic tangent.
 
     Args:
@@ -451,7 +479,7 @@ def atanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atanh(_to_tensor(x)))
 
 
-def bitwise_and(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_and(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_and.
 
     Args:
@@ -464,7 +492,7 @@ def bitwise_and(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_and(_to_tensor(x), _to_tensor(y)))
 
 
-def bitwise_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_not(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_not.
 
     Args:
@@ -476,7 +504,7 @@ def bitwise_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_not(_to_tensor(x)))
 
 
-def bitwise_or(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_or(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_or.
 
     Args:
@@ -489,7 +517,7 @@ def bitwise_or(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_or(_to_tensor(x), _to_tensor(y)))
 
 
-def bitwise_xor(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_xor(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_xor.
 
     Args:
@@ -502,7 +530,7 @@ def bitwise_xor(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_xor(_to_tensor(x), _to_tensor(y)))
 
 
-def eq(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def eq(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for eq.
 
     Args:
@@ -515,7 +543,7 @@ def eq(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.equal(_to_tensor(x), _to_tensor(y)))
 
 
-def ne(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def ne(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for ne.
 
     Args:
@@ -528,7 +556,7 @@ def ne(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.not_equal(_to_tensor(x), _to_tensor(y)))
 
 
-def gt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def gt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for gt.
 
     Args:
@@ -541,7 +569,7 @@ def gt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.greater(_to_tensor(x), _to_tensor(y)))
 
 
-def ge(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def ge(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for ge.
 
     Args:
@@ -554,7 +582,7 @@ def ge(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.greater_equal(_to_tensor(x), _to_tensor(y)))
 
 
-def lt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def lt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for lt.
 
     Args:
@@ -567,7 +595,7 @@ def lt(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.less(_to_tensor(x), _to_tensor(y)))
 
 
-def le(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def le(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for le.
 
     Args:
@@ -580,7 +608,7 @@ def le(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.less_equal(_to_tensor(x), _to_tensor(y)))
 
 
-def cbrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cbrt(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for cbrt.
 
     Args:
@@ -592,7 +620,7 @@ def cbrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cbrt(_to_tensor(x)))
 
 
-def conj(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def conj(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for conj.
 
     Args:
@@ -604,7 +632,7 @@ def conj(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.conj(_to_tensor(x)))
 
 
-def imag(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def imag(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for imag.
 
     Args:
@@ -616,7 +644,7 @@ def imag(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.imag(_to_tensor(x)))
 
 
-def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for nextafter.
 
     Args:
@@ -629,7 +657,7 @@ def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.nextafter(*[_to_tensor(t) for t in _broadcast_arrays(x1, x2)]))
 
 
-def real(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def real(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for real.
 
     Args:
@@ -641,7 +669,7 @@ def real(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.real(_to_tensor(x)))
 
 
-def reciprocal(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def reciprocal(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for reciprocal.
 
     Args:
@@ -653,7 +681,7 @@ def reciprocal(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.reciprocal(_to_tensor(x)))
 
 
-def round(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def round(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for round.
 
     Args:
@@ -665,7 +693,7 @@ def round(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.round(_to_tensor(x)))
 
 
-def sort(operand: ArrayLikeSpec, dimension: int = -1, is_stable: bool = True, num_keys: int = 1) -> ArrayLikeSpec:
+def sort(operand: ArrayLikeSpec, dimension: int = -1, is_stable: bool = True, num_keys: int = 1) -> ndarray:
     # ml-switcheroo-compiler sort does not accept num_keys, but JAX does.
     # For now pass what compiler accepts.
     """JAX API implementation for sort.
@@ -682,7 +710,7 @@ def sort(operand: ArrayLikeSpec, dimension: int = -1, is_stable: bool = True, nu
     return _wrap(ops.sort(_to_tensor(operand), axis=dimension, is_stable=is_stable))
 
 
-def shift_left(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def shift_left(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for shift_left.
 
     Args:
@@ -695,7 +723,7 @@ def shift_left(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.left_shift(_to_tensor(x), _to_tensor(y)))
 
 
-def shift_right_arithmetic(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def shift_right_arithmetic(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for shift_right_arithmetic.
 
     Args:
@@ -708,7 +736,7 @@ def shift_right_arithmetic(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.right_shift(_to_tensor(x), _to_tensor(y)))
 
 
-def shift_right_logical(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def shift_right_logical(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for shift_right_logical.
 
     Args:
@@ -721,7 +749,7 @@ def shift_right_logical(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.right_shift(_to_tensor(x), _to_tensor(y)))
 
 
-def abs(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def abs(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for abs.
 
     Args:
@@ -733,7 +761,7 @@ def abs(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.abs(_to_tensor(x)))
 
 
-def argmax(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> ArrayLikeSpec:
+def argmax(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for argmax.
 
     Args:
@@ -747,7 +775,7 @@ def argmax(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> Arr
     return _wrap(ops.argmax(_to_tensor(operand), axis=axis))
 
 
-def argmin(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> ArrayLikeSpec:
+def argmin(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for argmin.
 
     Args:
@@ -761,14 +789,14 @@ def argmin(operand: ArrayLikeSpec, axis: int, index_dtype: ArrayLikeSpec) -> Arr
     return _wrap(ops.argmin(_to_tensor(operand), axis=axis))
 
 
-def broadcast_shapes(*shapes: ArrayLikeSpec) -> ArrayLikeSpec:
+def broadcast_shapes(*shapes: Sequence[int] | ArrayLikeSpec) -> ShapeTuple:
     """JAX API implementation for broadcast_shapes.
 
     Args:
         *shapes: Variable arguments.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ShapeTuple: The result.
     """
     import functools
 
@@ -776,10 +804,11 @@ def broadcast_shapes(*shapes: ArrayLikeSpec) -> ArrayLikeSpec:
 
     if not shapes:
         return ()
-    return functools.reduce(_bs, shapes)
+    norm_shapes = [tuple(_to_int_seq_prim(s)) for s in shapes]
+    return functools.reduce(_bs, norm_shapes)
 
 
-def ceil(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def ceil(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for ceil.
 
     Args:
@@ -791,7 +820,7 @@ def ceil(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.ceil(_to_tensor(x)))
 
 
-def concatenate(operands: ArrayLikeSpec, dimension: int) -> ArrayLikeSpec:
+def concatenate(operands: Sequence[ArrayLikeSpec], dimension: int) -> ndarray:
     """JAX API implementation for concatenate.
 
     Args:
@@ -799,7 +828,7 @@ def concatenate(operands: ArrayLikeSpec, dimension: int) -> ArrayLikeSpec:
         dimension: Argument dimension.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
     return _wrap(ops.concatenate([_to_tensor(o) for o in operands], axis=dimension))
 
@@ -808,15 +837,15 @@ def conv_general_dilated(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
     lhs_dilation: ArrayLikeSpec = None,
     rhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
     feature_group_count: int = 1,
     batch_group_count: int = 1,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
+) -> ndarray:
     """JAX API implementation for conv_general_dilated.
 
     Args:
@@ -850,7 +879,7 @@ def conv_general_dilated(
     )
 
 
-def cos(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cos(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for cos.
 
     Args:
@@ -862,7 +891,7 @@ def cos(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cos(_to_tensor(x)))
 
 
-def cosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cosh(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for cosh.
 
     Args:
@@ -874,7 +903,7 @@ def cosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cosh(_to_tensor(x)))
 
 
-def cumsum(operand: ArrayLikeSpec, axis: int, reverse: bool = False) -> ArrayLikeSpec:
+def cumsum(operand: ArrayLikeSpec, axis: int, reverse: bool = False) -> ndarray:
     """JAX API implementation for cumsum.
 
     Args:
@@ -888,7 +917,7 @@ def cumsum(operand: ArrayLikeSpec, axis: int, reverse: bool = False) -> ArrayLik
     return _wrap(ops.cumsum(_to_tensor(operand), axis=axis))
 
 
-def digamma(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def digamma(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for digamma.
 
     Args:
@@ -900,7 +929,7 @@ def digamma(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.digamma(_to_tensor(x)))
 
 
-def dot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, precision: ArrayLikeSpec = None, preferred_element_type: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def dot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, precision: PrecisionType = None, preferred_element_type: DTypeSpec = None) -> ndarray:
     """JAX API implementation for dot.
 
     Args:
@@ -915,13 +944,35 @@ def dot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, precision: ArrayLikeSpec = None,
     return _wrap(ops.dot(_to_tensor(lhs), _to_tensor(rhs)))
 
 
+def _parse_dot_general_dims(
+    dimension_numbers: PyTree,
+) -> tuple[tuple[Sequence[int], Sequence[int]], tuple[Sequence[int], Sequence[int]]]:
+    """Normalize ``dot_general`` ``dimension_numbers`` into ``((lhs_c, rhs_c), (lhs_b, rhs_b))``.
+
+    Args:
+        dimension_numbers: Nested tuple/sequence of contracting and batch dimension indices.
+
+    Returns:
+        tuple[tuple[Sequence[int], Sequence[int]], tuple[Sequence[int], Sequence[int]]]: Normalized pairs.
+    """
+    if isinstance(dimension_numbers, Sequence) and len(dimension_numbers) == 2:
+        c_pair, b_pair = dimension_numbers[0], dimension_numbers[1]
+        if isinstance(c_pair, Sequence) and len(c_pair) == 2 and isinstance(b_pair, Sequence) and len(b_pair) == 2:
+            lc = [int(v) for v in c_pair[0] if isinstance(v, int)] if isinstance(c_pair[0], Sequence) else []
+            rc = [int(v) for v in c_pair[1] if isinstance(v, int)] if isinstance(c_pair[1], Sequence) else []
+            lb = [int(v) for v in b_pair[0] if isinstance(v, int)] if isinstance(b_pair[0], Sequence) else []
+            rb = [int(v) for v in b_pair[1] if isinstance(v, int)] if isinstance(b_pair[1], Sequence) else []
+            return ((lc, rc), (lb, rb))
+    return (([], []), ([], []))
+
+
 def dot_general(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    dimension_numbers: PyTree,
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
+) -> ndarray:
     """JAX API implementation for dot_general.
 
     Args:
@@ -932,12 +983,13 @@ def dot_general(
         preferred_element_type: Argument preferred_element_type.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
-    return _wrap(ops.dot_general(_to_tensor(lhs), _to_tensor(rhs), dimension_numbers=dimension_numbers))
+    _ = (precision, preferred_element_type)
+    return _wrap(ops.dot_general(_to_tensor(lhs), _to_tensor(rhs), dimension_numbers=_parse_dot_general_dims(dimension_numbers)))
 
 
-def erf(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def erf(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for erf.
 
     Args:
@@ -949,7 +1001,7 @@ def erf(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.erf(_to_tensor(x)))
 
 
-def erfc(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def erfc(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for erfc.
 
     Args:
@@ -961,7 +1013,7 @@ def erfc(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.erfc(_to_tensor(x)))
 
 
-def exp(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def exp(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for exp.
 
     Args:
@@ -973,7 +1025,7 @@ def exp(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.exp(_to_tensor(x)))
 
 
-def exp2(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def exp2(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for exp2.
 
     Args:
@@ -985,7 +1037,7 @@ def exp2(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.exp2(_to_tensor(x)))
 
 
-def expand_dims(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeSpec:
+def expand_dims(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for expand_dims.
 
     Args:
@@ -996,16 +1048,17 @@ def expand_dims(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeS
         ArrayLikeSpec: The result.
     """
     cur = _to_tensor(operand)
-    if isinstance(dimensions, (tuple, list)):
-        out_ndim = len(cur.shape) + len(dimensions)
-        norm_axes = sorted(int(ax) if int(ax) >= 0 else out_ndim + int(ax) for ax in dimensions)
+    dim_list = _to_int_seq_prim(dimensions)
+    if len(dim_list) != 1 or isinstance(dimensions, (tuple, list)):
+        out_ndim = len(cur.shape) + len(dim_list)
+        norm_axes = sorted(ax if ax >= 0 else out_ndim + ax for ax in dim_list)
         for ax in norm_axes:
             cur = ops.expand_dims(cur, axis=ax)
         return _wrap(cur)
-    return _wrap(ops.expand_dims(cur, axis=int(dimensions)))
+    return _wrap(ops.expand_dims(cur, axis=dim_list[0]))
 
 
-def expm1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def expm1(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for expm1.
 
     Args:
@@ -1017,7 +1070,7 @@ def expm1(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.expm1(_to_tensor(x)))
 
 
-def floor(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def floor(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for floor.
 
     Args:
@@ -1029,7 +1082,7 @@ def floor(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.floor(_to_tensor(x)))
 
 
-def full(shape: ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def full(shape: ShapeSpec | ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: DTypeSpec = None) -> ndarray:
     """JAX API implementation for full.
 
     Args:
@@ -1038,12 +1091,14 @@ def full(shape: ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: ArrayLikeSpec =
         dtype: Argument dtype.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
-    return _wrap(ops.full(shape, fill_value))
+    from zero_jax.numpy._creation import full as _jnp_full
+
+    return _jnp_full(shape, fill_value, dtype=dtype)
 
 
-def full_like(operand: ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: ArrayLikeSpec = None, shape: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def full_like(operand: ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: DTypeSpec = None, shape: ShapeSpec | ArrayLikeSpec = None) -> ndarray:
     """JAX API implementation for full_like.
 
     Args:
@@ -1053,12 +1108,18 @@ def full_like(operand: ArrayLikeSpec, fill_value: ArrayLikeSpec, dtype: ArrayLik
         shape: Argument shape.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
-    return _wrap(ops.full_like(_to_tensor(operand), fill_value))
+    from zero_jax.numpy._creation import full as _jnp_full
+    from zero_jax.numpy._creation import full_like as _jnp_full_like
+
+    if shape is not None:
+        eff_dt = _to_tensor(operand).dtype if dtype is None else dtype
+        return _jnp_full(shape, fill_value, dtype=eff_dt)
+    return _jnp_full_like(operand, fill_value, dtype=dtype)
 
 
-def lgamma(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def lgamma(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for lgamma.
 
     Args:
@@ -1070,7 +1131,7 @@ def lgamma(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.lgamma(_to_tensor(x)))
 
 
-def log(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for log.
 
     Args:
@@ -1082,7 +1143,7 @@ def log(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.log(_to_tensor(x)))
 
 
-def log1p(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log1p(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for log1p.
 
     Args:
@@ -1094,7 +1155,7 @@ def log1p(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.log1p(_to_tensor(x)))
 
 
-def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for max.
 
     Args:
@@ -1107,7 +1168,7 @@ def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.maximum(_to_tensor(x), _to_tensor(y)))
 
 
-def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for min.
 
     Args:
@@ -1120,7 +1181,7 @@ def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.minimum(_to_tensor(x), _to_tensor(y)))
 
 
-def pad(operand: ArrayLikeSpec, padding_value: ArrayLikeSpec, padding_config: ArrayLikeSpec) -> ArrayLikeSpec:
+def pad(operand: ArrayLikeSpec, padding_value: ArrayLikeSpec, padding_config: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for pad.
 
     Args:
@@ -1140,7 +1201,35 @@ def pad(operand: ArrayLikeSpec, padding_value: ArrayLikeSpec, padding_config: Ar
     )
 
 
-def pmean(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def pmean(x: ndarray, axis_name: PyTree, axis_index_groups: PyTree = None) -> ndarray:
+    """Overload for :func:`pmean` on ``ndarray`` inputs.
+
+    Args:
+        x: Input array.
+        axis_name: Collective axis name.
+        axis_index_groups: Optional replica index groups.
+
+    Returns:
+        ndarray: Collective mean array.
+    """
+
+
+@typing.overload
+def pmean(x: PyTree, axis_name: PyTree, axis_index_groups: PyTree = None) -> PyTree:
+    """General overload for :func:`pmean` on arbitrary PyTrees.
+
+    Args:
+        x: Input PyTree.
+        axis_name: Collective axis name.
+        axis_index_groups: Optional replica index groups.
+
+    Returns:
+        PyTree: Collective mean PyTree.
+    """
+
+
+def pmean(x: PyTree, axis_name: PyTree, axis_index_groups: PyTree = None) -> PyTree:
     """JAX API implementation for pmean.
 
     Args:
@@ -1149,7 +1238,7 @@ def pmean(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLi
         axis_index_groups: Argument axis_index_groups.
 
     Returns:
-        ArrayLikeSpec: The result.
+        PyTree: The result.
     """
     _ = axis_index_groups
     from zero_jax.lax.control_flow import apply_axis_collective
@@ -1157,10 +1246,38 @@ def pmean(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLi
     coll = apply_axis_collective("pmean", x, axis_name)
     if coll is not None:
         return coll
-    return _wrap(ops.pmean(_to_tensor(x), axis_name=axis_name))
+    return _wrap(ops.pmean(_to_tensor(x), axis_name=str(axis_name)))
 
 
-def psum(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def psum(x: ndarray, axis_name: PyTree, axis_index_groups: PyTree = None) -> ndarray:
+    """Overload for :func:`psum` on ``ndarray`` inputs.
+
+    Args:
+        x: Input array.
+        axis_name: Collective axis name.
+        axis_index_groups: Optional replica index groups.
+
+    Returns:
+        ndarray: Collective sum array.
+    """
+
+
+@typing.overload
+def psum(x: PyTree, axis_name: PyTree, axis_index_groups: PyTree = None) -> PyTree:
+    """General overload for :func:`psum` on arbitrary PyTrees.
+
+    Args:
+        x: Input PyTree.
+        axis_name: Collective axis name.
+        axis_index_groups: Optional replica index groups.
+
+    Returns:
+        PyTree: Collective sum PyTree.
+    """
+
+
+def psum(x: PyTree, axis_name: PyTree, axis_index_groups: PyTree = None) -> PyTree:
     """JAX API implementation for psum.
 
     Args:
@@ -1169,7 +1286,7 @@ def psum(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLik
         axis_index_groups: Argument axis_index_groups.
 
     Returns:
-        ArrayLikeSpec: The result.
+        PyTree: The result.
     """
     _ = axis_index_groups
     from zero_jax.lax.control_flow import apply_axis_collective
@@ -1177,19 +1294,19 @@ def psum(x: ArrayLikeSpec, axis_name: ArrayLikeSpec, axis_index_groups: ArrayLik
     coll = apply_axis_collective("psum", x, axis_name)
     if coll is not None:
         return coll
-    return _wrap(ops.psum(_to_tensor(x), axis_name=axis_name))
+    return _wrap(ops.psum(_to_tensor(x), axis_name=str(axis_name)))
 
 
 def reduce_window(
     operand: ArrayLikeSpec,
     init_value: ArrayLikeSpec,
-    computation: ArrayLikeSpec,
-    window_dimensions: ArrayLikeSpec,
-    window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
-    base_dilation: ArrayLikeSpec = None,
-    window_dilation: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    computation: PyTree,
+    window_dimensions: Sequence[int] | ArrayLikeSpec,
+    window_strides: Sequence[int] | ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
+    base_dilation: Sequence[int] | ArrayLikeSpec = None,
+    window_dilation: Sequence[int] | ArrayLikeSpec = None,
+) -> ndarray:
     """JAX API implementation for reduce_window.
 
     Args:
@@ -1203,23 +1320,41 @@ def reduce_window(
         window_dilation: Argument window_dilation.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
+    comp_raw = computation if isinstance(computation, str) else getattr_safe_name(computation)
+    comp_str = {"add": "sum", "mul": "prod", "multiply": "prod", "maximum": "max", "minimum": "min"}.get(comp_raw, comp_raw)
+    pad_cfg: Sequence[tuple[int, int] | int] | str | None
+    if isinstance(padding, str):
+        pad_cfg = padding
+    elif isinstance(padding, int):
+        pad_cfg = [padding]
+    else:
+        pairs: list[tuple[int, int] | int] = []
+        for item in padding:
+            if isinstance(item, int):
+                pairs.append(item)
+            elif len(item) >= 2:
+                pairs.append((int(item[0]), int(item[1])))
+        pad_cfg = pairs
+    win_cfg = WindowConfig(
+        window_dimensions=_to_int_seq_prim(window_dimensions),
+        window_strides=_to_int_seq_prim(window_strides),
+        padding=pad_cfg,
+        base_dilation=None if base_dilation is None else _to_int_seq_prim(base_dilation),
+        window_dilation=None if window_dilation is None else _to_int_seq_prim(window_dilation),
+    )
     return _wrap(
         ops.reduce_window(
             _to_tensor(operand),
             _to_tensor(init_value),
-            computation,
-            window_dimensions=window_dimensions,
-            window_strides=window_strides,
-            padding=padding,
-            base_dilation=base_dilation,
-            window_dilation=window_dilation,
+            comp_str,
+            win_cfg,
         )
     )
 
 
-def rsqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def rsqrt(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for rsqrt.
 
     Args:
@@ -1231,7 +1366,7 @@ def rsqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.rsqrt(_to_tensor(x)))
 
 
-def sign(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sign(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for sign.
 
     Args:
@@ -1243,7 +1378,7 @@ def sign(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sign(_to_tensor(x)))
 
 
-def sin(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sin(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for sin.
 
     Args:
@@ -1255,7 +1390,7 @@ def sin(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sin(_to_tensor(x)))
 
 
-def sinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sinh(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for sinh.
 
     Args:
@@ -1267,7 +1402,7 @@ def sinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sinh(_to_tensor(x)))
 
 
-def sqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sqrt(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for sqrt.
 
     Args:
@@ -1279,7 +1414,7 @@ def sqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sqrt(_to_tensor(x)))
 
 
-def square(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def square(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for square.
 
     Args:
@@ -1291,7 +1426,7 @@ def square(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.square(_to_tensor(x)))
 
 
-def squeeze(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeSpec:
+def squeeze(operand: ArrayLikeSpec, dimensions: AxisSpec | ArrayLikeSpec) -> ndarray:
     """JAX API implementation for squeeze.
 
     Args:
@@ -1299,12 +1434,13 @@ def squeeze(operand: ArrayLikeSpec, dimensions: ArrayLikeSpec) -> ArrayLikeSpec:
         dimensions: Argument dimensions.
 
     Returns:
-        ArrayLikeSpec: The result.
+        ndarray: The result.
     """
-    return _wrap(ops.squeeze(_to_tensor(operand), axis=dimensions))
+    norm_dims: int | Sequence[int] | None = None if dimensions is None else (dimensions if isinstance(dimensions, int) else _to_int_seq_prim(dimensions))
+    return _wrap(ops.squeeze(_to_tensor(operand), axis=norm_dims))
 
 
-def tan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tan(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for tan.
 
     Args:
@@ -1316,7 +1452,7 @@ def tan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.tan(_to_tensor(x)))
 
 
-def tanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tanh(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for tanh.
 
     Args:
@@ -1328,7 +1464,7 @@ def tanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.tanh(_to_tensor(x)))
 
 
-def top_k(operand: ArrayLikeSpec, k: int) -> ArrayLikeSpec:
+def top_k(operand: ArrayLikeSpec, k: int) -> tuple[ndarray, ndarray]:
     """JAX API implementation for top_k.
 
     Args:
@@ -1339,14 +1475,14 @@ def top_k(operand: ArrayLikeSpec, k: int) -> ArrayLikeSpec:
         ArrayLikeSpec: The result.
     """
     res = ops.top_k(_to_tensor(operand), k=k)
-    return tuple(_wrap(t) for t in res)
+    return _wrap(res[0]), _wrap(res[1])
 
 
 def fft(
     operand: ArrayLikeSpec,
     fft_type: ArrayLikeSpec = None,
     fft_lengths: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """JAX API implementation for fft.
 
     Args:
@@ -1360,7 +1496,7 @@ def fft(
     return _wrap(ops.fft(_to_tensor(operand)))
 
 
-def neg(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def neg(x: ArrayLikeSpec) -> ndarray:
     """Computes the numerical negative of x element-wise.
 
     Args:
@@ -1372,7 +1508,7 @@ def neg(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.negative(_to_tensor(x)))
 
 
-def acospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def acospi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise arc cosine divided by ``pi`` (``acos(x) / pi``).
 
     Args:
@@ -1384,7 +1520,7 @@ def acospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(ops.acos(_to_tensor(x)), _to_tensor(math.pi)))
 
 
-def asinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def asinpi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise arc sine divided by ``pi`` (``asin(x) / pi``).
 
     Args:
@@ -1396,7 +1532,7 @@ def asinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(ops.asin(_to_tensor(x)), _to_tensor(math.pi)))
 
 
-def atanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def atanpi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise arc tangent divided by ``pi`` (``atan(x) / pi``).
 
     Args:
@@ -1408,7 +1544,7 @@ def atanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(ops.atan(_to_tensor(x)), _to_tensor(math.pi)))
 
 
-def atan2pi(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def atan2pi(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Compute elementwise two-argument arc tangent divided by ``pi`` (``atan2(x, y) / pi``).
 
     Args:
@@ -1421,7 +1557,7 @@ def atan2pi(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(ops.atan2(_to_tensor(x), _to_tensor(y)), _to_tensor(math.pi)))
 
 
-def cospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cospi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise cosine of ``pi * x`` (``cos(pi * x)``).
 
     Args:
@@ -1433,7 +1569,7 @@ def cospi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cos(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
 
 
-def sinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sinpi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise sine of ``pi * x`` (``sin(pi * x)``).
 
     Args:
@@ -1445,7 +1581,7 @@ def sinpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sin(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
 
 
-def tanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tanpi(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise tangent of ``pi * x`` (``tan(pi * x)``).
 
     Args:
@@ -1457,7 +1593,7 @@ def tanpi(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.tan(ops.multiply(_to_tensor(x), _to_tensor(math.pi))))
 
 
-def exp2m1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def exp2m1(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise ``2**x - 1`` avoiding cancellation near zero.
 
     Args:
@@ -1469,7 +1605,7 @@ def exp2m1(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.expm1(ops.multiply(_to_tensor(x), _to_tensor(math.log(2.0)))))
 
 
-def log2p1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log2p1(x: ArrayLikeSpec) -> ndarray:
     """Compute elementwise ``log2(1 + x)`` avoiding precision loss near zero.
 
     Args:
@@ -1481,7 +1617,7 @@ def log2p1(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(ops.log1p(_to_tensor(x)), _to_tensor(math.log(2.0))))
 
 
-def fma(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+def fma(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ndarray:
     """Compute elementwise fused multiply-add ``a * b + c``.
 
     Args:
@@ -1495,7 +1631,7 @@ def fma(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.add(ops.multiply(_to_tensor(a), _to_tensor(b)), _to_tensor(c)))
 
 
-def fmuladd(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ArrayLikeSpec:
+def fmuladd(a: ArrayLikeSpec, b: ArrayLikeSpec, c: ArrayLikeSpec) -> ndarray:
     """Compute elementwise multiply-add ``a * b + c``.
 
     Args:

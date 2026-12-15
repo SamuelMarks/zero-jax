@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, OpValue
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, bool_, complex64, complex128, float16, float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64
 
 SUPPORTED_DTYPES: frozenset[ConfigValue] = frozenset(
@@ -25,7 +26,7 @@ SUPPORTED_DTYPES: frozenset[ConfigValue] = frozenset(
 )
 
 
-def from_dlpack(external_array: ArrayLikeSpec, device: ConfigValue = None, copy: bool | None = None) -> ArrayLikeSpec:
+def from_dlpack(external_array: ArrayLikeSpec, device: ConfigValue = None, copy: bool | None = None) -> ndarray:
     """Create a JAX array from an object implementing the DLPack protocol.
 
     Args:
@@ -40,7 +41,7 @@ def from_dlpack(external_array: ArrayLikeSpec, device: ConfigValue = None, copy:
     return asarray(external_array)
 
 
-def to_dlpack(x: ArrayLikeSpec, take_ownership: bool = False, stream: int | None = None) -> ArrayLikeSpec:
+def to_dlpack(x: ArrayLikeSpec, take_ownership: bool = False, stream: int | None = None) -> ndarray:
     """Export a JAX array as a DLPack-compatible array representation.
 
     Args:
@@ -49,7 +50,7 @@ def to_dlpack(x: ArrayLikeSpec, take_ownership: bool = False, stream: int | None
         stream: Optional stream handle.
 
     Returns:
-        ArrayLikeSpec: Exported array representation.
+        ndarray: Exported array representation.
     """
     _ = (take_ownership, stream)
     return asarray(x)

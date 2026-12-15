@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from zero_jax._types import ConfigValue
+from zero_jax._types import ConfigValue, PyTree
 
 
 class ProfileOptions:
@@ -55,7 +55,7 @@ class ProfilerSession:
 class TraceMe:
     """Scoped trace annotation for XLA profiler timelines."""
 
-    def __init__(self, name: str = "trace_me", **kwargs: ConfigValue) -> None:
+    def __init__(self, name: str = "trace_me", **kwargs: PyTree) -> None:
         """Initialize ``TraceMe``.
 
         Args:
@@ -63,7 +63,7 @@ class TraceMe:
             **kwargs: Optional key-value metadata attached to the trace event.
         """
         self.name: str = str(name)
-        self.metadata: dict[str, ConfigValue] = dict(kwargs)
+        self.metadata: dict[str, PyTree] = dict(kwargs)
 
 
 def aggregate_profiled_instructions(profiles: Sequence[bytes] = (), percentile: int = 90) -> bytes:
@@ -107,7 +107,7 @@ def get_profiled_instructions_proto(tensorboard_dir: str = "") -> bytes:
     return tensorboard_dir.encode("utf-8")
 
 
-def register_plugin_profiler(c_api: ConfigValue = None) -> bool:
+def register_plugin_profiler(c_api: PyTree = None) -> bool:
     """Register a PJRT plugin profiler ``c_api`` handle.
 
     Args:

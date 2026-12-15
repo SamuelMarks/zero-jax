@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from zero_jax._config_internal import enable_x64 as _enable_x64
-from zero_jax._types import ArrayLike, PyTree, VariadicCallable
+from zero_jax._types import ArrayLike, P, PyTree, R, SymbolicShapeTuple, invoke_pytree_callable
 from zero_jax.api.misc import pure_callback
 from zero_jax.numpy.lax_numpy import asarray, ndarray
 
@@ -25,7 +25,7 @@ class EArray:
         """
         self.data: ndarray = asarray(data)
         self.aval: PyTree = aval
-        self.shape: tuple[int, ...] = self.data.shape
+        self.shape: SymbolicShapeTuple = self.data.shape
         self.dtype = self.data.dtype
 
 
@@ -38,26 +38,26 @@ def disable_x64() -> AbstractContextManager[None]:
     return _enable_x64(False)
 
 
-def enable_x64(new_val: bool = True) -> Generator[None, None, None]:
+def enable_x64(new_val: bool = True) -> AbstractContextManager[None]:
     """Experimental context manager to temporarily enable X64 mode.
 
     Args:
         new_val: Whether 64-bit mode should be enabled inside the context.
 
     Returns:
-        Generator[None, None, None]: Context manager enabling 64-bit precision.
+        AbstractContextManager[None]: Context manager enabling 64-bit precision.
     """
     return _enable_x64(bool(new_val))
 
 
 def io_callback(
-    callback: VariadicCallable[PyTree],
+    callback: Callable[P, R],
     result_shape_dtypes: PyTree,
     *args: PyTree,
     sharding: PyTree = None,
     ordered: bool = False,
     **kwargs: PyTree,
-) -> PyTree:
+) -> R:
     """Call an impure Python host callback with side-effect support.
 
     Args:
@@ -69,10 +69,10 @@ def io_callback(
         **kwargs: Keyword arguments forwarded to ``callback``.
 
     Returns:
-        PyTree: Result of invoking ``callback``.
+        R: Result of invoking ``callback``.
     """
-    _ = (sharding, ordered)
-    return pure_callback(callback, result_shape_dtypes, *args, **kwargs)
+    _ = (pure_callback, result_shape_dtypes, sharding, ordered)
+    return invoke_pytree_callable(callback, args, kwargs)
 
 
 class BlurConfig:

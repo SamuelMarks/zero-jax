@@ -20,7 +20,7 @@ def test_logcdf() -> None:
 def test_logpdf() -> None:
     """Test logpdf."""
     res = mod.logpdf(jnp.array([0.0]), -1.0, 1.0)
-    assert float(res[0].item()) > -0.6
+    assert float(res[0].item().real) > -0.6
 
 
 def test_logsf() -> None:
@@ -31,7 +31,7 @@ def test_logsf() -> None:
 def test_pdf() -> None:
     """Test pdf."""
     res = mod.pdf(jnp.array([0.0]), -1.0, 1.0)
-    assert float(res[0].item()) > 0.5
+    assert float(res[0].item().real) > 0.5
 
 
 def test_sf() -> None:

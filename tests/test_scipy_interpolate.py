@@ -24,7 +24,7 @@ def test_RegularGridInterpolator() -> None:
 
     # Out-of-bounds fill_value (default NaN vs explicit float vs None)
     oob_res = interp_near(jnp.array([-1.0, 1.0]))
-    assert math.isnan(float(oob_res[0].item()))
+    assert math.isnan(float(oob_res[0].item().real))
     assert_allclose(oob_res[1], 10.0)
 
     interp_extrap = mod.RegularGridInterpolator(grid1d, vals1d, fill_value=None)

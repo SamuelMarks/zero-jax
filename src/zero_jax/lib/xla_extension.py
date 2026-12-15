@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree
 
 array_result_handler: ArrayLikeSpec = None
 batched_block_until_ready: ArrayLikeSpec = None
@@ -49,7 +49,7 @@ weakref_lru_cache: ArrayLikeSpec = None
 class ArrayImpl:
     """Frontend API routing for ArrayImpl."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -69,7 +69,7 @@ class ArrayImpl:
 class CallInliner:
     """Frontend API routing for CallInliner."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -89,7 +89,7 @@ class CallInliner:
 class Client:
     """Frontend API routing for Client."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -109,7 +109,7 @@ class Client:
 class CompileOnlyPyClient:
     """Frontend API routing for CompileOnlyPyClient."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -129,7 +129,7 @@ class CompileOnlyPyClient:
 class CompileOptions:
     """Frontend API routing for CompileOptions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -149,7 +149,7 @@ class CompileOptions:
 class CompiledMemoryStats:
     """Frontend API routing for CompiledMemoryStats."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -169,7 +169,7 @@ class CompiledMemoryStats:
 class CpuCollectives:
     """Frontend API routing for CpuCollectives."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -189,7 +189,7 @@ class CpuCollectives:
 class DebugOptions:
     """Frontend API routing for DebugOptions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -209,7 +209,7 @@ class DebugOptions:
 class Device:
     """Frontend API routing for Device."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -229,7 +229,7 @@ class Device:
 class DeviceAssignment:
     """Frontend API routing for DeviceAssignment."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -249,7 +249,7 @@ class DeviceAssignment:
 class DeviceList:
     """Frontend API routing for DeviceList."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -269,7 +269,7 @@ class DeviceList:
 class DeviceTopology:
     """Frontend API routing for DeviceTopology."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -289,7 +289,7 @@ class DeviceTopology:
 class DistributedRuntimeClient:
     """Frontend API routing for DistributedRuntimeClient."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -309,7 +309,7 @@ class DistributedRuntimeClient:
 class DistributedRuntimeService:
     """Frontend API routing for DistributedRuntimeService."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -329,7 +329,7 @@ class DistributedRuntimeService:
 class Executable:
     """Frontend API routing for Executable."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -349,7 +349,7 @@ class Executable:
 class ExecutableBuildOptions:
     """Frontend API routing for ExecutableBuildOptions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -369,7 +369,7 @@ class ExecutableBuildOptions:
 class ExecuteResults:
     """Frontend API routing for ExecuteResults."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -389,7 +389,7 @@ class ExecuteResults:
 class FftType:
     """Frontend API routing for FftType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -409,7 +409,7 @@ class FftType:
 class FlattenCallGraph:
     """Frontend API routing for FlattenCallGraph."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -429,7 +429,7 @@ class FlattenCallGraph:
 class Frame:
     """Frontend API routing for Frame."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -449,7 +449,7 @@ class Frame:
 class FrontendAttributes:
     """Frontend API routing for FrontendAttributes."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -469,7 +469,7 @@ class FrontendAttributes:
 class GSPMDSharding:
     """Frontend API routing for GSPMDSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -489,7 +489,7 @@ class GSPMDSharding:
 class HloComputation:
     """Frontend API routing for HloComputation."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -509,7 +509,7 @@ class HloComputation:
 class HloDCE:
     """Frontend API routing for HloDCE."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -529,7 +529,7 @@ class HloDCE:
 class HloModule:
     """Frontend API routing for HloModule."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -549,7 +549,7 @@ class HloModule:
 class HloModuleGroup:
     """Frontend API routing for HloModuleGroup."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -569,7 +569,7 @@ class HloModuleGroup:
 class HloPassInterface:
     """Frontend API routing for HloPassInterface."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -589,7 +589,7 @@ class HloPassInterface:
 class HloPrintOptions:
     """Frontend API routing for HloPrintOptions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -609,7 +609,7 @@ class HloPrintOptions:
 class HloSharding:
     """Frontend API routing for HloSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -629,7 +629,7 @@ class HloSharding:
 class HostBufferSemantics:
     """Frontend API routing for HostBufferSemantics."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -649,7 +649,7 @@ class HostBufferSemantics:
 class Layout:
     """Frontend API routing for Layout."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -669,7 +669,7 @@ class Layout:
 class Literal:
     """Frontend API routing for Literal."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -689,7 +689,7 @@ class Literal:
 class LoadedExecutable:
     """Frontend API routing for LoadedExecutable."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -709,7 +709,7 @@ class LoadedExecutable:
 class Memory:
     """Frontend API routing for Memory."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -729,7 +729,7 @@ class Memory:
 class MpiCollectives:
     """Frontend API routing for MpiCollectives."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -749,7 +749,7 @@ class MpiCollectives:
 class NamedSharding:
     """Frontend API routing for NamedSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -769,7 +769,7 @@ class NamedSharding:
 class OpSharding:
     """Frontend API routing for OpSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -789,7 +789,7 @@ class OpSharding:
 class OpSharding_ShardGroupType:
     """Frontend API routing for OpSharding_ShardGroupType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -809,7 +809,7 @@ class OpSharding_ShardGroupType:
 class OpSharding_Type:
     """Frontend API routing for OpSharding_Type."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -829,7 +829,7 @@ class OpSharding_Type:
 class PjRtLayout:
     """Frontend API routing for PjRtLayout."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -849,7 +849,7 @@ class PjRtLayout:
 class PjRtXlaLayout:
     """Frontend API routing for PjRtXlaLayout."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -869,7 +869,7 @@ class PjRtXlaLayout:
 class PjitFunction:
     """Frontend API routing for PjitFunction."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -889,7 +889,7 @@ class PjitFunction:
 class PjitFunctionCache:
     """Frontend API routing for PjitFunctionCache."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -909,7 +909,7 @@ class PjitFunctionCache:
 class PmapFunction:
     """Frontend API routing for PmapFunction."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -929,7 +929,7 @@ class PmapFunction:
 class PmapSharding:
     """Frontend API routing for PmapSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -949,7 +949,7 @@ class PmapSharding:
 class PrecisionConfig_Precision:
     """Frontend API routing for PrecisionConfig_Precision."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -969,7 +969,7 @@ class PrecisionConfig_Precision:
 class PreemptionSyncManager:
     """Frontend API routing for PreemptionSyncManager."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -989,7 +989,7 @@ class PreemptionSyncManager:
 class PrimitiveType:
     """Frontend API routing for PrimitiveType."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1009,7 +1009,7 @@ class PrimitiveType:
 class ProgramShape:
     """Frontend API routing for ProgramShape."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1029,7 +1029,7 @@ class ProgramShape:
 class PyTreeRegistry:
     """Frontend API routing for PyTreeRegistry."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1049,7 +1049,7 @@ class PyTreeRegistry:
 class ResultHandler:
     """Frontend API routing for ResultHandler."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1069,7 +1069,7 @@ class ResultHandler:
 class Shape:
     """Frontend API routing for Shape."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1089,7 +1089,7 @@ class Shape:
 class ShapeIndex:
     """Frontend API routing for ShapeIndex."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1109,7 +1109,7 @@ class ShapeIndex:
 class ShardedToken:
     """Frontend API routing for ShardedToken."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1129,7 +1129,7 @@ class ShardedToken:
 class Sharding:
     """Frontend API routing for Sharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1149,7 +1149,7 @@ class Sharding:
 class SingleDeviceSharding:
     """Frontend API routing for SingleDeviceSharding."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1169,7 +1169,7 @@ class SingleDeviceSharding:
 class Token:
     """Frontend API routing for Token."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1189,7 +1189,7 @@ class Token:
 class Traceback:
     """Frontend API routing for Traceback."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1209,7 +1209,7 @@ class Traceback:
 class TupleSimplifier:
     """Frontend API routing for TupleSimplifier."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1229,7 +1229,7 @@ class TupleSimplifier:
 class WeakrefLRUCache:
     """Frontend API routing for WeakrefLRUCache."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1249,7 +1249,7 @@ class WeakrefLRUCache:
 class XlaBuilder:
     """Frontend API routing for XlaBuilder."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1269,7 +1269,7 @@ class XlaBuilder:
 class XlaComputation:
     """Frontend API routing for XlaComputation."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1289,7 +1289,7 @@ class XlaComputation:
 class XlaOp:
     """Frontend API routing for XlaOp."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -1309,7 +1309,7 @@ class XlaOp:
 class XlaRuntimeError:
     """Frontend API routing for XlaRuntimeError."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:

@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import typing
+from collections.abc import Callable, Sequence
+from typing import ParamSpec, TypeVar
+
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
-from zero_jax.lax._slicing import padtype_to_pads
+from zero_jax._types import ArrayLikeSpec, AxisSpec, ComparableProtocol, DTypeSpec, P, PaddingSpec, PrecisionType, PyTree, R, as_variadic_callable, call_pytree_target
+
+_P2 = ParamSpec("_P2")
+_R2 = TypeVar("_R2")
+_P3 = ParamSpec("_P3")
+_R3 = TypeVar("_R3")
+_MapXT = TypeVar("_MapXT", bound=PyTree)
+_MapYT = TypeVar("_MapYT", bound=PyTree)
+from zero_jax.lax._slicing import _flat_ints, padtype_to_pads
 from zero_jax.lax.control_flow import cond, scan
 from zero_jax.lax.primitives import (
     conv_general_dilated,
@@ -47,7 +58,7 @@ from zero_jax.numpy import (
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, ndarray
 
 
-def approx_max_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, recall_target: float = 0.95) -> ndarray:
+def approx_max_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, recall_target: float = 0.95) -> tuple[ndarray, ndarray]:
     """Compute approximate top-``k`` maximum values and indices along ``reduction_dimension``.
 
     Args:
@@ -57,12 +68,12 @@ def approx_max_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, 
         recall_target: Recall target in ``(0, 1]``.
 
     Returns:
-        ndarray: Approximate top-``k`` result.
+        tuple[ndarray, ndarray]: Approximate top-``k`` result.
     """
     return _wrap(ops.approx_max_k(_to_tensor(operand), k, reduction_dimension, recall_target))
 
 
-def approx_min_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, recall_target: float = 0.95) -> ndarray:
+def approx_min_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, recall_target: float = 0.95) -> tuple[ndarray, ndarray]:
     """Compute approximate bottom-``k`` minimum values and indices along ``reduction_dimension``.
 
     Args:
@@ -72,12 +83,12 @@ def approx_min_k(operand: ArrayLikeSpec, k: int, reduction_dimension: int = -1, 
         recall_target: Recall target in ``(0, 1]``.
 
     Returns:
-        ndarray: Approximate bottom-``k`` result.
+        tuple[ndarray, ndarray]: Approximate bottom-``k`` result.
     """
     return _wrap(ops.approx_min_k(_to_tensor(operand), k, reduction_dimension, recall_target))
 
 
-def associative_scan(fn: ArrayLikeSpec, elems: ArrayLikeSpec, reverse: bool = False, axis: int = 0) -> ndarray:
+def associative_scan(fn: PyTree, elems: ArrayLikeSpec, reverse: bool = False, axis: int = 0) -> ndarray:
     """Perform a parallel prefix scan with associative binary operator ``fn`` along ``axis``.
 
     Args:
@@ -89,10 +100,11 @@ def associative_scan(fn: ArrayLikeSpec, elems: ArrayLikeSpec, reverse: bool = Fa
     Returns:
         ndarray: Prefix-scanned array.
     """
-    return _wrap(ops.associative_scan(fn, _to_tensor(elems), reverse, axis))
+    raw_assoc = call_pytree_target(ops.associative_scan, (fn, _to_tensor(elems), reverse, axis))
+    return raw_assoc if isinstance(raw_assoc, ndarray) else _wrap(_to_tensor(raw_assoc))
 
 
-def batch_matmul(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, precision: ArrayLikeSpec = None) -> ndarray:
+def batch_matmul(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec, precision: PrecisionType = None) -> ndarray:
     """Compute batched matrix multiplication of ``lhs`` and ``rhs``.
 
     Args:
@@ -111,8 +123,8 @@ def conv(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
-    precision: ArrayLikeSpec = None,
+    padding: PaddingSpec | int | Sequence[int],
+    precision: PrecisionType = None,
 ) -> ndarray:
     """Compute N-D convolution over ``lhs`` and kernel ``rhs``.
 
@@ -132,13 +144,14 @@ def conv(
         return conv_general_dilated(l_arr, r_arr, window_strides, padding, precision=precision)
     mode = padding.lower() if isinstance(padding, str) and padding.lower() in ("same", "valid", "full") else "same"
     out = convolve(l_arr.reshape(-1), r_arr.reshape(-1), mode=mode)
-    return out.reshape(l_arr.shape) if out.size == l_arr.size else out
+    concrete_l = [int(d) for d in l_arr.shape if isinstance(d, int)]
+    return out.reshape(concrete_l) if out.size == l_arr.size else out
 
 
 def conv_dimension_numbers(
     lhs_shape: ArrayLikeSpec,
     rhs_shape: ArrayLikeSpec,
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ConvDimensionNumbers | tuple[str | Sequence[int], str | Sequence[int], str | Sequence[int]] | ArrayLikeSpec = None,
 ) -> ConvDimensionNumbers:
     """Canonicalize convolution ``dimension_numbers`` into a :class:`ConvDimensionNumbers` tuple.
 
@@ -153,7 +166,7 @@ def conv_dimension_numbers(
     _ = rhs_shape
     if isinstance(dimension_numbers, ConvDimensionNumbers):
         return dimension_numbers
-    ndim = max(2, len(asarray(lhs_shape).to_backend_array().ravel()))
+    ndim = max(2, len(_flat_ints(lhs_shape)))
     default_spec = tuple(range(ndim))
     return ConvDimensionNumbers(default_spec, default_spec, default_spec)
 
@@ -162,11 +175,11 @@ def conv_general_dilated_local(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int] | ArrayLikeSpec,
     lhs_dilation: ArrayLikeSpec = None,
     rhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
-    precision: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
 ) -> ndarray:
     """Compute a general dilated unshared (locally connected) convolution.
 
@@ -187,12 +200,12 @@ def conv_general_dilated_local(
         ops.conv_general_dilated_local(
             _to_tensor(lhs),
             _to_tensor(rhs),
-            _to_tensor(window_strides),
-            _to_tensor(padding),
-            _to_tensor(lhs_dilation),
-            _to_tensor(rhs_dilation),
-            _to_tensor(dimension_numbers),
-            _to_tensor(precision),
+            window_strides=window_strides,
+            padding=padding,
+            lhs_dilation=lhs_dilation,
+            rhs_dilation=rhs_dilation,
+            dimension_numbers=dimension_numbers,
+            precision=precision,
         )
     )
 
@@ -201,7 +214,7 @@ def conv_general_dilated_patches(
     lhs: ArrayLikeSpec,
     filter_shape: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int] | ArrayLikeSpec,
     lhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
 ) -> ndarray:
@@ -221,17 +234,17 @@ def conv_general_dilated_patches(
     return _wrap(
         ops.conv_general_dilated_patches(
             _to_tensor(lhs),
-            _to_tensor(filter_shape),
-            _to_tensor(window_strides),
-            _to_tensor(padding),
-            _to_tensor(lhs_dilation),
-            _to_tensor(dimension_numbers),
+            filter_shape,
+            window_strides=window_strides,
+            padding=padding,
+            lhs_dilation=lhs_dilation,
+            dimension_numbers=dimension_numbers,
         )
     )
 
 
 def conv_general_permutations(
-    dimension_numbers: ArrayLikeSpec,
+    dimension_numbers: ConvDimensionNumbers | ArrayLikeSpec,
 ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
     """Return ``(lhs_perm, rhs_perm, out_perm)`` axis permutations for ``dimension_numbers``.
 
@@ -243,11 +256,11 @@ def conv_general_permutations(
     """
     if isinstance(dimension_numbers, ConvDimensionNumbers):
         return (
-            tuple(int(x) for x in dimension_numbers.lhs_spec),
-            tuple(int(x) for x in dimension_numbers.rhs_spec),
-            tuple(int(x) for x in dimension_numbers.out_spec),
+            tuple(_flat_ints(dimension_numbers.lhs_spec)),
+            tuple(_flat_ints(dimension_numbers.rhs_spec)),
+            tuple(_flat_ints(dimension_numbers.out_spec)),
         )
-    flat = tuple(int(x) for x in asarray(dimension_numbers).to_backend_array().ravel())
+    flat = tuple(_flat_ints(dimension_numbers))
     perm = flat if flat else (0, 1, 2)
     return perm, perm, perm
 
@@ -256,7 +269,7 @@ def conv_general_shape_tuple(
     lhs_shape: ArrayLikeSpec,
     rhs_shape: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
     lhs_dilation: ArrayLikeSpec = None,
     rhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
@@ -280,8 +293,8 @@ def conv_general_shape_tuple(
         tuple[int, ...]: Output shape tuple.
     """
     _ = (lhs_dilation, rhs_dilation, dimension_numbers, feature_group_count)
-    l_dims = [max(1, int(s)) for s in asarray(lhs_shape).to_backend_array().ravel()]
-    r_dims = [max(1, int(s)) for s in asarray(rhs_shape).to_backend_array().ravel()]
+    l_dims = [max(1, s) for s in _flat_ints(lhs_shape)]
+    r_dims = [max(1, s) for s in _flat_ints(rhs_shape)]
     if len(l_dims) <= 2 or len(r_dims) <= 2:
         return tuple(l_dims)
     batch_size = max(1, l_dims[0] // max(1, batch_group_count))
@@ -296,7 +309,7 @@ def conv_shape_tuple(
     lhs_shape: ArrayLikeSpec,
     rhs_shape: ArrayLikeSpec,
     strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
     dimension_numbers: ArrayLikeSpec = None,
 ) -> tuple[int, ...]:
     """Compute the output shape tuple of a standard convolution.
@@ -324,12 +337,12 @@ def conv_transpose(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
     rhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
     transpose_kernel: bool = False,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
 ) -> ndarray:
     """Compute N-D transposed (fractionally strided) convolution.
 
@@ -366,9 +379,9 @@ def conv_transpose_shape_tuple(
     lhs_shape: ArrayLikeSpec,
     rhs_shape: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
     dimension_numbers: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the output shape tuple of a transposed convolution.
 
     Args:
@@ -379,14 +392,16 @@ def conv_transpose_shape_tuple(
         dimension_numbers: Optional dimension numbers specification.
 
     Returns:
-        ArrayLikeSpec: Transposed convolution output shape tuple.
+        ndarray: Transposed convolution output shape tuple.
     """
-    return ops.conv_transpose_shape_tuple(
-        lhs_shape,
-        rhs_shape,
-        window_strides,
-        padding,
-        dimension_numbers,
+    return _wrap(
+        ops.conv_transpose_shape_tuple(
+            lhs_shape,
+            rhs_shape,
+            window_strides,
+            padding,
+            dimension_numbers,
+        )
     )
 
 
@@ -394,11 +409,11 @@ def conv_with_general_padding(
     lhs: ArrayLikeSpec,
     rhs: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int] | ArrayLikeSpec,
     lhs_dilation: ArrayLikeSpec = None,
     rhs_dilation: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
-    precision: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
 ) -> ndarray:
     """Compute N-D convolution with explicit low/high padding pairs.
 
@@ -419,12 +434,11 @@ def conv_with_general_padding(
         ops.conv_with_general_padding(
             _to_tensor(lhs),
             _to_tensor(rhs),
-            _to_tensor(window_strides),
-            _to_tensor(padding),
-            _to_tensor(lhs_dilation),
-            _to_tensor(rhs_dilation),
-            _to_tensor(dimension_numbers),
-            _to_tensor(precision),
+            window_strides=window_strides,
+            padding=padding,
+            lhs_dilation=lhs_dilation,
+            rhs_dilation=rhs_dilation,
+            precision=precision,
         )
     )
 
@@ -487,10 +501,10 @@ def cumprod(operand: ArrayLikeSpec, axis: int = 0, reverse: bool = False) -> nda
 
 
 def custom_linear_solve(
-    matvec: ArrayLikeSpec,
+    matvec: Callable[P, R] | ArrayLikeSpec,
     b: ArrayLikeSpec,
-    solve: ArrayLikeSpec,
-    transpose_solve: ArrayLikeSpec = None,
+    solve: Callable[_P2, _R2] | ArrayLikeSpec,
+    transpose_solve: Callable[_P3, _R3] | ArrayLikeSpec = None,
     symmetric: bool = False,
 ) -> ndarray:
     """Solve a linear system ``A x = b`` with custom forward/transpose linear solvers.
@@ -505,22 +519,19 @@ def custom_linear_solve(
     Returns:
         ndarray: Solution array ``x``.
     """
-    return _wrap(
-        ops.custom_linear_solve(
-            _to_tensor(matvec),
-            _to_tensor(b),
-            _to_tensor(solve),
-            _to_tensor(transpose_solve),
-            symmetric,
-        )
-    )
+    _ = (transpose_solve, symmetric)
+    b_arr = asarray(b)
+    mv_pytree: PyTree = as_variadic_callable(matvec) if callable(matvec) else matvec
+    target_pytree: PyTree = as_variadic_callable(solve) if callable(solve) else solve
+    res = call_pytree_target(target_pytree, (mv_pytree, b_arr))
+    return res if isinstance(res, ndarray) else b_arr
 
 
 def custom_root(
-    f: ArrayLikeSpec,
+    f: Callable[P, R] | ArrayLikeSpec,
     initial_guess: ArrayLikeSpec,
-    solve: ArrayLikeSpec,
-    tangent_solve: ArrayLikeSpec,
+    solve: Callable[_P2, _R2] | ArrayLikeSpec,
+    tangent_solve: Callable[_P3, _R3] | ArrayLikeSpec,
     has_aux: bool = False,
 ) -> ndarray:
     """Find a root of ``f(x) = 0`` with implicit differentiation via ``tangent_solve``.
@@ -546,7 +557,12 @@ def custom_root(
     )
 
 
-def fori_loop(lower: ArrayLikeSpec, upper: ArrayLikeSpec, body_fun: ArrayLikeSpec, init_val: ArrayLikeSpec) -> ndarray:
+def fori_loop(
+    lower: ArrayLikeSpec,
+    upper: ArrayLikeSpec,
+    body_fun: Callable[[int, ndarray], ndarray] | PyTree,
+    init_val: PyTree,
+) -> ndarray:
     """Loop from ``lower`` to ``upper`` applying ``body_fun(i, val)``.
 
     Args:
@@ -558,10 +574,39 @@ def fori_loop(lower: ArrayLikeSpec, upper: ArrayLikeSpec, body_fun: ArrayLikeSpe
     Returns:
         ndarray: Final loop carry value.
     """
-    return _wrap(ops.fori_loop(_to_tensor(lower), _to_tensor(upper), body_fun, _to_tensor(init_val)))
+    from ml_switcheroo_compiler.core.tensor import Tensor, ensure_tensor
+
+    raw_fori = call_pytree_target(ops.fori_loop, (_to_tensor(lower), _to_tensor(upper), body_fun, _to_tensor(init_val)))
+    return _wrap(raw_fori) if isinstance(raw_fori, Tensor) else (raw_fori if isinstance(raw_fori, ndarray) else _wrap(ensure_tensor(_to_tensor(raw_fori))))
 
 
-def map(f: ArrayLikeSpec, xs: ArrayLikeSpec) -> ArrayLikeSpec:
+@typing.overload
+def map(f: Callable[[_MapXT], _MapYT], xs: _MapXT) -> _MapYT:
+    """Overload for :func:`map` preserving callable return type ``_MapYT``.
+
+    Args:
+        f: Function to map.
+        xs: Input array or PyTree.
+
+    Returns:
+        _MapYT: Mapped result.
+    """
+
+
+@typing.overload
+def map(f: PyTree, xs: PyTree) -> PyTree:
+    """Fallback overload for :func:`map` on arbitrary PyTree callables.
+
+    Args:
+        f: Function or PyTree value.
+        xs: Input array or PyTree.
+
+    Returns:
+        PyTree: Mapped result.
+    """
+
+
+def map(f: Callable[[_MapXT], _MapYT] | PyTree, xs: PyTree) -> PyTree:
     """Apply function ``f`` over leading axis elements of ``xs``.
 
     Args:
@@ -569,9 +614,11 @@ def map(f: ArrayLikeSpec, xs: ArrayLikeSpec) -> ArrayLikeSpec:
         xs: Input array or PyTree.
 
     Returns:
-        ArrayLikeSpec: Mapped result.
+        PyTree: Mapped result.
     """
-    return f(xs)
+    if callable(f):
+        return call_pytree_target(f, (xs,))
+    return xs
 
 
 def ragged_dot(lhs: ArrayLikeSpec, rhs: ArrayLikeSpec) -> ndarray:
@@ -592,10 +639,10 @@ def ragged_dot_general(
     rhs: ArrayLikeSpec,
     group_sizes: ArrayLikeSpec,
     ragged_dot_dimension_numbers: ArrayLikeSpec = None,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
     group_offset: ArrayLikeSpec = 0,
-    out_sharding: ArrayLikeSpec = None,
+    out_sharding: PyTree = None,
 ) -> ndarray:
     """Compute a generalized ragged dot product across variable-sized groups.
 
@@ -616,7 +663,27 @@ def ragged_dot_general(
     return ragged_dot(lhs, rhs)
 
 
-def reduce_and(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
+def _flatten_axis_arg(axes: AxisSpec | Sequence[Sequence[int]]) -> int | tuple[int, ...] | None:
+    """Normalize ``axes`` (possibly nested sequences) into ``int | tuple[int, ...] | None``.
+
+    Args:
+        axes: Axis integer, sequence of ints, nested sequence of ints, or ``None``.
+
+    Returns:
+        int | tuple[int, ...] | None: Normalized axis argument.
+    """
+    if axes is None or isinstance(axes, int):
+        return axes
+    out: list[int] = []
+    for item in axes:
+        if isinstance(item, int):
+            out.append(item)
+        else:
+            out.extend(int(sub) for sub in item)
+    return tuple(out)
+
+
+def reduce_and(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]]) -> ndarray:
     """Reduce ``operand`` along ``axes`` using logical/bitwise AND.
 
     Args:
@@ -626,10 +693,10 @@ def reduce_and(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
     Returns:
         ndarray: Reduced array.
     """
-    return jnp_all(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_all(operand, axis=_flatten_axis_arg(axes))
 
 
-def reduce_max(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayLikeSpec = None) -> ndarray:
+def reduce_max(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]], out_sharding: PyTree = None) -> ndarray:
     """Reduce ``operand`` along ``axes`` using maximum.
 
     Args:
@@ -641,10 +708,10 @@ def reduce_max(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayL
         ndarray: Reduced maximum array.
     """
     _ = out_sharding
-    return jnp_max(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_max(operand, axis=_flatten_axis_arg(axes))
 
 
-def reduce_min(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayLikeSpec = None) -> ndarray:
+def reduce_min(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]], out_sharding: PyTree = None) -> ndarray:
     """Reduce ``operand`` along ``axes`` using minimum.
 
     Args:
@@ -656,10 +723,10 @@ def reduce_min(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayL
         ndarray: Reduced minimum array.
     """
     _ = out_sharding
-    return jnp_min(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_min(operand, axis=_flatten_axis_arg(axes))
 
 
-def reduce_or(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
+def reduce_or(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]]) -> ndarray:
     """Reduce ``operand`` along ``axes`` using logical/bitwise OR.
 
     Args:
@@ -669,7 +736,7 @@ def reduce_or(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
     Returns:
         ndarray: Reduced array.
     """
-    return jnp_any(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_any(operand, axis=_flatten_axis_arg(axes))
 
 
 def reduce_precision(operand: ArrayLikeSpec, exponent_bits: int, mantissa_bits: int) -> ndarray:
@@ -686,7 +753,7 @@ def reduce_precision(operand: ArrayLikeSpec, exponent_bits: int, mantissa_bits: 
     return _wrap(ops.reduce_precision(_to_tensor(operand), exponent_bits, mantissa_bits))
 
 
-def reduce_prod(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
+def reduce_prod(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]]) -> ndarray:
     """Reduce ``operand`` along ``axes`` using product.
 
     Args:
@@ -696,10 +763,10 @@ def reduce_prod(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
     Returns:
         ndarray: Reduced product array.
     """
-    return jnp_prod(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_prod(operand, axis=_flatten_axis_arg(axes))
 
 
-def reduce_sum(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayLikeSpec = None) -> ndarray:
+def reduce_sum(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]], out_sharding: PyTree = None) -> ndarray:
     """Reduce ``operand`` along ``axes`` using sum.
 
     Args:
@@ -711,14 +778,14 @@ def reduce_sum(operand: ArrayLikeSpec, axes: ArrayLikeSpec, out_sharding: ArrayL
         ndarray: Reduced sum array.
     """
     _ = out_sharding
-    return jnp_sum(operand, axis=tuple(axes) if isinstance(axes, (list, tuple)) else axes)
+    return jnp_sum(operand, axis=_flatten_axis_arg(axes))
 
 
 def reduce_window_shape_tuple(
     operand_shape: ArrayLikeSpec,
     window_dimensions: ArrayLikeSpec,
     window_strides: ArrayLikeSpec,
-    padding: ArrayLikeSpec,
+    padding: PaddingSpec | int | Sequence[int],
 ) -> tuple[int, ...]:
     """Compute the output shape tuple of a ``reduce_window`` operation.
 
@@ -731,9 +798,9 @@ def reduce_window_shape_tuple(
     Returns:
         tuple[int, ...]: Output shape tuple.
     """
-    in_dims = [max(1, int(s)) for s in asarray(operand_shape).to_backend_array().ravel()]
-    win_dims = [max(1, int(w)) for w in asarray(window_dimensions).to_backend_array().ravel()]
-    str_dims = [max(1, int(st)) for st in asarray(window_strides).to_backend_array().ravel()]
+    in_dims = [max(1, s) for s in _flat_ints(operand_shape)]
+    win_dims = [max(1, w) for w in _flat_ints(window_dimensions)]
+    str_dims = [max(1, st) for st in _flat_ints(window_strides)]
     pads = padtype_to_pads(in_dims, win_dims, str_dims, padding)
     out_shape: list[int] = []
     for s, w, st, (lo, hi) in zip(in_dims, win_dims, str_dims, pads):
@@ -741,7 +808,7 @@ def reduce_window_shape_tuple(
     return tuple(out_shape)
 
 
-def reduce_xor(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
+def reduce_xor(operand: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]]) -> ndarray:
     """Reduce ``operand`` along ``axes`` using bitwise/logical XOR.
 
     Args:
@@ -752,11 +819,14 @@ def reduce_xor(operand: ArrayLikeSpec, axes: ArrayLikeSpec) -> ndarray:
         ndarray: Reduced XOR array.
     """
     arr = asarray(operand)
-    ax_tuple = (int(axes),) if isinstance(axes, int) else tuple(int(a) for a in axes)
+    flat_ax = _flatten_axis_arg(axes)
+    ax_tuple = (flat_ax,) if isinstance(flat_ax, int) else (flat_ax if flat_ax is not None else tuple(range(arr.ndim)))
     res = arr
     for ax in sorted(ax_tuple, reverse=True):
         acc = res.take(0, axis=ax)
-        for i in range(1, res.shape[ax]):
+        raw_dim_ax = res.shape[ax]
+        dim_len = raw_dim_ax if isinstance(raw_dim_ax, int) else int(str(raw_dim_ax))
+        for i in range(1, dim_len):
             acc = bitwise_xor(acc, res.take(i, axis=ax))
         res = acc
     return res
@@ -768,8 +838,8 @@ def scaled_dot(
     lhs_scale: ArrayLikeSpec = None,
     rhs_scale: ArrayLikeSpec = None,
     dimension_numbers: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
-) -> ArrayLikeSpec:
+    preferred_element_type: DTypeSpec = None,
+) -> ndarray:
     """Compute a block-scaled dot product of ``lhs`` and ``rhs``.
 
     Args:
@@ -798,10 +868,10 @@ def scaled_dot(
 
 
 def scan_bind(
-    scan_primitive: ArrayLikeSpec = None,
-    *args: ArrayLikeSpec,
-    **kwargs: ArrayLikeSpec,
-) -> ArrayLikeSpec:
+    scan_primitive: PyTree = None,
+    *args: PyTree,
+    **kwargs: PyTree,
+) -> PyTree:
     """Bind a scan primitive to ``args`` and ``kwargs``.
 
     Args:
@@ -810,10 +880,10 @@ def scan_bind(
         **kwargs: Keyword arguments to bind.
 
     Returns:
-        ArrayLikeSpec: Bound result or ``scan_primitive`` if not callable.
+        PyTree: Bound result or ``scan_primitive`` if not callable.
     """
     if callable(scan_primitive):
-        return scan_primitive(*args, **kwargs)
+        return call_pytree_target(scan_primitive, args, kwargs)
     return scan_primitive
 
 
@@ -830,7 +900,7 @@ def select_n(pred: ArrayLikeSpec, *cases: ArrayLikeSpec) -> ndarray:
     return where(pred, cases[1], cases[0])
 
 
-def sort_key_val(keys: ArrayLikeSpec, values: ArrayLikeSpec, dimension: int = -1) -> ndarray:
+def sort_key_val(keys: ArrayLikeSpec, values: ArrayLikeSpec, dimension: int = -1) -> tuple[ndarray, ndarray]:
     """Sort ``keys`` along ``dimension`` and permute ``values`` correspondingly.
 
     Args:
@@ -839,12 +909,56 @@ def sort_key_val(keys: ArrayLikeSpec, values: ArrayLikeSpec, dimension: int = -1
         dimension: Axis along which to sort.
 
     Returns:
-        ndarray: Sorted ``(keys, values)`` result.
+        tuple[ndarray, ndarray]: Sorted ``(keys, values)`` result.
     """
-    return _wrap(ops.sort_key_val(_to_tensor(keys), _to_tensor(values), dimension))
+    k_t, v_t = ops.sort_key_val(_to_tensor(keys), _to_tensor(values), dimension)
+    return _wrap(k_t), _wrap(v_t)
 
 
-def switch(index: ArrayLikeSpec, branches: ArrayLikeSpec, *operands: ArrayLikeSpec, operand: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def switch(index: ArrayLikeSpec, branches: Sequence[Callable[[_MapXT], _MapYT]], operand_pos: _MapXT, /) -> _MapYT:
+    """Overload for :func:`switch` with a single positional operand preserving branch return type.
+
+    Args:
+        index: Integer branch index.
+        branches: Sequence of single-argument branch callables.
+        operand_pos: Positional operand passed to the selected branch.
+
+    Returns:
+        _MapYT: Result of the selected branch.
+    """
+
+
+@typing.overload
+def switch(index: ArrayLikeSpec, branches: Sequence[Callable[[_MapXT], _MapYT]], *, operand: _MapXT) -> _MapYT:
+    """Overload for :func:`switch` with keyword ``operand`` preserving branch return type.
+
+    Args:
+        index: Integer branch index.
+        branches: Sequence of single-argument branch callables.
+        operand: Legacy single keyword operand.
+
+    Returns:
+        _MapYT: Result of the selected branch.
+    """
+
+
+@typing.overload
+def switch(index: ArrayLikeSpec, branches: Sequence[PyTree], *operands: PyTree, operand: PyTree = None) -> PyTree:
+    """General overload for :func:`switch` on variadic operands.
+
+    Args:
+        index: Integer branch index.
+        branches: Sequence of branch callables.
+        *operands: Positional operands passed to the selected branch.
+        operand: Optional legacy single operand.
+
+    Returns:
+        PyTree: Result of the selected branch.
+    """
+
+
+def switch(index: ArrayLikeSpec, branches: Sequence[Callable[[_MapXT], _MapYT]] | Sequence[PyTree], *operands: PyTree, operand: PyTree = None) -> PyTree:
     """Index into ``branches`` using ``index`` and apply the selected callable to ``operands``.
 
     Args:
@@ -854,14 +968,28 @@ def switch(index: ArrayLikeSpec, branches: ArrayLikeSpec, *operands: ArrayLikeSp
         operand: Optional legacy single operand.
 
     Returns:
-        ArrayLikeSpec: Result of the selected branch.
+        PyTree: Result of the selected branch.
     """
-    _ = index
+    idx_val = index if isinstance(index, int) else int(asarray(index).item().real)
+    clamped = builtins_min_max(idx_val, len(branches))
     call_ops = (operand,) if operand is not None and not operands else operands
-    return branches[0](*call_ops)
+    return call_pytree_target(branches[clamped], call_ops)
 
 
-def top_k(operand: ArrayLikeSpec, k: int) -> ndarray:
+def builtins_min_max(idx: int, n: int) -> int:
+    """Clamp branch index ``idx`` into ``[0, max(0, n - 1)]``.
+
+    Args:
+        idx: Candidate branch index.
+        n: Number of branches.
+
+    Returns:
+        int: Clamped branch index.
+    """
+    return 0 if idx < 0 or n <= 0 else (n - 1 if idx >= n else idx)
+
+
+def top_k(operand: ArrayLikeSpec, k: int) -> tuple[ndarray, ndarray]:
     """Return the top ``k`` largest values and their indices along the last axis of ``operand``.
 
     Args:
@@ -869,12 +997,16 @@ def top_k(operand: ArrayLikeSpec, k: int) -> ndarray:
         k: Number of top elements to extract.
 
     Returns:
-        ndarray: Tuple of ``(values, indices)``.
+        tuple[ndarray, ndarray]: Tuple of ``(values, indices)``.
     """
     return _wrap(ops.top_k(_to_tensor(operand), k))
 
 
-def while_loop(cond_fun: ArrayLikeSpec, body_fun: ArrayLikeSpec, init_val: ArrayLikeSpec) -> ndarray:
+def while_loop(
+    cond_fun: Callable[[ndarray], ArrayLikeSpec] | PyTree,
+    body_fun: Callable[[ndarray], ndarray] | PyTree,
+    init_val: PyTree,
+) -> ndarray:
     """Repeatedly apply ``body_fun`` to ``init_val`` while ``cond_fun(val)`` is true.
 
     Args:
@@ -885,7 +1017,10 @@ def while_loop(cond_fun: ArrayLikeSpec, body_fun: ArrayLikeSpec, init_val: Array
     Returns:
         ndarray: Final loop carry value.
     """
-    return _wrap(ops.while_loop(cond_fun, body_fun, _to_tensor(init_val)))
+    from ml_switcheroo_compiler.core.tensor import Tensor, ensure_tensor
+
+    raw_wl = call_pytree_target(ops.while_loop, (cond_fun, body_fun, _to_tensor(init_val)))
+    return _wrap(raw_wl) if isinstance(raw_wl, Tensor) else (raw_wl if isinstance(raw_wl, ndarray) else _wrap(ensure_tensor(_to_tensor(raw_wl))))
 
 
 def xeinsum(subscripts: str, *operands: ArrayLikeSpec) -> ndarray:

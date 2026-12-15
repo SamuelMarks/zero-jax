@@ -2,24 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from contextlib import contextmanager as _stdlib_contextmanager
 
 from zero_jax._config_internal import enable_x64 as _enable_x64
-from zero_jax._types import PyTree, VariadicCallable
+from zero_jax._types import P, T
 
 from . import config
 
 
-def contextmanager(func: VariadicCallable[Generator[PyTree, None, None]]) -> VariadicCallable[AbstractContextManager[PyTree]]:
+def contextmanager(func: Callable[P, Iterator[T]]) -> Callable[P, AbstractContextManager[T]]:
     """Wrap a generator function as a context manager.
 
     Args:
         func: Generator function yielding a single value.
 
     Returns:
-        VariadicCallable[AbstractContextManager[PyTree]]: Context manager factory.
+        Callable[P, AbstractContextManager[T]]: Context manager factory.
     """
     return _stdlib_contextmanager(func)
 
@@ -33,14 +33,14 @@ def disable_x64() -> AbstractContextManager[None]:
     return _enable_x64(False)
 
 
-def enable_x64(new_val: bool = True) -> Generator[None, None, None]:
+def enable_x64(new_val: bool = True) -> AbstractContextManager[None]:
     """Experimental context manager to temporarily enable X64 mode.
 
     Args:
         new_val: Whether 64-bit mode should be enabled inside the context.
 
     Returns:
-        Generator[None, None, None]: Context manager enabling 64-bit precision.
+        AbstractContextManager[None]: Context manager enabling 64-bit precision.
     """
     return _enable_x64(bool(new_val))
 

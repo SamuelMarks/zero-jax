@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32
 from zero_jax.numpy.lax_numpy import sum as _sum
 from zero_jax.scipy.special import gammaln, xlogy
 
 
-def logpmf(x: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpec:
+def logpmf(x: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec) -> ndarray:
     """Multinomial log probability mass function.
 
     Args:
@@ -25,7 +26,7 @@ def logpmf(x: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpe
     return gammaln(n_arr + 1.0) + _sum(xlogy(x_arr, p_arr) - gammaln(x_arr + 1.0), axis=-1)
 
 
-def pmf(x: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec) -> ArrayLikeSpec:
+def pmf(x: ArrayLikeSpec, n: ArrayLikeSpec, p: ArrayLikeSpec) -> ndarray:
     """Multinomial probability mass function.
 
     Args:

@@ -88,8 +88,8 @@ def test_StrictABCMeta() -> None:
 
 def test_TypeVar() -> None:
     """Test TypeVar."""
-    tv = mod.TypeVar("T")
-    assert tv.__name__ == "T"
+    T = mod.TypeVar("T")
+    assert T.__name__ == "T"
 
 
 def test_Unhashable() -> None:

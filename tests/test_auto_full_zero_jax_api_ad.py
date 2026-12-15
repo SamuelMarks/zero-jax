@@ -2,20 +2,57 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import zero_jax
 import zero_jax.api.ad as mod
 import zero_jax.numpy as jnp
 from tests.conftest import assert_allclose
-from zero_jax._types import PyTree
+
+
+def _sq_arr(x: jnp.ndarray) -> jnp.ndarray:
+    """Return ``x * x``.
+
+    Args:
+        x: Input array.
+
+    Returns:
+        jnp.ndarray: Elementwise square.
+    """
+    return x * x
+
+
+def _cube_arr(x: jnp.ndarray) -> jnp.ndarray:
+    """Return ``x * x * x``.
+
+    Args:
+        x: Input array.
+
+    Returns:
+        jnp.ndarray: Elementwise cube.
+    """
+    return x * x * x
+
+
+def _sum_sq_arr(x: jnp.ndarray) -> jnp.ndarray:
+    """Return ``jnp.sum(x * x)``.
+
+    Args:
+        x: Input array.
+
+    Returns:
+        jnp.ndarray: Scalar sum of squares.
+    """
+    return jnp.sum(x * x)
 
 
 def test_grad_and_value_and_grad() -> None:
     """Verify grad and value_and_grad with scalar, PyTree, multiple argnums, and has_aux."""
-    val, g = mod.value_and_grad(lambda x: x * x)(jnp.array(3.0))
+    val, g = mod.value_and_grad(_sq_arr)(jnp.array(3.0))
     assert_allclose(val, 9.0)
     assert_allclose(g, 6.0)
 
-    def fn_aux(x: PyTree, y: PyTree) -> tuple[PyTree, str]:
+    def fn_aux(x: jnp.ndarray, y: jnp.ndarray) -> tuple[jnp.ndarray, str]:
         """Function returning auxiliary data.
 
         Args:
@@ -23,7 +60,7 @@ def test_grad_and_value_and_grad() -> None:
             y: Parameter ``y``.
 
         Returns:
-            tuple[PyTree, str]: Primary output and auxiliary tag.
+            tuple[jnp.ndarray, str]: Primary output and auxiliary tag.
         """
         return x * y + x, "aux_tag"
 
@@ -90,27 +127,53 @@ def test_jvp_vjp_linearize_linear_transpose() -> None:
 def test_jacfwd_jacrev_jacobian_hessian() -> None:
     """Verify jacfwd, jacrev, jacobian, and hessian on scalar and vector functions."""
     x_vec = jnp.array([2.0, 3.0])
-    jac = mod.jacrev(lambda v: v * v)(x_vec)
+    jac = mod.jacrev(_sq_arr)(x_vec)
     assert_allclose(jac, [[4.0, 0.0], [0.0, 6.0]])
 
-    jac_f = mod.jacfwd(lambda v: v * v)(x_vec)
+    jac_f = mod.jacfwd(_sq_arr)(x_vec)
     assert_allclose(jac_f, [[4.0, 0.0], [0.0, 6.0]])
 
-    jac_alias = mod.jacobian(lambda v: v * v)(x_vec)
+    jac_alias = mod.jacobian(_sq_arr)(x_vec)
     assert_allclose(jac_alias, [[4.0, 0.0], [0.0, 6.0]])
 
-    jac_aux, tag = mod.jacrev(lambda v: (v * 2.0, "j_aux"), has_aux=True)(x_vec)
+    def _double_with_aux(v: jnp.ndarray) -> tuple[jnp.ndarray, str]:
+        """Double ``v`` and attach auxiliary tag.
+
+        Args:
+            v: Input vector.
+
+        Returns:
+            tuple[jnp.ndarray, str]: ``(2 * v, 'j_aux')``.
+        """
+        return (v * 2.0, "j_aux")
+
+    jac_aux_pair = mod.jacrev(_double_with_aux, has_aux=True)(x_vec)
+    assert isinstance(jac_aux_pair, tuple) and len(jac_aux_pair) == 2
+    jac_aux, tag = jac_aux_pair
     assert tag == "j_aux"
     assert_allclose(jac_aux, [[2.0, 0.0], [0.0, 2.0]])
 
-    hess = mod.hessian(lambda s: s * s * s)(jnp.array(2.0))
+    hess = mod.hessian(_cube_arr)(jnp.array(2.0))
     assert_allclose(hess, 12.0, rtol=1e-3, atol=1e-3)
 
-    hess_aux, h_tag = mod.hessian(lambda s: (s * s, "h_aux"), has_aux=True)(jnp.array(3.0))
+    def _sq_with_aux(s: jnp.ndarray) -> tuple[jnp.ndarray, str]:
+        """Square ``s`` and attach auxiliary tag.
+
+        Args:
+            s: Scalar array.
+
+        Returns:
+            tuple[jnp.ndarray, str]: ``(s * s, 'h_aux')``.
+        """
+        return (s * s, "h_aux")
+
+    hess_aux_pair = mod.hessian(_sq_with_aux, has_aux=True)(jnp.array(3.0))
+    assert isinstance(hess_aux_pair, tuple) and len(hess_aux_pair) == 2
+    hess_aux, h_tag = hess_aux_pair
     assert h_tag == "h_aux"
     assert_allclose(hess_aux, 2.0, rtol=1e-3, atol=1e-3)
 
-    hess_vec = mod.hessian(lambda v: jnp.sum(v * v))(x_vec)
+    hess_vec = mod.hessian(_sum_sq_arr)(x_vec)
     assert_allclose(hess_vec, [[2.0, 0.0], [0.0, 2.0]], rtol=1e-3, atol=1e-3)
 
 
@@ -118,19 +181,19 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
     """Verify custom_jvp, custom_vjp, and custom_gradient rules execute during AD."""
 
     @mod.custom_jvp
-    def f_jvp(x: PyTree) -> PyTree:
+    def f_jvp(x: jnp.ndarray) -> jnp.ndarray:
         """Function with custom JVP.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            PyTree: Squared value.
+            jnp.ndarray: Squared value.
         """
         return x * x
 
     @f_jvp.defjvp
-    def f_jvp_rule(primals: tuple[PyTree, ...], tangents: tuple[PyTree, ...]) -> tuple[PyTree, PyTree]:
+    def f_jvp_rule(primals: tuple[jnp.ndarray, ...], tangents: tuple[jnp.ndarray, ...]) -> tuple[jnp.ndarray, jnp.ndarray]:
         """Custom JVP rule scaling tangent by 10.
 
         Args:
@@ -138,7 +201,7 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
             tangents: Parameter ``tangents``.
 
         Returns:
-            tuple[PyTree, PyTree]: Primal and scaled tangent pair.
+            tuple[jnp.ndarray, jnp.ndarray]: Primal and scaled tangent pair.
         """
         (x,) = primals
         (t,) = tangents
@@ -151,33 +214,35 @@ def test_custom_jvp_custom_vjp_custom_gradient() -> None:
     assert_allclose(mod.grad(f_jvp)(jnp.array(3.0)), 10.0)
 
     @mod.custom_vjp
-    def f_vjp(x: PyTree) -> PyTree:
+    def f_vjp(x: jnp.ndarray) -> jnp.ndarray:
         """Function with custom VJP.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            PyTree: Doubled value.
+            jnp.ndarray: Doubled value.
         """
         return x * 2.0
 
     f_vjp.defvjp(lambda x: (x * 2.0, x), lambda res, g: (g * 42.0,))
     assert f_vjp(jnp.array(3.0)) == jnp.array(6.0)
     assert_allclose(mod.grad(f_vjp)(jnp.array(3.0)), 42.0)
-    assert_allclose(mod.grad(f_vjp, argnums=(0,))(jnp.array(3.0))[0], 42.0)
+    g_tup_vjp = mod.grad(f_vjp, argnums=(0,))(jnp.array(3.0))
+    assert isinstance(g_tup_vjp, tuple)
+    assert_allclose(g_tup_vjp[0], 42.0)
     _, c_vjp_fn = mod.vjp(f_vjp, jnp.array(3.0))
     assert_allclose(c_vjp_fn(jnp.array(2.0))[0], 84.0)
 
     @mod.custom_gradient
-    def f_cg(x: PyTree) -> tuple[PyTree, PyTree]:
+    def f_cg(x: jnp.ndarray) -> tuple[jnp.ndarray, Callable[[jnp.ndarray], jnp.ndarray]]:
         """Function with custom_gradient.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            tuple[PyTree, PyTree]: Primal output and VJP callable.
+            tuple[jnp.ndarray, Callable[[jnp.ndarray], jnp.ndarray]]: Primal output and VJP callable.
         """
         return x * 3.0, lambda g: g * 99.0
 

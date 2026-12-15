@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from ml_switcheroo_compiler import random as _compiler_random
 from ml_switcheroo_compiler.core.dtype import DType
 
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._proxy import _pure_random
+from zero_jax._types import ArrayLikeSpec, DTypeSpec, ShapeSpec
 from zero_jax.lax.primitives import cbrt, digamma, erf, erfc, lgamma, rsqrt, shift_left, shift_right_arithmetic, shift_right_logical
 from zero_jax.numpy import (
     array,
@@ -116,7 +116,7 @@ def complex(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     return array(x) + 1.0j * array(y)
 
 
-def convert_element_type(operand: ArrayLikeSpec, new_dtype: ArrayLikeSpec) -> ndarray:
+def convert_element_type(operand: ArrayLikeSpec, new_dtype: DTypeSpec) -> ndarray:
     """Convert elements of ``operand`` to ``new_dtype``.
 
     Args:
@@ -228,7 +228,7 @@ def logistic(x: ArrayLikeSpec) -> ndarray:
     Returns:
         ndarray: Logistic sigmoid of ``x``.
     """
-    return 1.0 / (1.0 + exp(-x))
+    return 1.0 / (1.0 + exp(-asarray(x)))
 
 
 def mulhi(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
@@ -337,7 +337,7 @@ def rem(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     return _wrap(ops.rem(_to_tensor(x), _to_tensor(y)))
 
 
-def rng_bit_generator(key: ArrayLikeSpec, shape: ArrayLikeSpec) -> tuple[ndarray, ndarray]:
+def rng_bit_generator(key: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec) -> tuple[ndarray, ndarray]:
     """Generate uniform random bits of ``shape`` and an updated PRNG ``key``.
 
     Args:
@@ -347,14 +347,16 @@ def rng_bit_generator(key: ArrayLikeSpec, shape: ArrayLikeSpec) -> tuple[ndarray
     Returns:
         tuple[ndarray, ndarray]: Pair of ``(new_key, random_bits)``.
     """
-    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).to_backend_array().ravel())
+    from zero_jax.lax._slicing import _flat_ints
+
+    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, s) for s in _flat_ints(shape))
     key_t = _to_tensor(key)
     new_key = _wrap(ops.add(key_t, _to_tensor(1)))
-    bits_out = _wrap(_compiler_random.randint(key_t, shape=target_shape, minval=0, maxval=65536, dtype=DType.Int32))
+    bits_out = _wrap(_pure_random.randint(key_t, shape=target_shape, minval=0, maxval=65536, dtype=DType.Int32))
     return new_key, bits_out
 
 
-def rng_uniform(a: ArrayLikeSpec, b: ArrayLikeSpec, shape: ArrayLikeSpec) -> ndarray:
+def rng_uniform(a: ArrayLikeSpec, b: ArrayLikeSpec, shape: ShapeSpec | ArrayLikeSpec) -> ndarray:
     """Sample uniform random floating-point values in ``[a, b)`` of ``shape``.
 
     Args:
@@ -365,10 +367,12 @@ def rng_uniform(a: ArrayLikeSpec, b: ArrayLikeSpec, shape: ArrayLikeSpec) -> nda
     Returns:
         ndarray: Uniformly distributed samples in ``[a, b)``.
     """
-    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, int(s)) for s in asarray(shape).to_backend_array().ravel())
+    from zero_jax.lax._slicing import _flat_ints
+
+    target_shape = (max(1, int(shape)),) if isinstance(shape, (int, float)) else tuple(max(1, s) for s in _flat_ints(shape))
     a_t = _to_tensor(a)
     b_t = _to_tensor(b)
-    u_t = _compiler_random.uniform(a_t, shape=target_shape, dtype=a_t.dtype, minval=0.0, maxval=1.0)
+    u_t = _pure_random.uniform(a_t, shape=target_shape, dtype=a_t.dtype, minval=0.0, maxval=1.0)
     return _wrap(ops.add(a_t, ops.multiply(ops.subtract(b_t, a_t), u_t)))
 
 

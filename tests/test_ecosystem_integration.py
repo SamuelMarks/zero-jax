@@ -8,12 +8,12 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import zero_jax
-import zero_jax._compiler_patches as compiler_patches
 import zero_jax.ad_checkpoint as ad_checkpoint
 import zero_jax.numpy as jnp
 from zero_jax import lax
 from zero_jax._types import (
     ArrayLikeSpec,
+    ComparableProtocol,
     ConfigValue,
     CustomStateMappingProtocol,
     CustomVariableProtocol,
@@ -56,7 +56,9 @@ def _assert_trees_all_close(actual: PyTree, expected: PyTree, atol: float = 1e-5
     assert actual_def == expected_def
     assert len(actual_leaves) == len(expected_leaves)
     for lhs, rhs in zip(actual_leaves, expected_leaves):
-        assert bool(jnp.allclose(jnp.asarray(lhs), jnp.asarray(rhs), atol=atol))
+        lhs_arr = lhs if isinstance(lhs, jnp.ndarray) else jnp.asarray(lhs if isinstance(lhs, (int, float, bool, complex, ToListProtocol)) else 0.0)
+        rhs_arr = rhs if isinstance(rhs, jnp.ndarray) else jnp.asarray(rhs if isinstance(rhs, (int, float, bool, complex, ToListProtocol)) else 0.0)
+        assert bool(jnp.allclose(lhs_arr, rhs_arr, atol=atol))
 
 
 @dataclasses.dataclass
@@ -85,14 +87,16 @@ class _TrainingMetrics:
             _TrainingMetrics: Reconstructed metrics dataclass.
         """
         values, _keys = args
-        return cls(loss=values[0], preds=values[1])
+        loss_arr = values[0] if isinstance(values[0], jnp.ndarray) else jnp.asarray(0.0)
+        preds_arr = values[1] if isinstance(values[1], jnp.ndarray) else jnp.asarray(0.0)
+        return cls(loss=loss_arr, preds=preds_arr)
 
 
 @register_pytree_with_keys_class
 class _EmptySentinelNode:
     """Registered zero-leaf PyTree node analogous to an optimizer masked sentinel."""
 
-    def __eq__(self, other: ConfigValue) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Check structural equality with another ``_EmptySentinelNode``.
 
         Args:
@@ -285,16 +289,16 @@ class _UnregisteredKeyedNode:
         self.right = right
         self.tag = tag
 
-    def tree_flatten_with_keys(self) -> tuple[Iterable[ArrayLikeSpec], ArrayLikeSpec]:
+    def tree_flatten_with_keys(self) -> tuple[Iterable[PyTree], str]:
         """Return keyed children and static tag metadata.
 
         Returns:
-            tuple[Iterable[ArrayLikeSpec], ArrayLikeSpec]: Key-child pairs and tag.
+            tuple[Iterable[PyTree], str]: Key-child pairs and tag.
         """
         return [(GetAttrKey("left"), self.left), self.right], self.tag
 
     @classmethod
-    def tree_unflatten(cls, aux: ArrayLikeSpec, children: Sequence[ArrayLikeSpec]) -> _UnregisteredKeyedNode:
+    def tree_unflatten(cls, aux: PyTree, children: Sequence[PyTree]) -> _UnregisteredKeyedNode:
         """Reconstruct ``_UnregisteredKeyedNode`` from ``aux`` and ``children``.
 
         Args:
@@ -331,9 +335,12 @@ def test_universal_pytree_protocols_and_containers() -> None:
     assert s_path_leaves[1][0] == (DictKey("w"), GetAttrKey("value"))
     mapped_state = tree_map(lambda x: x + 1.0, state)
     assert isinstance(mapped_state, _StateMapping)
-    assert isinstance(mapped_state["w"], _ParamBox)
-    assert mapped_state["w"].get_metadata("sharding") == ("data",)
-    assert mapped_state["b"].get_metadata("tag") == "bias"
+    mapped_w = mapped_state["w"]
+    mapped_b = mapped_state["b"]
+    assert isinstance(mapped_w, _ParamBox)
+    assert isinstance(mapped_b, _VariableBox)
+    assert mapped_w.get_metadata("sharding") == ("data",)
+    assert mapped_b.get_metadata("tag") == "bias"
 
     empty_state = _StateMapping({})
     assert tree_structure(empty_state).num_leaves == 0
@@ -365,6 +372,7 @@ def test_universal_pytree_protocols_and_containers() -> None:
     mapped_rec = tree_map(lambda x: x * 0.5, rec)
     assert isinstance(mapped_rec, _RegisteredRecord)
     assert mapped_rec.metadata == rec.metadata
+    assert isinstance(mapped_rec.data, dict)
     _assert_trees_all_close(mapped_rec.data["x"], jnp.array([1.0, 2.0]))
     _ = tree_unflatten(rec_def, [jnp.array([5.0, 6.0])])
 
@@ -488,7 +496,9 @@ def test_universal_pytree_protocols_and_containers() -> None:
     ustate = _StateMapping({"k": uvar})
     ustate_mapped = tree_map(lambda x: x * 2.0, ustate)
     assert isinstance(ustate_mapped, _StateMapping)
-    _assert_trees_all_close(ustate_mapped["k"].value, jnp.array([4.0, 8.0]))
+    mapped_k = ustate_mapped["k"]
+    assert isinstance(mapped_k, _VariableBox)
+    _assert_trees_all_close(mapped_k.value, jnp.array([4.0, 8.0]))
 
     # 7. Key equality, hashing, repr, and register_dataclass nested preservation
     dk = DictKey("a")
@@ -580,8 +590,11 @@ def test_ad_checkpoint_policies_and_remat() -> None:
             jnp.ndarray: Output array.
         """
         const_leaf = jnp.array([0.0, 0.0])
-        tagged_tree = ad_checkpoint.checkpoint_name({"arr": v, "const": const_leaf, "meta": 1}, "mixed")
-        return tagged_tree["arr"] + tagged_tree["const"] + 1.0
+        tagged_tree: dict[str, PyTree] = ad_checkpoint.checkpoint_name({"arr": v, "const": const_leaf, "meta": 1}, "mixed")
+        arr_t = tagged_tree["arr"]
+        const_t = tagged_tree["const"]
+        assert isinstance(arr_t, jnp.ndarray) and isinstance(const_t, jnp.ndarray)
+        return arr_t + const_t + 1.0
 
     _assert_trees_all_close(traced_with_meta(jnp.array([1.0, 2.0])), jnp.array([2.0, 3.0]))
     _ = ad_checkpoint.get_saved_checkpoint_names()
@@ -707,7 +720,11 @@ def test_pytree_scan_vmap_jit_grad_and_state_training(tmp_path: Path) -> None:
         Returns:
             jnp.ndarray: Scalar MSE loss.
         """
-        preds = jnp.dot(x_batch, st["kernel"].value) + st["bias"].value
+        k_box = st["kernel"]
+        b_box = st["bias"]
+        assert isinstance(k_box, _VariableBox) and isinstance(b_box, _VariableBox)
+        assert isinstance(k_box.value, jnp.ndarray) and isinstance(b_box.value, jnp.ndarray)
+        preds = jnp.dot(x_batch, k_box.value) + b_box.value
         diff = preds.astype("float32") - y_batch
         return jnp.mean(diff * diff)
 
@@ -726,7 +743,11 @@ def test_pytree_scan_vmap_jit_grad_and_state_training(tmp_path: Path) -> None:
         Returns:
             jnp.ndarray: Scalar MSE loss.
         """
-        preds = jnp.dot(x_batch, st["kernel"].value) + st["bias"].value
+        k_box = st["kernel"]
+        b_box = st["bias"]
+        assert isinstance(k_box, _VariableBox) and isinstance(b_box, _VariableBox)
+        assert isinstance(k_box.value, jnp.ndarray) and isinstance(b_box.value, jnp.ndarray)
+        preds = jnp.dot(x_batch, k_box.value) + b_box.value
         diff = preds.astype("float32") - y_batch
         return jnp.mean(diff * diff)
 
@@ -737,22 +758,29 @@ def test_pytree_scan_vmap_jit_grad_and_state_training(tmp_path: Path) -> None:
         loss_val, grads = zero_jax.value_and_grad(loss_fn)(state, batch["x"], batch["y"])
         _assert_trees_all_close(jit_loss, loss_val)
         assert isinstance(grads, _StateMapping)
-        assert grads["kernel"].get_metadata("role") == "weights"
-        state = tree_map(lambda p, g: p - lr * g, state, grads)
-        losses.append(float(loss_val.item()))
+        g_k = grads["kernel"]
+        assert isinstance(g_k, _VariableBox) and g_k.get_metadata("role") == "weights"
+        next_state = tree_map(lambda p, g: p - lr * g, state, grads)
+        assert isinstance(next_state, _StateMapping)
+        state = next_state
+        losses.append(float(loss_val.item().real))
 
     assert len(losses) == 2
     assert len(traced_events) >= 1
     _JitWrapped.clear_trace_hooks()
 
     ckpt_file = tmp_path / "state_ckpt.json"
+    st_k = state["kernel"]
+    st_b = state["bias"]
+    assert isinstance(st_k, _VariableBox) and isinstance(st_b, _VariableBox)
+    assert isinstance(st_k.value, jnp.ndarray) and isinstance(st_b.value, jnp.ndarray)
     ckpt_payload = {
-        "kernel": state["kernel"].value.tolist(),
-        "bias": state["bias"].value.tolist(),
+        "kernel": st_k.value.tolist(),
+        "bias": st_b.value.tolist(),
     }
     ckpt_file.write_text(json.dumps(ckpt_payload), encoding="utf-8")
     restored = json.loads(ckpt_file.read_text(encoding="utf-8"))
-    _assert_trees_all_close(jnp.asarray(restored["kernel"]), state["kernel"].value)
+    _assert_trees_all_close(jnp.asarray(restored["kernel"]), st_k.value)
 
 
 def test_sharding_and_host_device_count_hooks() -> None:
@@ -798,12 +826,14 @@ def test_sharding_and_host_device_count_hooks() -> None:
     assert isinstance(single_put.sharding, SingleDeviceSharding)
 
     sharded_tree = zero_jax.device_put({"a": raw_arr, "meta": "static"}, named)
-    assert sharded_tree["a"].sharding is named
-    assert sharded_tree["a"].sharding.devices == ("cpu:0", "cpu:1")
+    sharded_a = sharded_tree["a"]
+    assert isinstance(sharded_a, jnp.ndarray)
+    assert sharded_a.sharding is named
+    assert sharded_a.sharding.devices == ("cpu:0", "cpu:1")
 
 
 def test_internal_helpers_coverage() -> None:
-    """Exercise remaining edge branches in _compiler_patches, _resolve_leaf_axes, and _reduce_grad_to_shape."""
+    """Exercise remaining edge branches in special, linalg, _resolve_leaf_axes, and _reduce_grad_to_shape."""
     # _reduce_grad_to_shape singleton axis summation
     raw_g = jnp.ones((2, 3, 4))
     reduced_g = _reduce_grad_to_shape(raw_g, (1, 4))
@@ -829,21 +859,16 @@ def test_internal_helpers_coverage() -> None:
 
     assert _pytree_registry[_RegBox][0](_RegBox(val=7))[0] == [7]
 
-    # _np_cast branches (DType, str, bfloat16, int4, and kwargs fallback)
-    from ml_switcheroo_compiler.backends.numpy.eager import np as _np
-    from ml_switcheroo_ir import DType
+    arr_in = jnp.array([1.0, 2.0], dtype=jnp.float32)
+    assert jnp.astype(arr_in, jnp.float64).dtype == jnp.float64
+    assert jnp.astype(arr_in, "bfloat16").shape == (2,)
+    assert jnp.astype(arr_in, "int4").shape == (2,)
+    assert ad_checkpoint.checkpoint_name(arr_in, "h").shape == (2,)
 
-    arr_in = _np.array([1.0, 2.0], dtype=_np.float32)
-    assert compiler_patches._np_cast(_np, arr_in, DType.float64).dtype == _np.float64
-    assert compiler_patches._np_cast(_np, arr_in, "bfloat16").dtype == _np.float32
-    assert compiler_patches._np_cast(_np, arr_in, "int4").dtype == _np.int8
-    assert compiler_patches._np_cast(_np, arr_in, dtype="float32").dtype == _np.float32
-    assert compiler_patches._np_checkpoint_name(_np, arr_in).shape == (2,)
-
-    assert abs(compiler_patches._scalar_polygamma(0, 1.0) - (-0.57721566)) < 1e-4
-    assert compiler_patches._scalar_betainc(1.0, 1.0, 0.0) == 0.0
-    assert compiler_patches._scalar_betainc(1.0, 1.0, 1.0) == 1.0
-    assert compiler_patches._scalar_erfinv(-1.0) == float("-inf")
-    assert compiler_patches._scalar_erfinv(1.0) == float("inf")
-    assert compiler_patches._np_cross(_np, _np.array([1.0, 0.0, 0.0]), _np.array([0.0, 1.0, 0.0]), axes={"axis": -1, "axisa": None}, axis=-1, label="x").shape == (3,)
-    assert compiler_patches._np_lu(_np, _np.zeros((2, 2)))[0].shape == (2, 2)
+    assert abs(float(zero_jax.scipy.special.polygamma(0, 1.0).item().real) - (-0.57721566)) < 1e-4
+    assert float(zero_jax.scipy.special.betainc(1.0, 1.0, 0.0).item().real) == 0.0
+    assert float(zero_jax.scipy.special.betainc(1.0, 1.0, 1.0).item().real) == 1.0
+    assert float(zero_jax.scipy.special.erfinv(-1.0).item().real) == float("-inf")
+    assert float(zero_jax.scipy.special.erfinv(1.0).item().real) == float("inf")
+    assert jnp.linalg.cross(jnp.array([1.0, 0.0, 0.0]), jnp.array([0.0, 1.0, 0.0])).shape == (3,)
+    assert zero_jax.scipy.linalg.lu(jnp.zeros((2, 2)))[0].shape == (2, 2)

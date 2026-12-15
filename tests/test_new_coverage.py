@@ -16,7 +16,8 @@ def test_initializers_compute_fans() -> None:
     from zero_jax.nn.initializers import _compute_fans
 
     assert _compute_fans((2, 2)) == (2, 2)
-    assert "splitting" != ""
+    label = "splitting"
+    assert bool(label)
 
 
 def test_lax_numpy_bool_proxy() -> None:

@@ -7,5 +7,5 @@ import zero_jax.interpreters.traceback_util.util.weakref as mod
 
 def test_module_exists() -> None:
     """Verify weakref exports WeakKeyDictionary and WeakValueDictionary."""
-    wkd = mod.WeakKeyDictionary()
+    wkd: mod.WeakKeyDictionary[str, int] = mod.WeakKeyDictionary()
     assert len(wkd) == 0

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import contextlib
 import math
-from collections.abc import Iterator, Sequence
+import typing
+from collections.abc import Callable, Iterator, Sequence
 from types import TracebackType
 
 from ml_switcheroo_ir import LogicalMesh as _LogicalMesh
 from ml_switcheroo_ir import PartitionSpec as _IRPartitionSpec
 
-from zero_jax._types import ConfigValue, PyTree, VariadicCallable
+from zero_jax._types import ComparableProtocol, ConfigValue, P, PyTree, R, T, VariadicCallable
 
 
 class Sharding:
@@ -18,7 +19,7 @@ class Sharding:
 
     def __init__(
         self,
-        devices: Sequence[ConfigValue] | None = None,
+        devices: Sequence[PyTree] | None = None,
         *,
         memory_kind: str | None = None,
     ) -> None:
@@ -28,15 +29,15 @@ class Sharding:
             devices: Optional sequence of devices covered by this sharding.
             memory_kind: Optional memory kind string (e.g. ``"device"`` or ``"pinned_host"``).
         """
-        self._devices: tuple[ConfigValue, ...] = tuple(devices) if devices is not None else ("cpu:0",)
+        self._devices: tuple[PyTree, ...] = tuple(devices) if devices is not None else ("cpu:0",)
         self.memory_kind: str | None = memory_kind
 
     @property
-    def devices(self) -> tuple[ConfigValue, ...]:
+    def devices(self) -> tuple[PyTree, ...]:
         """Return the ordered tuple of devices referenced by this sharding.
 
         Returns:
-            tuple[ConfigValue, ...]: Ordered device tuple.
+            tuple[PyTree, ...]: Ordered device tuple.
         """
         return self._devices
 
@@ -59,11 +60,11 @@ class Sharding:
         return None
 
     @property
-    def device_set(self) -> set[ConfigValue]:
+    def device_set(self) -> set[PyTree]:
         """Return the set of devices referenced by this sharding.
 
         Returns:
-            set[ConfigValue]: Set of devices.
+            set[PyTree]: Set of devices.
         """
         return set(self._devices)
 
@@ -153,7 +154,7 @@ class PartitionSpec(Sharding):
         """
         return self._partitions[idx]
 
-    def __eq__(self, other: ConfigValue) -> bool:
+    def __eq__(self, other: ComparableProtocol) -> bool:
         """Compare two ``PartitionSpec`` objects for equality.
 
         Args:
@@ -276,7 +277,7 @@ class SingleDeviceSharding(Sharding):
 
     def __init__(
         self,
-        device: ConfigValue = "cpu:0",
+        device: PyTree = "cpu:0",
         *,
         memory_kind: str | None = None,
     ) -> None:
@@ -287,7 +288,7 @@ class SingleDeviceSharding(Sharding):
             memory_kind: Optional memory kind string.
         """
         super().__init__(devices=(device,), memory_kind=memory_kind)
-        self.device: ConfigValue = device
+        self.device: PyTree = device
 
 
 class PositionalSharding(Sharding):
@@ -295,7 +296,7 @@ class PositionalSharding(Sharding):
 
     def __init__(
         self,
-        devices: Sequence[ConfigValue] = ("cpu:0",),
+        devices: Sequence[PyTree] = ("cpu:0",),
         *,
         memory_kind: str | None = None,
     ) -> None:
@@ -586,12 +587,50 @@ def get_abstract_mesh() -> AbstractMesh:
     return active if active is not None else AbstractMesh()
 
 
+@typing.overload
 def auto_axes(
-    f: VariadicCallable[PyTree] | None = None,
+    f: None = None,
     *,
     axes: str | tuple[str, ...] | None = None,
     out_sharding: ConfigValue = None,
-) -> VariadicCallable[PyTree]:
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Overload for parameterized :func:`auto_axes` decorator usage.
+
+    Args:
+        f: ``None`` when used with keyword arguments.
+        axes: Axis name or tuple of axis names switched to ``Auto`` mode.
+        out_sharding: Optional output sharding specification.
+
+    Returns:
+        Callable[[Callable[P, R]], Callable[P, R]]: Decorator preserving callable signature.
+    """
+
+
+@typing.overload
+def auto_axes(
+    f: Callable[P, R],
+    *,
+    axes: str | tuple[str, ...] | None = None,
+    out_sharding: ConfigValue = None,
+) -> Callable[P, R]:
+    """Overload for direct :func:`auto_axes` wrapping of ``f``.
+
+    Args:
+        f: Function to wrap.
+        axes: Axis name or tuple of axis names switched to ``Auto`` mode.
+        out_sharding: Optional output sharding specification.
+
+    Returns:
+        Callable[P, R]: Wrapped function.
+    """
+
+
+def auto_axes(
+    f: Callable[P, R] | None = None,
+    *,
+    axes: str | tuple[str, ...] | None = None,
+    out_sharding: ConfigValue = None,
+) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorate a function to execute with automatic axis partitioning.
 
     Args:
@@ -600,19 +639,19 @@ def auto_axes(
         out_sharding: Optional output sharding specification.
 
     Returns:
-        VariadicCallable[PyTree]: Wrapped function or decorator.
+        Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]: Wrapped function or decorator.
     """
     _ = (axes, out_sharding)
     if f is None:
 
-        def _decorator(fn: VariadicCallable[PyTree]) -> VariadicCallable[PyTree]:
+        def _decorator(fn: Callable[P, R]) -> Callable[P, R]:
             """Decorate ``fn`` with automatic axes.
 
             Args:
                 fn: Target callable.
 
             Returns:
-                VariadicCallable[PyTree]: Wrapped callable.
+                Callable[P, R]: Wrapped callable.
             """
             return fn
 
@@ -620,12 +659,50 @@ def auto_axes(
     return f
 
 
+@typing.overload
 def explicit_axes(
-    f: VariadicCallable[PyTree] | None = None,
+    f: None = None,
     *,
     axes: str | tuple[str, ...] | None = None,
     in_sharding: ConfigValue = None,
-) -> VariadicCallable[PyTree]:
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Overload for parameterized :func:`explicit_axes` decorator usage.
+
+    Args:
+        f: ``None`` when used with keyword arguments.
+        axes: Axis name or tuple of axis names switched to ``Explicit`` mode.
+        in_sharding: Optional input sharding specification.
+
+    Returns:
+        Callable[[Callable[P, R]], Callable[P, R]]: Decorator preserving callable signature.
+    """
+
+
+@typing.overload
+def explicit_axes(
+    f: Callable[P, R],
+    *,
+    axes: str | tuple[str, ...] | None = None,
+    in_sharding: ConfigValue = None,
+) -> Callable[P, R]:
+    """Overload for direct :func:`explicit_axes` wrapping of ``f``.
+
+    Args:
+        f: Function to wrap.
+        axes: Axis name or tuple of axis names switched to ``Explicit`` mode.
+        in_sharding: Optional input sharding specification.
+
+    Returns:
+        Callable[P, R]: Wrapped function.
+    """
+
+
+def explicit_axes(
+    f: Callable[P, R] | None = None,
+    *,
+    axes: str | tuple[str, ...] | None = None,
+    in_sharding: ConfigValue = None,
+) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorate a function to execute with explicit axis partitioning.
 
     Args:
@@ -634,19 +711,19 @@ def explicit_axes(
         in_sharding: Optional input sharding specification.
 
     Returns:
-        VariadicCallable[PyTree]: Wrapped function or decorator.
+        Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]]: Wrapped function or decorator.
     """
     _ = (axes, in_sharding)
     if f is None:
 
-        def _decorator(fn: VariadicCallable[PyTree]) -> VariadicCallable[PyTree]:
+        def _decorator(fn: Callable[P, R]) -> Callable[P, R]:
             """Decorate ``fn`` with explicit axes.
 
             Args:
                 fn: Target callable.
 
             Returns:
-                VariadicCallable[PyTree]: Wrapped callable.
+                Callable[P, R]: Wrapped callable.
             """
             return fn
 
@@ -696,7 +773,7 @@ def no_collectives(new_val: bool = True) -> Iterator[bool]:
     yield new_val
 
 
-def reshard(xs: PyTree, out_shardings: ConfigValue) -> PyTree:
+def reshard(xs: T, out_shardings: ConfigValue | Sharding) -> T:
     """Reshard a PyTree of arrays ``xs`` to match ``out_shardings``.
 
     Args:
@@ -704,7 +781,7 @@ def reshard(xs: PyTree, out_shardings: ConfigValue) -> PyTree:
         out_shardings: Target sharding specification PyTree.
 
     Returns:
-        PyTree: Resharded ``xs``.
+        T: Resharded ``xs``.
     """
     _ = out_shardings
     return xs

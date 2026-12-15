@@ -13,7 +13,7 @@ from ml_switcheroo_compiler.core.config import config
 
 import zero_jax
 from tests.conftest import assert_allclose, assert_array_equal
-from zero_jax import _compiler_patches, _compiler_proxy_creation
+from zero_jax import _compiler_proxy_creation
 from zero_jax import numpy as jnp
 from zero_jax import random as jrandom
 
@@ -34,13 +34,11 @@ def test_devices() -> None:
     config.backend = "numpy"
 
 
-def test_deterministic_prng_compiler_patches() -> None:
-    """Verify deterministic PRNG behavior and key seeding in ``_compiler_patches``."""
-    _compiler_patches.register_compiler_patches()
+def test_deterministic_prng_compiler_ops() -> None:
+    """Verify deterministic PRNG behavior and key seeding through compiler ops."""
     assert jrandom.normal(jnp.array([], dtype=jnp.uint32), shape=(2,)).shape == (2,)
-    assert _compiler_patches.numpy_eager_registry.get("RandomNormal")(jnp, shape=(2,)).shape == (2,)
-    assert _compiler_patches.numpy_eager_registry.get("RandomRandint")(jnp, shape=(2,), minval=0, maxval=5).shape == (2,)
-    assert _compiler_patches.numpy_eager_registry.get("RandomBernoulli")(jnp, shape=(2,), p=0.5).shape == (2,)
+    assert jrandom.randint(jnp.array([], dtype=jnp.uint32), shape=(2,), minval=0, maxval=5).shape == (2,)
+    assert jrandom.bernoulli(jnp.array([], dtype=jnp.uint32), p=0.5, shape=(2,)).shape == (2,)
     k1 = jrandom.PRNGKey(42)
     k2 = jrandom.PRNGKey(42)
     k3 = jrandom.PRNGKey(99)
@@ -69,15 +67,13 @@ def test_compiler_proxy_creation_shape_validation() -> None:
     assert _compiler_proxy_creation.zeros(3).shape == (3,)
     assert _compiler_proxy_creation.ones([2, 3]).shape == (2, 3)
 
-    bad_shapes: list[zero_jax._types.ConfigValue] = ["invalid", 3.14]
-    for bad_s in bad_shapes:
+    for bad_s in ("invalid", 3.14):
         with pytest.raises(TypeError, match="Shape must be an int or sequence of ints"):
-            _compiler_proxy_creation._validate_shape(bad_s)
+            zero_jax._types.call_pytree_target(_compiler_proxy_creation._validate_shape, (bad_s,))
 
-    bad_seq_shapes: list[zero_jax._types.ConfigValue] = [["bad"], [1.5]]
-    for bad_seq in bad_seq_shapes:
+    for bad_seq in (["bad"], [1.5]):
         with pytest.raises(TypeError, match="Shape dimensions must be integers"):
-            _compiler_proxy_creation._validate_shape(bad_seq)
+            zero_jax._types.call_pytree_target(_compiler_proxy_creation._validate_shape, (bad_seq,))
 
 
 def test_from_dlpack() -> None:

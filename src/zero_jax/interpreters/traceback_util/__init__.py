@@ -1,7 +1,5 @@
 """Frontend API routing for jax.interpreters.traceback_util."""
 
-from __future__ import annotations
-
 import typing
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,14 +7,14 @@ from typing import Optional, TypeVar
 
 import ml_switcheroo_compiler
 
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLikeSpec, P, PyTree, R, TensorOrScalar
 
 from . import config, functools, os, sys, traceback, types, util
 
 _EXCLUDED_PATHS: list[str] = []
 
 
-def C(val: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def C(val: PyTree = None) -> PyTree:
     """Identity callable type variable placeholder ``C``.
 
     Args:
@@ -49,21 +47,69 @@ class UnfilteredStackTrace:
 annotations: str = "__future__.annotations"
 
 
-def api_boundary(fun: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def api_boundary(fun: None = None) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Overload for bare :func:`api_boundary` decorator factory.
+
+    Args:
+        fun: ``None`` placeholder.
+
+    Returns:
+        Callable[[Callable[P, R]], Callable[P, R]]: Identity decorator.
+    """
+
+
+@typing.overload
+def api_boundary(fun: Callable[P, R]) -> Callable[P, R]:
+    """Overload for direct :func:`api_boundary` wrapping of ``fun``.
+
+    Args:
+        fun: Function to wrap at the API boundary.
+
+    Returns:
+        Callable[P, R]: Wrapped function.
+    """
+
+
+@typing.overload
+def api_boundary(fun: PyTree) -> PyTree:
+    """Fallback overload for :func:`api_boundary` on non-callable values.
+
+    Args:
+        fun: Input PyTree value.
+
+    Returns:
+        PyTree: Unmodified ``fun``.
+    """
+
+
+def api_boundary(fun: Callable[P, R] | PyTree = None) -> Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]] | PyTree:
     """Wrap ``fun`` to form a boundary for filtering exception tracebacks.
 
     Args:
         fun: Function to wrap at the API boundary.
 
     Returns:
-        ArrayLikeSpec: Wrapped function (or identity decorator when ``fun`` is ``None``).
+        Callable[P, R] | Callable[[Callable[P, R]], Callable[P, R]] | PyTree: Wrapped function (or identity decorator when ``fun`` is ``None``).
     """
     if fun is None:
-        return lambda f: f
+
+        def _identity(f: PyTree) -> PyTree:
+            """Return ``f`` unchanged.
+
+            Args:
+                f: Candidate callable or value.
+
+            Returns:
+                PyTree: Unmodified ``f``.
+            """
+            return f
+
+        return _identity
     return fun
 
 
-def cast(typ: ArrayLikeSpec = None, val: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def cast(typ: PyTree = None, val: PyTree = None) -> PyTree:
     """Return ``val`` unchanged as a runtime type cast helper.
 
     Args:
@@ -71,12 +117,12 @@ def cast(typ: ArrayLikeSpec = None, val: ArrayLikeSpec = None) -> ArrayLikeSpec:
         val: Value to cast.
 
     Returns:
-        ArrayLikeSpec: ``val`` when provided, otherwise ``typ``.
+        PyTree: ``val`` when provided, otherwise ``typ``.
     """
     return val if val is not None else typ
 
 
-def filter_traceback(tb: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def filter_traceback(tb: PyTree = None) -> PyTree:
     """Filter internal JAX frames from traceback ``tb``.
 
     Args:
@@ -101,7 +147,7 @@ def format_exception_only(etype: type[BaseException] = Exception, value: BaseExc
     return [f"{etype.__name__}: {value}\n"]
 
 
-def include_frame(frame: ArrayLikeSpec = None) -> bool:
+def include_frame(frame: PyTree = None) -> bool:
     """Return ``True`` if ``frame`` should be included in filtered tracebacks.
 
     Args:

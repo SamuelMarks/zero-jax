@@ -21,7 +21,7 @@ from zero_jax._types import (
 from zero_jax.numpy._creation import asarray, ones_like, zeros_like
 from zero_jax.numpy._dtypes import float32, int32
 from zero_jax.numpy._manipulation import broadcast_arrays
-from zero_jax.numpy._ndarray import _to_tensor, _wrap
+from zero_jax.numpy._ndarray import _to_tensor, _wrap, ndarray
 from zero_jax.numpy.tensor_utils import to_array as _to_array
 
 inf = float("inf")
@@ -29,7 +29,7 @@ nan = float("nan")
 pi = 3.141592653589793
 
 
-def abs(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def abs(x: ArrayLikeSpec) -> ndarray:
     """Calculate the absolute value element-wise.
 
     Args:
@@ -41,7 +41,7 @@ def abs(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.abs(_to_tensor(x)))
 
 
-def absolute(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def absolute(x: ArrayLikeSpec) -> ndarray:
     """Calculates the absolute value element-wise.
 
     Args:
@@ -53,7 +53,7 @@ def absolute(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.abs(_to_tensor(x)))
 
 
-def acos(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def acos(x: ArrayLikeSpec) -> ndarray:
     """Element-wise arc cosine.
 
     Args:
@@ -65,7 +65,7 @@ def acos(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acos(_to_tensor(x)))
 
 
-def acosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def acosh(x: ArrayLikeSpec) -> ndarray:
     """Element-wise inverse hyperbolic cosine.
 
     Args:
@@ -77,7 +77,7 @@ def acosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acosh(_to_tensor(x)))
 
 
-def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Add arguments element-wise.
 
     Args:
@@ -90,7 +90,7 @@ def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.add(_to_tensor(x), _to_tensor(y)))
 
 
-def allclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: ArrayLikeSpec = 1e-05, atol: ArrayLikeSpec = 1e-08, equal_nan: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def allclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: ArrayLikeSpec = 1e-05, atol: ArrayLikeSpec = 1e-08, equal_nan: bool = False) -> ndarray:
     """Returns True if two arrays are element-wise equal within a tolerance.
 
     Args:
@@ -103,10 +103,12 @@ def allclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: ArrayLikeSpec = 1e-05, at
     Returns:
         ArrayLikeSpec: The result of the operation.
     """
-    return ops.allclose(_to_tensor(a), _to_tensor(b), rtol=rtol, atol=atol, equal_nan=equal_nan)
+    rtol_op = float(rtol) if isinstance(rtol, (int, float)) else _to_tensor(rtol)
+    atol_op = float(atol) if isinstance(atol, (int, float)) else _to_tensor(atol)
+    return _wrap(ops.allclose(_to_tensor(a), _to_tensor(b), rtol=rtol_op, atol=atol_op, equal_nan=equal_nan))
 
 
-def angle(z: ArrayLikeSpec, deg: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def angle(z: ArrayLikeSpec, deg: bool = False) -> ndarray:
     """Return the angle of the complex argument.
 
     Args:
@@ -119,7 +121,7 @@ def angle(z: ArrayLikeSpec, deg: ArrayLikeSpec = False) -> ArrayLikeSpec:
     return _wrap(ops.angle(_to_tensor(z), deg=deg))
 
 
-def arccos(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arccos(x: ArrayLikeSpec) -> ndarray:
     """Trigonometric inverse cosine, element-wise.
 
     Args:
@@ -131,7 +133,7 @@ def arccos(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acos(_to_tensor(x)))
 
 
-def arccosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arccosh(x: ArrayLikeSpec) -> ndarray:
     """Inverse hyperbolic cosine, element-wise.
 
     Args:
@@ -143,7 +145,7 @@ def arccosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.acosh(_to_tensor(x)))
 
 
-def arcsin(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arcsin(x: ArrayLikeSpec) -> ndarray:
     """Inverse sine, element-wise.
 
     Args:
@@ -155,7 +157,7 @@ def arcsin(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asin(_to_tensor(x)))
 
 
-def arcsinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arcsinh(x: ArrayLikeSpec) -> ndarray:
     """Inverse hyperbolic sine element-wise.
 
     Args:
@@ -167,7 +169,7 @@ def arcsinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asinh(_to_tensor(x)))
 
 
-def arctan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arctan(x: ArrayLikeSpec) -> ndarray:
     """Trigonometric inverse tangent, element-wise.
 
     Args:
@@ -179,7 +181,7 @@ def arctan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan(_to_tensor(x)))
 
 
-def arctan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def arctan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """Element-wise arc tangent of x1/x2 choosing the quadrant correctly.
 
     Args:
@@ -192,7 +194,7 @@ def arctan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan2(_to_tensor(x1), _to_tensor(x2)))
 
 
-def arctanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def arctanh(x: ArrayLikeSpec) -> ndarray:
     """Inverse hyperbolic tangent element-wise.
 
     Args:
@@ -204,7 +206,7 @@ def arctanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atanh(_to_tensor(x)))
 
 
-def around(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
+def around(a: ArrayLikeSpec, decimals: int = 0) -> ndarray:
     """Evenly round to the given number of decimals.
 
     Args:
@@ -217,7 +219,7 @@ def around(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
     return round(a, decimals=decimals)
 
 
-def array_equal(a1: ArrayLikeSpec, a2: ArrayLikeSpec, equal_nan: ArrayLikeSpec = False) -> ArrayLikeSpec:
+def array_equal(a1: ArrayLikeSpec, a2: ArrayLikeSpec, equal_nan: builtins.bool = False) -> builtins.bool:
     """True if two arrays have the same shape and elements, False otherwise.
 
     Args:
@@ -232,10 +234,10 @@ def array_equal(a1: ArrayLikeSpec, a2: ArrayLikeSpec, equal_nan: ArrayLikeSpec =
     t2 = _to_tensor(a2)
     res = ops.logical_or(ops.equal(t1, t2), ops.logical_and(ops.isnan(t1), ops.isnan(t2))) if equal_nan else ops.equal(t1, t2)
     all_res = ops.all(res)
-    return builtins.bool(t1.shape == t2.shape and (all_res.item() if isinstance(all_res, Tensor) else all_res))
+    return builtins.bool(t1.shape == t2.shape and all_res.item())
 
 
-def array_equiv(a1: ArrayLikeSpec, a2: ArrayLikeSpec) -> ArrayLikeSpec:
+def array_equiv(a1: ArrayLikeSpec, a2: ArrayLikeSpec) -> ndarray:
     """Returns True if input arrays are shape consistent and all elements equal.
 
     Args:
@@ -248,7 +250,7 @@ def array_equiv(a1: ArrayLikeSpec, a2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.array_equiv(_to_tensor(a1), _to_tensor(a2)))
 
 
-def asin(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def asin(x: ArrayLikeSpec) -> ndarray:
     """Element-wise arc sine.
 
     Args:
@@ -260,7 +262,7 @@ def asin(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asin(_to_tensor(x)))
 
 
-def asinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def asinh(x: ArrayLikeSpec) -> ndarray:
     """Element-wise inverse hyperbolic sine.
 
     Args:
@@ -272,7 +274,7 @@ def asinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.asinh(_to_tensor(x)))
 
 
-def atan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def atan(x: ArrayLikeSpec) -> ndarray:
     """Element-wise arc tangent.
 
     Args:
@@ -284,7 +286,7 @@ def atan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan(_to_tensor(x)))
 
 
-def atan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def atan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """Element-wise arc tangent of x1/x2 choosing the quadrant correctly.
 
     Args:
@@ -300,7 +302,7 @@ def atan2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atan2(_to_tensor(x1), _to_tensor(x2)))
 
 
-def atanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def atanh(x: ArrayLikeSpec) -> ndarray:
     """Element-wise inverse hyperbolic tangent.
 
     Args:
@@ -312,7 +314,7 @@ def atanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.atanh(_to_tensor(x)))
 
 
-def bitwise_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_and.
 
     Args:
@@ -325,7 +327,7 @@ def bitwise_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_and(_to_tensor(x1), _to_tensor(x2)))
 
 
-def bitwise_count(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_count(x: ArrayLikeSpec) -> ndarray:
     """Counts the number of 1-bits in the absolute value of the input.
 
     Args:
@@ -337,7 +339,7 @@ def bitwise_count(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_count(_to_tensor(x)))
 
 
-def bitwise_invert(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_invert(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_invert.
 
     Args:
@@ -349,7 +351,7 @@ def bitwise_invert(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return bitwise_not(x)
 
 
-def bitwise_left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_left_shift.
 
     Args:
@@ -362,7 +364,7 @@ def bitwise_left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return left_shift(x1, x2)
 
 
-def bitwise_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_not(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_not.
 
     Args:
@@ -374,7 +376,7 @@ def bitwise_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_not(_to_tensor(x)))
 
 
-def bitwise_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_or.
 
     Args:
@@ -387,7 +389,7 @@ def bitwise_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_or(_to_tensor(x1), _to_tensor(x2)))
 
 
-def bitwise_right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_right_shift.
 
     Args:
@@ -400,7 +402,7 @@ def bitwise_right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return right_shift(x1, x2)
 
 
-def bitwise_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def bitwise_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for bitwise_xor.
 
     Args:
@@ -413,7 +415,7 @@ def bitwise_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.bitwise_xor(_to_tensor(x1), _to_tensor(x2)))
 
 
-def cbrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cbrt(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for cbrt.
 
     Args:
@@ -425,7 +427,7 @@ def cbrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cbrt(_to_tensor(x)))
 
 
-def ceil(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def ceil(x: ArrayLikeSpec) -> ndarray:
     """Return the ceiling of the input, element-wise.
 
     Args:
@@ -437,7 +439,7 @@ def ceil(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.ceil(_to_tensor(x)))
 
 
-def clip(a: ArrayLikeSpec, a_min: ArrayLikeSpec, a_max: ArrayLikeSpec) -> ArrayLikeSpec:
+def clip(a: ArrayLikeSpec, a_min: ArrayLikeSpec, a_max: ArrayLikeSpec) -> ndarray:
     """Clip (limit) the values in an array.
 
     Args:
@@ -456,7 +458,7 @@ def clip(a: ArrayLikeSpec, a_min: ArrayLikeSpec, a_max: ArrayLikeSpec) -> ArrayL
     return _wrap(res)
 
 
-def conj(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def conj(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for conj.
 
     Args:
@@ -468,7 +470,7 @@ def conj(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.conj(_to_tensor(x)))
 
 
-def conjugate(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def conjugate(x: ArrayLikeSpec) -> ndarray:
     """Return the complex conjugate, element-wise.
 
     Args:
@@ -480,7 +482,7 @@ def conjugate(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return conj(x)
 
 
-def copysign(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def copysign(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for copysign.
 
     Args:
@@ -493,7 +495,7 @@ def copysign(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.copysign(_to_tensor(x1), _to_tensor(x2)))
 
 
-def cos(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cos(x: ArrayLikeSpec) -> ndarray:
     """Compute the trigonometric cosine element-wise.
 
     Args:
@@ -505,7 +507,7 @@ def cos(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cos(_to_tensor(x)))
 
 
-def cosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def cosh(x: ArrayLikeSpec) -> ndarray:
     """Hyperbolic cosine, element-wise.
 
     Args:
@@ -517,7 +519,7 @@ def cosh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.cosh(_to_tensor(x)))
 
 
-def deg2rad(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def deg2rad(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for deg2rad.
 
     Args:
@@ -529,7 +531,7 @@ def deg2rad(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.deg2rad(_to_tensor(x)))
 
 
-def degrees(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def degrees(x: ArrayLikeSpec) -> ndarray:
     """Convert angles from radians to degrees.
 
     Args:
@@ -541,7 +543,7 @@ def degrees(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return rad2deg(x)
 
 
-def divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Divide arguments element-wise.
 
     Args:
@@ -554,7 +556,7 @@ def divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.divide(_to_tensor(x), _to_tensor(y)))
 
 
-def divmod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def divmod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> tuple[ndarray, ndarray]:
     """Return element-wise quotient and remainder simultaneously.
 
     Args:
@@ -567,7 +569,7 @@ def divmod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return floor_divide(x, y), remainder(x, y)
 
 
-def equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for equal.
 
     Args:
@@ -580,7 +582,7 @@ def equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.equal(_to_tensor(x1), _to_tensor(x2)))
 
 
-def exp(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def exp(x: ArrayLikeSpec) -> ndarray:
     """Calculate the exponential of all elements in the input array.
 
     Args:
@@ -592,7 +594,7 @@ def exp(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.exp(_to_tensor(x)))
 
 
-def exp2(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def exp2(x: ArrayLikeSpec) -> ndarray:
     """Calculate 2**p for all p in the input array.
 
     Args:
@@ -605,7 +607,7 @@ def exp2(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return power(2.0, x)
 
 
-def expm1(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def expm1(x: ArrayLikeSpec) -> ndarray:
     """Calculate exp(x) - 1 for all elements in the array.
 
     Args:
@@ -617,7 +619,7 @@ def expm1(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return subtract(exp(x), 1.0)
 
 
-def fabs(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def fabs(x: ArrayLikeSpec) -> ndarray:
     """Compute the absolute values element-wise.
 
     Args:
@@ -629,7 +631,7 @@ def fabs(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fabs(_to_tensor(x)))
 
 
-def fix(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def fix(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for fix.
 
     Args:
@@ -641,7 +643,7 @@ def fix(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fix(_to_tensor(x)))
 
 
-def float_power(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def float_power(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for float_power.
 
     Args:
@@ -654,7 +656,7 @@ def float_power(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.float_power(_to_tensor(x1), _to_tensor(x2)))
 
 
-def floor(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def floor(x: ArrayLikeSpec) -> ndarray:
     """Return the floor of the input, element-wise.
 
     Args:
@@ -666,7 +668,7 @@ def floor(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.floor(_to_tensor(x)))
 
 
-def floor_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def floor_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Return the largest integer smaller or equal to the division of the inputs.
 
     Args:
@@ -679,7 +681,7 @@ def floor_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.floor_divide(_to_tensor(x), _to_tensor(y)))
 
 
-def fmax(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def fmax(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for fmax.
 
     Args:
@@ -692,7 +694,7 @@ def fmax(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fmax(_to_tensor(x1), _to_tensor(x2)))
 
 
-def fmin(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def fmin(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for fmin.
 
     Args:
@@ -705,7 +707,7 @@ def fmin(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fmin(_to_tensor(x1), _to_tensor(x2)))
 
 
-def fmod(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def fmod(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for fmod.
 
     Args:
@@ -718,7 +720,7 @@ def fmod(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.fmod(_to_tensor(x1), _to_tensor(x2)))
 
 
-def frexp(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def frexp(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> tuple[ndarray, ndarray]:
     """JAX API implementation for frexp.
 
     Args:
@@ -735,7 +737,7 @@ def frexp(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
     return (_wrap(out_t[0]), _wrap(out_t[1]))
 
 
-def gcd(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def gcd(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for gcd.
 
     Args:
@@ -748,7 +750,7 @@ def gcd(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.gcd(_to_tensor(x1), _to_tensor(x2)))
 
 
-def greater(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def greater(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for greater.
 
     Args:
@@ -761,7 +763,7 @@ def greater(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.greater(_to_tensor(x1), _to_tensor(x2)))
 
 
-def greater_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def greater_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for greater_equal.
 
     Args:
@@ -774,7 +776,7 @@ def greater_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.greater_equal(_to_tensor(x1), _to_tensor(x2)))
 
 
-def heaviside(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def heaviside(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for heaviside.
 
     Args:
@@ -787,7 +789,7 @@ def heaviside(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.heaviside(_to_tensor(x1), _to_tensor(x2)))
 
 
-def hypot(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def hypot(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for hypot.
 
     Args:
@@ -800,7 +802,7 @@ def hypot(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.hypot(_to_tensor(x1), _to_tensor(x2)))
 
 
-def _float_asarray(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def _float_asarray(x: ArrayLikeSpec) -> ndarray:
     """Convert ``x`` to an ``ndarray`` preserving floating-point precision.
 
     Args:
@@ -816,7 +818,7 @@ def _float_asarray(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return asarray(raw, dtype=config.default_float_dtype)
 
 
-def i0(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def i0(x: ArrayLikeSpec) -> ndarray:
     """Modified Bessel function of the first kind, order 0.
 
     Args:
@@ -829,7 +831,7 @@ def i0(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return exp(abs(arr)) * _wrap(ops.bessel_i0e(_to_tensor(arr)))
 
 
-def imag(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def imag(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for imag.
 
     Args:
@@ -841,7 +843,7 @@ def imag(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.imag(_to_tensor(x)))
 
 
-def interp(x: ArrayLikeSpec, xp: ArrayLikeSpec, fp: ArrayLikeSpec, left: ArrayLikeSpec = None, right: ArrayLikeSpec = None, period: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def interp(x: ArrayLikeSpec, xp: ArrayLikeSpec, fp: ArrayLikeSpec, left: ArrayLikeSpec = None, right: ArrayLikeSpec = None, period: ArrayLikeSpec = None) -> ndarray:
     """One-dimensional linear interpolation.
 
     Args:
@@ -861,7 +863,7 @@ def interp(x: ArrayLikeSpec, xp: ArrayLikeSpec, fp: ArrayLikeSpec, left: ArrayLi
     x_arr = _float_asarray(x)
     xp_arr = asarray(xp, dtype=x_arr.dtype)
     fp_arr = asarray(fp, dtype=x_arr.dtype)
-    n = int(xp_arr.shape[0])
+    n = xp_arr.shape[0] if isinstance(xp_arr.shape[0], int) else 1
     idx = clip(searchsorted(xp_arr, x_arr, side="right") - 1, 0, max(n - 2, 0))
     idx_int = asarray(idx, dtype=int32)
     x0 = take(xp_arr, idx_int)
@@ -879,7 +881,7 @@ def interp(x: ArrayLikeSpec, xp: ArrayLikeSpec, fp: ArrayLikeSpec, left: ArrayLi
     return where(x_arr > xp_last, right_val, res)
 
 
-def invert(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def invert(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for invert.
 
     Args:
@@ -891,7 +893,7 @@ def invert(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return bitwise_not(x)
 
 
-def isclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: float = 1e-05, atol: float = 1e-08, equal_nan: bool = False) -> ArrayLikeSpec:
+def isclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: float = 1e-05, atol: float = 1e-08, equal_nan: bool = False) -> ndarray:
     """JAX API implementation for isclose.
 
     Args:
@@ -907,7 +909,7 @@ def isclose(a: ArrayLikeSpec, b: ArrayLikeSpec, rtol: float = 1e-05, atol: float
     return _wrap(ops.isclose(_to_tensor(a), _to_tensor(b), rtol=rtol, atol=atol, equal_nan=equal_nan))
 
 
-def isfinite(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def isfinite(x: ArrayLikeSpec) -> ndarray:
     """Test element-wise for finiteness (not infinity or not Not a Number).
 
     Args:
@@ -919,7 +921,7 @@ def isfinite(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.isfinite(_to_tensor(x)))
 
 
-def isinf(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def isinf(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for isinf.
 
     Args:
@@ -931,7 +933,7 @@ def isinf(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.isinf(_to_tensor(x)))
 
 
-def isnan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def isnan(x: ArrayLikeSpec) -> ndarray:
     """Test element-wise for NaN and return result as a boolean array.
 
     Args:
@@ -943,7 +945,7 @@ def isnan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.isnan(_to_tensor(x)))
 
 
-def isneginf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def isneginf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ndarray:
     # JAX handles isneginf by doing isinf(x) & (x < 0)
     """JAX API implementation for isneginf.
 
@@ -955,14 +957,14 @@ def isneginf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
         ArrayLikeSpec: The result.
     """
     inf_mask = isinf(x)
-    neg_mask = x < 0
+    neg_mask = asarray(x) < 0
     res = logical_and(inf_mask, neg_mask)
     if out is not None:
         raise ValueError("out parameter is not supported in JAX")
     return res
 
 
-def isposinf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def isposinf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ndarray:
     """JAX API implementation for isposinf.
 
     Args:
@@ -973,14 +975,14 @@ def isposinf(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
         ArrayLikeSpec: The result.
     """
     inf_mask = isinf(x)
-    pos_mask = x > 0
+    pos_mask = asarray(x) > 0
     res = logical_and(inf_mask, pos_mask)
     if out is not None:
         raise ValueError("out parameter is not supported in JAX")
     return res
 
 
-def lcm(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def lcm(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for lcm.
 
     Args:
@@ -993,7 +995,7 @@ def lcm(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.lcm(_to_tensor(x1), _to_tensor(x2)))
 
 
-def ldexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def ldexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for ldexp.
 
     Args:
@@ -1006,7 +1008,7 @@ def ldexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.ldexp(_to_tensor(x1), _to_tensor(x2)))
 
 
-def left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for left_shift.
 
     Args:
@@ -1019,7 +1021,7 @@ def left_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.left_shift(_to_tensor(x1), _to_tensor(x2)))
 
 
-def less(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def less(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for less.
 
     Args:
@@ -1032,7 +1034,7 @@ def less(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.less(_to_tensor(x1), _to_tensor(x2)))
 
 
-def less_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def less_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for less_equal.
 
     Args:
@@ -1045,7 +1047,7 @@ def less_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.less_equal(_to_tensor(x1), _to_tensor(x2)))
 
 
-def log(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log(x: ArrayLikeSpec) -> ndarray:
     """Natural logarithm, element-wise.
 
     Args:
@@ -1057,7 +1059,7 @@ def log(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.log(_to_tensor(x)))
 
 
-def log10(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log10(x: ArrayLikeSpec) -> ndarray:
     """Return the base 10 logarithm of the input array, element-wise.
 
     Args:
@@ -1071,7 +1073,7 @@ def log10(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return divide(log(x), math.log(10.0))
 
 
-def log1p(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log1p(x: ArrayLikeSpec) -> ndarray:
     """Return the natural logarithm of one plus the input array, element-wise.
 
     Args:
@@ -1083,7 +1085,7 @@ def log1p(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return log(add(x, 1.0))
 
 
-def log2(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def log2(x: ArrayLikeSpec) -> ndarray:
     """Base-2 logarithm of x.
 
     Args:
@@ -1098,7 +1100,7 @@ def log2(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return divide(log(x), math.log(2.0))
 
 
-def logaddexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def logaddexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logaddexp.
 
     Args:
@@ -1111,7 +1113,7 @@ def logaddexp(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logaddexp(_to_tensor(x1), _to_tensor(x2)))
 
 
-def logaddexp2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def logaddexp2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logaddexp2.
 
     Args:
@@ -1124,7 +1126,7 @@ def logaddexp2(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logaddexp2(_to_tensor(x1), _to_tensor(x2)))
 
 
-def logical_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def logical_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logical_and.
 
     Args:
@@ -1137,7 +1139,7 @@ def logical_and(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logical_and(_to_tensor(x1), _to_tensor(x2)))
 
 
-def logical_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def logical_not(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logical_not.
 
     Args:
@@ -1149,7 +1151,7 @@ def logical_not(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logical_not(_to_tensor(x)))
 
 
-def logical_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def logical_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logical_or.
 
     Args:
@@ -1162,7 +1164,7 @@ def logical_or(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logical_or(_to_tensor(x1), _to_tensor(x2)))
 
 
-def logical_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def logical_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for logical_xor.
 
     Args:
@@ -1175,7 +1177,7 @@ def logical_xor(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.logical_xor(_to_tensor(x1), _to_tensor(x2)))
 
 
-def maximum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def maximum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Element-wise maximum of array elements.
 
     Args:
@@ -1188,7 +1190,7 @@ def maximum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.maximum(_to_tensor(x), _to_tensor(y)))
 
 
-def minimum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def minimum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Element-wise minimum of array elements.
 
     Args:
@@ -1201,7 +1203,7 @@ def minimum(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.minimum(_to_tensor(x), _to_tensor(y)))
 
 
-def mod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def mod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Return element-wise remainder of division.
 
     Args:
@@ -1214,7 +1216,7 @@ def mod(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.mod(_to_tensor(x), _to_tensor(y)))
 
 
-def modf(x: ArrayLikeSpec, /, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def modf(x: ArrayLikeSpec, /, out: ArrayLikeSpec = None) -> tuple[ndarray, ndarray]:
     """Return the fractional and integral parts of an array, element-wise.
 
     Args:
@@ -1232,7 +1234,7 @@ def modf(x: ArrayLikeSpec, /, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
     return fractional, integral
 
 
-def multiply(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def multiply(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Multiply arguments element-wise.
 
     Args:
@@ -1245,7 +1247,7 @@ def multiply(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.multiply(_to_tensor(x), _to_tensor(y)))
 
 
-def nan_to_num(x: ArrayLikeSpec, copy: bool = True, nan: float = 0.0, posinf: ArrayLikeSpec = None, neginf: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def nan_to_num(x: ArrayLikeSpec, copy: bool = True, nan: float = 0.0, posinf: ArrayLikeSpec = None, neginf: ArrayLikeSpec = None) -> ndarray:
     """Replace NaN with zero and inf with large finite numbers.
 
     Args:
@@ -1258,10 +1260,12 @@ def nan_to_num(x: ArrayLikeSpec, copy: bool = True, nan: float = 0.0, posinf: Ar
     Returns:
         The resulting array.
     """
-    return _wrap(ops.nan_to_num(_to_tensor(x), nan=nan, posinf=posinf, neginf=neginf))
+    pos_op = None if posinf is None else (float(posinf) if isinstance(posinf, (int, float)) else _to_tensor(posinf))
+    neg_op = None if neginf is None else (float(neginf) if isinstance(neginf, (int, float)) else _to_tensor(neginf))
+    return _wrap(ops.nan_to_num(_to_tensor(x), nan=nan, posinf=pos_op, neginf=neg_op))
 
 
-def negative(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def negative(x: ArrayLikeSpec) -> ndarray:
     """Numerical negative, element-wise.
 
     Args:
@@ -1273,7 +1277,7 @@ def negative(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.negative(_to_tensor(x)))
 
 
-def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for nextafter.
 
     Args:
@@ -1286,7 +1290,7 @@ def nextafter(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.nextafter(*[_to_tensor(t) for t in broadcast_arrays(x1, x2)]))
 
 
-def not_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def not_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for not_equal.
 
     Args:
@@ -1299,7 +1303,7 @@ def not_equal(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.not_equal(_to_tensor(x1), _to_tensor(x2)))
 
 
-def positive(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def positive(x: ArrayLikeSpec) -> ndarray:
     """Numerical positive, element-wise.
 
     Args:
@@ -1311,7 +1315,7 @@ def positive(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.positive(_to_tensor(x)))
 
 
-def pow(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def pow(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """First array elements raised to powers from second array, element-wise.
 
     Args:
@@ -1324,7 +1328,7 @@ def pow(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return power(x1, x2)
 
 
-def power(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def power(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """First array elements raised to powers from second array, element-wise.
 
     Args:
@@ -1337,7 +1341,7 @@ def power(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.power(_to_tensor(x), _to_tensor(y)))
 
 
-def rad2deg(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def rad2deg(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for rad2deg.
 
     Args:
@@ -1349,7 +1353,7 @@ def rad2deg(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.rad2deg(_to_tensor(x)))
 
 
-def radians(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def radians(x: ArrayLikeSpec) -> ndarray:
     """Convert angles from degrees to radians.
 
     Args:
@@ -1361,7 +1365,7 @@ def radians(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return deg2rad(x)
 
 
-def real(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def real(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for real.
 
     Args:
@@ -1373,7 +1377,7 @@ def real(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.real(_to_tensor(x)))
 
 
-def reciprocal(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def reciprocal(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for reciprocal.
 
     Args:
@@ -1385,7 +1389,7 @@ def reciprocal(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.reciprocal(_to_tensor(x)))
 
 
-def remainder(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def remainder(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Return element-wise remainder of division.
 
     Args:
@@ -1398,7 +1402,7 @@ def remainder(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.remainder(_to_tensor(x), _to_tensor(y)))
 
 
-def right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
+def right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for right_shift.
 
     Args:
@@ -1411,7 +1415,7 @@ def right_shift(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.right_shift(_to_tensor(x1), _to_tensor(x2)))
 
 
-def rint(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def rint(x: ArrayLikeSpec) -> ndarray:
     """Round elements of the array to the nearest integer.
 
     Args:
@@ -1423,7 +1427,7 @@ def rint(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.round(_to_tensor(x)))
 
 
-def round(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
+def round(a: ArrayLikeSpec, decimals: int = 0) -> ndarray:
     """JAX API implementation for round.
 
     Args:
@@ -1436,7 +1440,7 @@ def round(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
     return _wrap(ops.round(_to_tensor(a), decimals=decimals))
 
 
-def round_(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
+def round_(a: ArrayLikeSpec, decimals: int = 0) -> ndarray:
     """Evenly round to the given number of decimals.
 
     Args:
@@ -1449,7 +1453,7 @@ def round_(a: ArrayLikeSpec, decimals: int = 0) -> ArrayLikeSpec:
     return round(a, decimals=decimals)
 
 
-def sign(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sign(x: ArrayLikeSpec) -> ndarray:
     """Returns an element-wise indication of the sign of a number.
 
     Args:
@@ -1461,7 +1465,7 @@ def sign(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sign(_to_tensor(x)))
 
 
-def signbit(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def signbit(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ndarray:
     """Returns element-wise True where signbit is set (less than zero).
 
     Args:
@@ -1476,7 +1480,7 @@ def signbit(x: ArrayLikeSpec, out: ArrayLikeSpec = None) -> ArrayLikeSpec:
     return _wrap(ops.signbit(_to_tensor(x)))
 
 
-def sin(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sin(x: ArrayLikeSpec) -> ndarray:
     """Compute the trigonometric sine element-wise.
 
     Args:
@@ -1488,7 +1492,7 @@ def sin(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sin(_to_tensor(x)))
 
 
-def sinc(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sinc(x: ArrayLikeSpec) -> ndarray:
     """JAX API implementation for sinc.
 
     Args:
@@ -1500,7 +1504,7 @@ def sinc(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sinc(_to_tensor(x)))
 
 
-def sinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sinh(x: ArrayLikeSpec) -> ndarray:
     """Hyperbolic sine, element-wise.
 
     Args:
@@ -1512,7 +1516,7 @@ def sinh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sinh(_to_tensor(x)))
 
 
-def spacing(x: ArrayLikeSpec, /) -> ArrayLikeSpec:
+def spacing(x: ArrayLikeSpec, /) -> ndarray:
     """Return the distance between ``x`` and the nearest adjacent number.
 
     Args:
@@ -1525,7 +1529,7 @@ def spacing(x: ArrayLikeSpec, /) -> ArrayLikeSpec:
     return abs(nextafter(arr, float("inf")) - arr)
 
 
-def sqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def sqrt(x: ArrayLikeSpec) -> ndarray:
     """Return the non-negative square-root of an array, element-wise.
 
     Args:
@@ -1537,7 +1541,7 @@ def sqrt(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.sqrt(_to_tensor(x)))
 
 
-def square(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def square(x: ArrayLikeSpec) -> ndarray:
     """Return the element-wise square of the input.
 
     Args:
@@ -1549,7 +1553,7 @@ def square(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.square(_to_tensor(x)))
 
 
-def subtract(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def subtract(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Subtract arguments, element-wise.
 
     Args:
@@ -1562,7 +1566,7 @@ def subtract(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.subtract(_to_tensor(x), _to_tensor(y)))
 
 
-def tan(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tan(x: ArrayLikeSpec) -> ndarray:
     """Compute tangent element-wise.
 
     Args:
@@ -1574,7 +1578,7 @@ def tan(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.tan(_to_tensor(x)))
 
 
-def tanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def tanh(x: ArrayLikeSpec) -> ndarray:
     """Compute hyperbolic tangent element-wise.
 
     Args:
@@ -1586,7 +1590,7 @@ def tanh(x: ArrayLikeSpec) -> ArrayLikeSpec:
     return _wrap(ops.tanh(_to_tensor(x)))
 
 
-def true_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def true_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ndarray:
     """Divide arguments element-wise.
 
     Args:
@@ -1599,7 +1603,7 @@ def true_divide(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
     return divide(x, y)
 
 
-def trunc(x: ArrayLikeSpec) -> ArrayLikeSpec:
+def trunc(x: ArrayLikeSpec) -> ndarray:
     """Return the truncated value of the input, element-wise.
 
     Args:
@@ -1615,7 +1619,7 @@ def ufunc() -> None:
     """Execute ``ufunc``."""
 
 
-def unwrap(p: ArrayLikeSpec, discont: ArrayLikeSpec = None, axis: int = -1, period: float = 6.283185307179586) -> ArrayLikeSpec:
+def unwrap(p: ArrayLikeSpec, discont: ArrayLikeSpec = None, axis: int = -1, period: float = 6.283185307179586) -> ndarray:
     """Unwrap radian phase ``p`` by changing absolute jumps greater than ``discont`` to their ``2*pi`` complement.
 
     Args:
@@ -1632,7 +1636,7 @@ def unwrap(p: ArrayLikeSpec, discont: ArrayLikeSpec = None, axis: int = -1, peri
     from zero_jax.numpy._reductions import cumsum, diff
 
     arr = _float_asarray(p)
-    disc = period / 2.0 if discont is None else float(discont)
+    disc = period / 2.0 if discont is None else (float(discont) if isinstance(discont, (int, float)) else float(asarray(discont).item().real))
     dd = diff(arr, axis=axis)
     ddmod = mod(dd + period / 2.0, period) - period / 2.0
     ddmod = where((ddmod == -period / 2.0) & (dd > 0.0), period / 2.0, ddmod)

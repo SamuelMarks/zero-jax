@@ -9,11 +9,11 @@ import ml_switcheroo_compiler
 import pytest
 from ml_switcheroo_compiler.core.tensor import Tensor
 
-from zero_jax._types import ArrayLikeSpec, ArrayProtocol, PyTree, VariadicCallable
-from zero_jax.numpy.lax_numpy import ndarray
+from zero_jax._types import ArrayProtocol, PyTree, ToListProtocol, VariadicCallable, as_variadic_callable
+from zero_jax.numpy.lax_numpy import asarray, ndarray
 
 
-def _flatten_to_scalars(val: ArrayLikeSpec) -> list[float | int | bool | complex]:
+def _flatten_to_scalars(val: PyTree) -> list[float | int | bool | complex]:
     """Flatten an array, tensor, sequence, or scalar into a flat list of Python scalars.
 
     Args:
@@ -22,19 +22,25 @@ def _flatten_to_scalars(val: ArrayLikeSpec) -> list[float | int | bool | complex
     Returns:
         list[float | int | bool | complex]: Flat list of Python scalar values.
     """
-    if isinstance(val, (ndarray, Tensor)):
+    if isinstance(val, ndarray):
+        return _flatten_to_scalars(val.tolist())
+    if isinstance(val, Tensor):
+        return _flatten_to_scalars(ndarray(val).tolist())
+    if isinstance(val, ToListProtocol):
         return _flatten_to_scalars(val.tolist())
     if isinstance(val, ArrayProtocol):
-        return _flatten_to_scalars(val.to_backend_array().tolist())
+        return _flatten_to_scalars(asarray(val).tolist())
     if isinstance(val, (list, tuple)):
         out: list[float | int | bool | complex] = []
         for item in val:
             out.extend(_flatten_to_scalars(item))
         return out
-    return [val if isinstance(val, (bool, int, float, complex)) else float(val)]
+    if isinstance(val, (bool, int, float, complex)):
+        return [val]
+    return [float(str(val))]
 
 
-def _infer_shape(val: ArrayLikeSpec) -> tuple[int, ...]:
+def _infer_shape(val: PyTree) -> tuple[int, ...]:
     """Infer the shape tuple of an array-like object.
 
     Args:
@@ -43,7 +49,7 @@ def _infer_shape(val: ArrayLikeSpec) -> tuple[int, ...]:
     Returns:
         tuple[int, ...]: Shape tuple.
     """
-    return tuple(int(d) for d in val.shape) if isinstance(val, (ndarray, Tensor, ArrayProtocol)) else ()
+    return tuple(d if isinstance(d, int) else int(str(d)) for d in val.shape) if isinstance(val, (ndarray, Tensor, ArrayProtocol)) else ()
 
 
 def _scalars_close(
@@ -71,8 +77,8 @@ def _scalars_close(
 
 
 def assert_allclose(
-    actual: ArrayLikeSpec,
-    expected: ArrayLikeSpec,
+    actual: PyTree,
+    expected: PyTree,
     rtol: float = 1e-5,
     atol: float = 1e-5,
     equal_nan: bool = True,
@@ -101,7 +107,7 @@ def assert_allclose(
         assert _scalars_close(a, b, rtol=rtol, atol=atol, equal_nan=equal_nan), f"Mismatch at flat index {idx}: actual={a!r}, expected={b!r}"
 
 
-def assert_array_equal(actual: ArrayLikeSpec, expected: ArrayLikeSpec) -> None:
+def assert_array_equal(actual: PyTree, expected: PyTree) -> None:
     """Assert that two array-like objects have identical shapes and element values.
 
     Args:
@@ -178,4 +184,4 @@ def check_allclose() -> VariadicCallable[None]:
         else:
             assert_allclose(zero_val, ref_val, rtol=rtol, atol=atol)
 
-    return _check
+    return as_variadic_callable(_check)

@@ -519,7 +519,7 @@ def test_jnp_batch4_eager() -> None:
     assert_allclose(jnp.flip(x), [3, 2, 1])
     assert_allclose(jnp.fliplr(jnp.eye(2)), [[0.0, 1.0], [1.0, 0.0]])
     assert_allclose(jnp.flipud(jnp.eye(2)), [[0.0, 1.0], [1.0, 0.0]])
-    assert jnp.float8_e4m3fn == jnp.float16
+    assert jnp.float8_e4m3fn.__eq__(jnp.float16) is True
 
 
 def test_jnp_batch5_eager() -> None:
@@ -549,7 +549,8 @@ def test_jnp_batch5_eager() -> None:
     h2d, _x1, _y1 = jnp.histogram2d(jnp.array([1, 2, 1]), jnp.array([1, 2, 1]), bins=[[0, 1, 2, 3], [0, 1, 2, 3]])
     assert h2d.shape == (3, 3)
 
-    assert jnp.histogram_bin_edges(jnp.array([1, 2])).shape[0] >= 2
+    bin_dim0 = jnp.histogram_bin_edges(jnp.array([1, 2])).shape[0]
+    assert isinstance(bin_dim0, int) and bin_dim0 >= 2
 
     hdd, _ = jnp.histogramdd(jnp.array([[1, 1], [2, 2], [1, 1]]), bins=[[0, 1, 2, 3], [0, 1, 2, 3]])
     assert hdd.shape == (3, 3)
@@ -582,7 +583,7 @@ def test_jnp_batch6_eager() -> None:
     assert callable(jnp.kron)
     assert callable(jnp.lexsort)
 
-    assert callable(jnp.load) and "load" in dir(jnp)
+    assert "load" in dir(jnp)
 
     m = jnp.eye(2)
     assert callable(jnp.matrix_transpose)

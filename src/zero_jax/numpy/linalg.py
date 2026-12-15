@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import typing
+from collections.abc import Sequence
+from typing import Literal
+
 import zero_jax._compiler_proxy_ops as ops
-from zero_jax._types import ArrayLikeSpec
+from zero_jax._types import ArrayLikeSpec, AxisSpec, DTypeSpec, PrecisionType
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, astype, ndarray
 
 Deprecated = "Deprecated"
@@ -122,6 +126,45 @@ def pinv(a: ArrayLikeSpec, rcond: ArrayLikeSpec = None, hermitian: bool = False)
     return _wrap(ops.pinv(_to_tensor(a)))
 
 
+@typing.overload
+def qr(a: ArrayLikeSpec, mode: Literal["r"]) -> ndarray:
+    """Overload for :func:`qr` when ``mode='r'`` returning upper-triangular ``R``.
+
+    Args:
+        a: Matrix to factorize.
+        mode: Must be ``'r'``.
+
+    Returns:
+        ndarray: Upper-triangular ``R`` matrix.
+    """
+
+
+@typing.overload
+def qr(a: ArrayLikeSpec, mode: Literal["reduced", "complete", "raw"] = "reduced") -> tuple[ndarray, ndarray]:
+    """Overload for :func:`qr` returning ``(Q, R)``.
+
+    Args:
+        a: Matrix to factorize.
+        mode: Factorization mode.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(Q, R)`` matrices.
+    """
+
+
+@typing.overload
+def qr(a: ArrayLikeSpec, mode: str) -> tuple[ndarray, ndarray] | ndarray:
+    """General overload for :func:`qr` with dynamic ``mode``.
+
+    Args:
+        a: Matrix to factorize.
+        mode: Factorization mode string.
+
+    Returns:
+        tuple[ndarray, ndarray] | ndarray: ``(Q, R)`` or ``R``.
+    """
+
+
 def qr(a: ArrayLikeSpec, mode: str = "reduced") -> tuple[ndarray, ndarray] | ndarray:
     """Compute the QR factorization of a matrix.
 
@@ -132,10 +175,10 @@ def qr(a: ArrayLikeSpec, mode: str = "reduced") -> tuple[ndarray, ndarray] | nda
     Returns:
         tuple[ndarray, ndarray] | ndarray: Tuple ``(Q, R)`` or matrix ``R`` when ``mode == "r"``.
     """
-    res = _wrap(ops.qr(_to_tensor(a)))
-    if mode == "r" and isinstance(res, tuple) and len(res) == 2:
-        return res[1]
-    return res
+    q_arr, r_arr = _wrap(ops.qr(_to_tensor(a)))
+    if mode == "r":
+        return r_arr
+    return q_arr, r_arr
 
 
 def slogdet(a: ArrayLikeSpec) -> tuple[ndarray, ndarray]:
@@ -163,6 +206,66 @@ def solve(a: ArrayLikeSpec, b: ArrayLikeSpec) -> ndarray:
     return _wrap(ops.solve(_to_tensor(a), _to_tensor(b)))
 
 
+@typing.overload
+def svd(a: ArrayLikeSpec, full_matrices: bool = True, compute_uv: Literal[True] = True, hermitian: bool = False) -> tuple[ndarray, ndarray, ndarray]:
+    """Overload for :func:`svd` when ``compute_uv=True`` returning ``(u, s, vh)``.
+
+    Args:
+        a: Matrix to decompose.
+        full_matrices: Whether ``u`` and ``vh`` have full shapes.
+        compute_uv: Must be ``True``.
+        hermitian: Whether ``a`` is Hermitian.
+
+    Returns:
+        tuple[ndarray, ndarray, ndarray]: ``(u, s, vh)`` factors.
+    """
+
+
+@typing.overload
+def svd(a: ArrayLikeSpec, full_matrices: bool = True, *, compute_uv: Literal[False], hermitian: bool = False) -> ndarray:
+    """Overload for :func:`svd` with keyword ``compute_uv=False`` returning singular values ``s``.
+
+    Args:
+        a: Matrix to decompose.
+        full_matrices: Unused when ``compute_uv=False``.
+        compute_uv: Must be ``False``.
+        hermitian: Whether ``a`` is Hermitian.
+
+    Returns:
+        ndarray: Singular values array ``s``.
+    """
+
+
+@typing.overload
+def svd(a: ArrayLikeSpec, full_matrices: bool, compute_uv: Literal[False], hermitian: bool = False) -> ndarray:
+    """Overload for :func:`svd` with positional ``compute_uv=False`` returning singular values ``s``.
+
+    Args:
+        a: Matrix to decompose.
+        full_matrices: Unused when ``compute_uv=False``.
+        compute_uv: Must be ``False``.
+        hermitian: Whether ``a`` is Hermitian.
+
+    Returns:
+        ndarray: Singular values array ``s``.
+    """
+
+
+@typing.overload
+def svd(a: ArrayLikeSpec, full_matrices: bool = True, compute_uv: bool = True, hermitian: bool = False) -> tuple[ndarray, ndarray, ndarray] | ndarray:
+    """General overload for :func:`svd` with dynamic ``compute_uv``.
+
+    Args:
+        a: Matrix to decompose.
+        full_matrices: Whether ``u`` and ``vh`` have full shapes.
+        compute_uv: Whether to compute ``u`` and ``vh``.
+        hermitian: Whether ``a`` is Hermitian.
+
+    Returns:
+        tuple[ndarray, ndarray, ndarray] | ndarray: ``(u, s, vh)`` or ``s``.
+    """
+
+
 def svd(a: ArrayLikeSpec, full_matrices: bool = True, compute_uv: bool = True, hermitian: bool = False) -> tuple[ndarray, ndarray, ndarray] | ndarray:
     """Compute the Singular Value Decomposition of a matrix.
 
@@ -177,12 +280,12 @@ def svd(a: ArrayLikeSpec, full_matrices: bool = True, compute_uv: bool = True, h
     """
     if not compute_uv:
         return svdvals(a)
-    res = _wrap(ops.svd(_to_tensor(a)))
-    if not full_matrices and isinstance(res, tuple) and len(res) == 3:
-        u, s, vh = res
-        k = s.shape[-1]
+    u, s, vh = _wrap(ops.svd(_to_tensor(a)))
+    if not full_matrices:
+        k_raw = s.shape[-1]
+        k = k_raw if isinstance(k_raw, int) else 1
         return u[..., :k], s, vh[..., :k, :]
-    return res
+    return u, s, vh
 
 
 def cond(x: ArrayLikeSpec, p: ArrayLikeSpec = None) -> ndarray:
@@ -197,10 +300,11 @@ def cond(x: ArrayLikeSpec, p: ArrayLikeSpec = None) -> ndarray:
     """
     from ml_switcheroo_compiler.ops.base import get_op
 
-    return _wrap(get_op("Cond")()(_to_tensor(x), p))
+    p_op = p if p is None or isinstance(p, (int, float, str)) else _to_tensor(p)
+    return _wrap(get_op("Cond")()(_to_tensor(x), p_op))
 
 
-def cross(x1: ArrayLikeSpec, x2: ArrayLikeSpec, axis: ArrayLikeSpec = -1) -> ndarray:
+def cross(x1: ArrayLikeSpec, x2: ArrayLikeSpec, axis: AxisSpec = -1) -> ndarray:
     """Compute the cross product of two (arrays of) 3D vectors.
 
     Args:
@@ -214,7 +318,7 @@ def cross(x1: ArrayLikeSpec, x2: ArrayLikeSpec, axis: ArrayLikeSpec = -1) -> nda
     return _wrap(ops.cross(_to_tensor(x1), _to_tensor(x2)))
 
 
-def diagonal(x: ArrayLikeSpec, offset: ArrayLikeSpec = 0) -> ndarray:
+def diagonal(x: ArrayLikeSpec, offset: int = 0) -> ndarray:
     """Extract specified diagonals from a matrix or stack of matrices.
 
     Args:
@@ -239,7 +343,7 @@ def eig(a: ArrayLikeSpec) -> tuple[ndarray, ndarray]:
     return _wrap(ops.eig(_to_tensor(a)))
 
 
-def lstsq(a: ArrayLikeSpec, b: ArrayLikeSpec, rcond: ArrayLikeSpec = None, numpy_resid: ArrayLikeSpec = False) -> tuple[ndarray, ...]:
+def lstsq(a: ArrayLikeSpec, b: ArrayLikeSpec, rcond: float | None = None, numpy_resid: bool = False) -> ndarray | tuple[ndarray, ...]:
     """Return the least-squares solution to a linear matrix equation.
 
     Args:
@@ -249,12 +353,13 @@ def lstsq(a: ArrayLikeSpec, b: ArrayLikeSpec, rcond: ArrayLikeSpec = None, numpy
         numpy_resid: Whether to compute residuals in NumPy-compatible format.
 
     Returns:
-        tuple[ndarray, ...]: Least-squares solution tuple.
+        ndarray | tuple[ndarray, ...]: Least-squares solution.
     """
+    _ = numpy_resid
     return _wrap(ops.lstsq(_to_tensor(a), _to_tensor(b), rcond=rcond))
 
 
-def matmul(x1: ArrayLikeSpec, x2: ArrayLikeSpec, precision: ArrayLikeSpec = None, preferred_element_type: ArrayLikeSpec = None) -> ndarray:
+def matmul(x1: ArrayLikeSpec, x2: ArrayLikeSpec, precision: PrecisionType = None, preferred_element_type: DTypeSpec = None) -> ndarray:
     """Compute the matrix product of two arrays.
 
     Args:
@@ -272,7 +377,7 @@ def matmul(x1: ArrayLikeSpec, x2: ArrayLikeSpec, precision: ArrayLikeSpec = None
     return res
 
 
-def matrix_norm(x: ArrayLikeSpec, keepdims: ArrayLikeSpec = False, ord: ArrayLikeSpec = "fro") -> ndarray:
+def matrix_norm(x: ArrayLikeSpec, keepdims: bool = False, ord: str | None = "fro") -> ndarray:
     """Compute the matrix norm of a matrix or stack of matrices.
 
     Args:
@@ -286,7 +391,7 @@ def matrix_norm(x: ArrayLikeSpec, keepdims: ArrayLikeSpec = False, ord: ArrayLik
     return _wrap(ops.matrix_norm(_to_tensor(x), keepdims=keepdims))
 
 
-def matrix_rank(M: ArrayLikeSpec, rtol: ArrayLikeSpec = None, tol: ArrayLikeSpec = Deprecated) -> ndarray:
+def matrix_rank(M: ArrayLikeSpec, rtol: float | None = None, tol: float | str | None = Deprecated) -> ndarray:
     """Return matrix rank of array using SVD method.
 
     Args:
@@ -297,7 +402,7 @@ def matrix_rank(M: ArrayLikeSpec, rtol: ArrayLikeSpec = None, tol: ArrayLikeSpec
     Returns:
         ndarray: Rank of ``M``.
     """
-    effective_tol = rtol if rtol is not None else (None if tol == Deprecated else tol)
+    effective_tol: float | None = float(rtol) if rtol is not None else (float(tol) if isinstance(tol, (int, float)) else None)
     return _wrap(ops.matrix_rank(_to_tensor(M), tol=effective_tol))
 
 
@@ -313,7 +418,7 @@ def matrix_transpose(x: ArrayLikeSpec) -> ndarray:
     return _wrap(ops.matrix_transpose(_to_tensor(x)))
 
 
-def multi_dot(arrays: ArrayLikeSpec, precision: ArrayLikeSpec = None) -> ndarray:
+def multi_dot(arrays: Sequence[ArrayLikeSpec], precision: PrecisionType = None) -> ndarray:
     """Compute the dot product of two or more arrays in a single function call.
 
     Args:
@@ -326,7 +431,7 @@ def multi_dot(arrays: ArrayLikeSpec, precision: ArrayLikeSpec = None) -> ndarray
     return _wrap(ops.multi_dot([_to_tensor(arr) for arr in arrays]))
 
 
-def norm(x: ArrayLikeSpec, ord: ArrayLikeSpec = None, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False) -> ndarray:
+def norm(x: ArrayLikeSpec, ord: ArrayLikeSpec = None, axis: AxisSpec = None, keepdims: bool = False) -> ndarray:
     """Compute a matrix or vector norm.
 
     Args:
@@ -338,7 +443,8 @@ def norm(x: ArrayLikeSpec, ord: ArrayLikeSpec = None, axis: ArrayLikeSpec = None
     Returns:
         ndarray: Norm of ``x``.
     """
-    return _wrap(ops.norm(_to_tensor(x), ord, axis, keepdims))
+    ord_op = ord if ord is None or isinstance(ord, (int, float, str)) else _to_tensor(ord)
+    return _wrap(ops.norm(_to_tensor(x), ord_op, axis, keepdims))
 
 
 def outer(x1: ArrayLikeSpec, x2: ArrayLikeSpec) -> ndarray:
@@ -369,9 +475,9 @@ def svdvals(x: ArrayLikeSpec) -> ndarray:
 def tensordot(
     x1: ArrayLikeSpec,
     x2: ArrayLikeSpec,
-    axes: ArrayLikeSpec = 2,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
+    axes: int | tuple[Sequence[int], Sequence[int]] | Sequence[int] | Sequence[Sequence[int]] = 2,
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
 ) -> ndarray:
     """Compute tensor dot product along specified axes.
 
@@ -385,7 +491,16 @@ def tensordot(
     Returns:
         ndarray: Contracted tensor result.
     """
-    res = _wrap(ops.tensordot(_to_tensor(x1), _to_tensor(x2), axes=axes))
+    _ = precision
+    norm_axes: int | tuple[Sequence[int], Sequence[int]]
+    if isinstance(axes, int):
+        norm_axes = axes
+    elif len(axes) == 2 and isinstance(axes[0], Sequence) and isinstance(axes[1], Sequence):
+        norm_axes = ([int(v) for v in axes[0]], [int(v) for v in axes[1]])
+    else:
+        flat_ax = [int(v) for v in axes if isinstance(v, int)]
+        norm_axes = ([flat_ax[0]], [flat_ax[1]]) if len(flat_ax) == 2 else 2
+    res = _wrap(ops.tensordot(_to_tensor(x1), _to_tensor(x2), axes=norm_axes))
     if preferred_element_type is not None:
         return astype(res, preferred_element_type)
     return res
@@ -401,10 +516,11 @@ def tensorinv(a: ArrayLikeSpec, ind: ArrayLikeSpec = 2) -> ndarray:
     Returns:
         ndarray: Tensor inverse of ``a``.
     """
-    return _wrap(ops.tensorinv(_to_tensor(a), ind))
+    ind_op = ind if isinstance(ind, int) else _to_tensor(ind)
+    return _wrap(ops.tensorinv(_to_tensor(a), ind_op))
 
 
-def tensorsolve(a: ArrayLikeSpec, b: ArrayLikeSpec, axes: ArrayLikeSpec = None) -> ndarray:
+def tensorsolve(a: ArrayLikeSpec, b: ArrayLikeSpec, axes: AxisSpec | Sequence[Sequence[int]] = None) -> ndarray:
     """Solve the tensor equation ``a x = b`` for ``x``.
 
     Args:
@@ -418,7 +534,7 @@ def tensorsolve(a: ArrayLikeSpec, b: ArrayLikeSpec, axes: ArrayLikeSpec = None) 
     return _wrap(ops.tensorsolve(_to_tensor(a), _to_tensor(b), axes))
 
 
-def trace(x: ArrayLikeSpec, offset: ArrayLikeSpec = 0, dtype: ArrayLikeSpec = None) -> ndarray:
+def trace(x: ArrayLikeSpec, offset: int = 0, dtype: DTypeSpec = None) -> ndarray:
     """Return the sum along diagonals of the array.
 
     Args:
@@ -438,9 +554,9 @@ def trace(x: ArrayLikeSpec, offset: ArrayLikeSpec = 0, dtype: ArrayLikeSpec = No
 def vecdot(
     x1: ArrayLikeSpec,
     x2: ArrayLikeSpec,
-    axis: ArrayLikeSpec = -1,
-    precision: ArrayLikeSpec = None,
-    preferred_element_type: ArrayLikeSpec = None,
+    axis: AxisSpec = -1,
+    precision: PrecisionType = None,
+    preferred_element_type: DTypeSpec = None,
 ) -> ndarray:
     """Compute the (complex-conjugated) vector dot product of two arrays.
 
@@ -460,7 +576,7 @@ def vecdot(
     return res
 
 
-def vector_norm(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLikeSpec = False, ord: ArrayLikeSpec = 2) -> ndarray:
+def vector_norm(x: ArrayLikeSpec, axis: AxisSpec = None, keepdims: bool = False, ord: ArrayLikeSpec = 2) -> ndarray:
     """Compute the vector norm of a vector or batch of vectors.
 
     Args:
@@ -472,7 +588,8 @@ def vector_norm(x: ArrayLikeSpec, axis: ArrayLikeSpec = None, keepdims: ArrayLik
     Returns:
         ndarray: Vector norm of ``x``.
     """
-    return _wrap(ops.vector_norm(_to_tensor(x), ord=ord, axis=axis, keepdims=keepdims))
+    ord_op = ord if ord is None or isinstance(ord, (int, float, str)) else _to_tensor(ord)
+    return _wrap(ops.vector_norm(_to_tensor(x), ord=ord_op, axis=axis, keepdims=keepdims))
 
 
 __all__ = [

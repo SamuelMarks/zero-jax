@@ -1,17 +1,15 @@
 """Frontend API routing for zero-jax.interpreters.traceback_util.util.xc."""
 
-from __future__ import annotations
-
 import ml_switcheroo_compiler
 
 import zero_jax._compiler_proxy_ops as _ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree
 
 
 class ArrayImpl:
     """Frontend class for ``ArrayImpl``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -23,7 +21,7 @@ class ArrayImpl:
 class Client:
     """Frontend class for ``Client``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -35,7 +33,7 @@ class Client:
 class CompileOptions:
     """Frontend class for ``CompileOptions``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -47,7 +45,7 @@ class CompileOptions:
 class CustomCallHandler:
     """Frontend class for ``CustomCallHandler``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -59,7 +57,7 @@ class CustomCallHandler:
 class CustomCallTargetTraits:
     """Frontend class for ``CustomCallTargetTraits``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -71,7 +69,7 @@ class CustomCallTargetTraits:
 class DeviceAssignment:
     """Frontend class for ``DeviceAssignment``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -83,7 +81,7 @@ class DeviceAssignment:
 class DeviceList:
     """Frontend class for ``DeviceList``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -95,7 +93,7 @@ class DeviceList:
 class DeviceTopology:
     """Frontend class for ``DeviceTopology``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -107,7 +105,7 @@ class DeviceTopology:
 class DotDimensionNumbers:
     """Frontend class for ``DotDimensionNumbers``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -119,7 +117,7 @@ class DotDimensionNumbers:
 class FftType:
     """Frontend class for ``FftType``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -131,7 +129,7 @@ class FftType:
 class Frame:
     """Frontend class for ``Frame``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -143,7 +141,7 @@ class Frame:
 class GSPMDSharding:
     """Frontend class for ``GSPMDSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -155,7 +153,7 @@ class GSPMDSharding:
 class GatherDimensionNumbers:
     """Frontend class for ``GatherDimensionNumbers``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -167,7 +165,7 @@ class GatherDimensionNumbers:
 class HloSharding:
     """Frontend class for ``HloSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -179,7 +177,7 @@ class HloSharding:
 class HostBufferSemantics:
     """Frontend class for ``HostBufferSemantics``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -191,7 +189,7 @@ class HostBufferSemantics:
 class Layout:
     """Frontend class for ``Layout``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -203,7 +201,7 @@ class Layout:
 class LoadedExecutable:
     """Frontend class for ``LoadedExecutable``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -215,7 +213,7 @@ class LoadedExecutable:
 class Mapping:
     """Frontend class for ``Mapping``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -227,7 +225,7 @@ class Mapping:
 class Memory:
     """Frontend class for ``Memory``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -239,7 +237,7 @@ class Memory:
 class NamedSharding:
     """Frontend class for ``NamedSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -251,7 +249,7 @@ class NamedSharding:
 class OpMetadata:
     """Frontend class for ``OpMetadata``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -263,7 +261,7 @@ class OpMetadata:
 class OpSharding:
     """Frontend class for ``OpSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -275,7 +273,7 @@ class OpSharding:
 class PaddingConfig:
     """Frontend class for ``PaddingConfig``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -287,7 +285,7 @@ class PaddingConfig:
 class PaddingConfigDimension:
     """Frontend class for ``PaddingConfigDimension``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -299,7 +297,7 @@ class PaddingConfigDimension:
 class PaddingType:
     """Frontend class for ``PaddingType``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -311,7 +309,7 @@ class PaddingType:
 class PjRtLayout:
     """Frontend class for ``PjRtLayout``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -323,7 +321,7 @@ class PjRtLayout:
 class PmapSharding:
     """Frontend class for ``PmapSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -335,7 +333,7 @@ class PmapSharding:
 class PrecisionConfig:
     """Frontend class for ``PrecisionConfig``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -347,7 +345,7 @@ class PrecisionConfig:
 class PrimitiveType:
     """Frontend class for ``PrimitiveType``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -359,7 +357,7 @@ class PrimitiveType:
 class ProgramShape:
     """Frontend class for ``ProgramShape``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -371,7 +369,7 @@ class ProgramShape:
 class Protocol:
     """Frontend class for ``Protocol``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -383,7 +381,7 @@ class Protocol:
 class ReplicaGroup:
     """Frontend class for ``ReplicaGroup``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -395,7 +393,7 @@ class ReplicaGroup:
 class Shape:
     """Frontend class for ``Shape``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -407,7 +405,7 @@ class Shape:
 class ShapeIndex:
     """Frontend class for ``ShapeIndex``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -419,7 +417,7 @@ class ShapeIndex:
 class Sharding:
     """Frontend class for ``Sharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -431,7 +429,7 @@ class Sharding:
 class SingleDeviceSharding:
     """Frontend class for ``SingleDeviceSharding``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -443,7 +441,7 @@ class SingleDeviceSharding:
 class Traceback:
     """Frontend class for ``Traceback``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -455,7 +453,7 @@ class Traceback:
 class XlaBuilder:
     """Frontend class for ``XlaBuilder``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -467,7 +465,7 @@ class XlaBuilder:
 class XlaComputation:
     """Frontend class for ``XlaComputation``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -479,7 +477,7 @@ class XlaComputation:
 class XlaOp:
     """Frontend class for ``XlaOp``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -491,7 +489,7 @@ class XlaOp:
 class XlaRuntimeError:
     """Frontend class for ``XlaRuntimeError``."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Execute ``__init__``.
 
         Args:
@@ -500,7 +498,7 @@ class XlaRuntimeError:
         """
 
 
-def atexit(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def atexit(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``atexit``.
 
     Args:
@@ -512,7 +510,7 @@ def atexit(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def batched_device_put(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def batched_device_put(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``batched_device_put``.
 
     Args:
@@ -524,7 +522,7 @@ def batched_device_put(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     """
 
 
-def bfloat16(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def bfloat16(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``bfloat16``.
 
     Args:
@@ -536,7 +534,7 @@ def bfloat16(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def contextlib(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def contextlib(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``contextlib``.
 
     Args:
@@ -548,7 +546,7 @@ def contextlib(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def custom_call_targets(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def custom_call_targets(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``custom_call_targets``.
 
     Args:
@@ -560,7 +558,7 @@ def custom_call_targets(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     """
 
 
-def dtype_to_etype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dtype_to_etype(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``dtype_to_etype``.
 
     Args:
@@ -572,7 +570,7 @@ def dtype_to_etype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     """
 
 
-def enum(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def enum(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``enum``.
 
     Args:
@@ -584,7 +582,7 @@ def enum(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def float8_e4m3b11fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def float8_e4m3b11fnuz(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``float8_e4m3b11fnuz``.
 
     Args:
@@ -596,7 +594,7 @@ def float8_e4m3b11fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     """
 
 
-def float8_e4m3fn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def float8_e4m3fn(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``float8_e4m3fn``.
 
     Args:
@@ -608,7 +606,7 @@ def float8_e4m3fn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     """
 
 
-def float8_e4m3fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def float8_e4m3fnuz(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``float8_e4m3fnuz``.
 
     Args:
@@ -620,7 +618,7 @@ def float8_e4m3fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     """
 
 
-def float8_e5m2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def float8_e5m2(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``float8_e5m2``.
 
     Args:
@@ -632,7 +630,7 @@ def float8_e5m2(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def float8_e5m2fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def float8_e5m2fnuz(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``float8_e5m2fnuz``.
 
     Args:
@@ -644,7 +642,7 @@ def float8_e5m2fnuz(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     """
 
 
-def gzip(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def gzip(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``gzip``.
 
     Args:
@@ -656,7 +654,7 @@ def gzip(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def heap_profile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def heap_profile(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``heap_profile``.
 
     Args:
@@ -668,7 +666,7 @@ def heap_profile(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     """
 
 
-def inspect(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def inspect(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``inspect``.
 
     Args:
@@ -680,7 +678,7 @@ def inspect(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def logger(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def logger(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``logger``.
 
     Args:
@@ -692,7 +690,7 @@ def logger(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def logging(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def logging(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``logging``.
 
     Args:
@@ -704,7 +702,7 @@ def logging(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def make_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_c_api_client(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_c_api_client``.
 
     Args:
@@ -716,7 +714,7 @@ def make_c_api_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     """
 
 
-def make_cpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_cpu_client(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_cpu_client``.
 
     Args:
@@ -728,7 +726,7 @@ def make_cpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     """
 
 
-def make_gpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_gpu_client(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_gpu_client``.
 
     Args:
@@ -740,7 +738,7 @@ def make_gpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     """
 
 
-def make_padding_config(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_padding_config(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_padding_config``.
 
     Args:
@@ -752,7 +750,7 @@ def make_padding_config(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     """
 
 
-def make_replica_groups(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_replica_groups(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_replica_groups``.
 
     Args:
@@ -764,7 +762,7 @@ def make_replica_groups(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     """
 
 
-def make_tpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def make_tpu_client(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``make_tpu_client``.
 
     Args:
@@ -776,7 +774,7 @@ def make_tpu_client(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     """
 
 
-def ml_dtypes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ml_dtypes(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``ml_dtypes``.
 
     Args:
@@ -788,7 +786,7 @@ def ml_dtypes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def mlir_api_version(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def mlir_api_version(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``mlir_api_version``.
 
     Args:
@@ -800,7 +798,7 @@ def mlir_api_version(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     """
 
 
-def os(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def os(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``os``.
 
     Args:
@@ -812,7 +810,7 @@ def os(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def pjrt_plugin_loaded(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pjrt_plugin_loaded(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``pjrt_plugin_loaded``.
 
     Args:
@@ -824,7 +822,7 @@ def pjrt_plugin_loaded(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     """
 
 
-def shape_from_pyval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def shape_from_pyval(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``shape_from_pyval``.
 
     Args:
@@ -836,7 +834,7 @@ def shape_from_pyval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     """
 
 
-def threading(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def threading(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``threading``.
 
     Args:
@@ -848,7 +846,7 @@ def threading(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def tracebacks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def tracebacks(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``tracebacks``.
 
     Args:
@@ -860,7 +858,7 @@ def tracebacks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     """
 
 
-def weakref_lru_cache(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def weakref_lru_cache(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``weakref_lru_cache``.
 
     Args:
@@ -872,7 +870,7 @@ def weakref_lru_cache(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     """
 
 
-def xla_platform_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def xla_platform_names(*args: PyTree, **kwargs: PyTree) -> None:
     """Execute ``xla_platform_names``.
 
     Args:
@@ -887,7 +885,7 @@ def xla_platform_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
 class ConvolutionDimensionNumbers:
     """Stub class for ConvolutionDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize ConvolutionDimensionNumbers.
 
         Args:
@@ -901,7 +899,7 @@ class ConvolutionDimensionNumbers:
 class CurrentSourceInfoMetadata:
     """Stub class for CurrentSourceInfoMetadata."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize CurrentSourceInfoMetadata.
 
         Args:
@@ -915,7 +913,7 @@ class CurrentSourceInfoMetadata:
 class DTYPE_TO_XLA_ELEMENT_TYPE:
     """Stub class for DTYPE_TO_XLA_ELEMENT_TYPE."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize DTYPE_TO_XLA_ELEMENT_TYPE.
 
         Args:
@@ -929,7 +927,7 @@ class DTYPE_TO_XLA_ELEMENT_TYPE:
 class Device:
     """Stub class for Device."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize Device.
 
         Args:
@@ -943,7 +941,7 @@ class Device:
 class LoadedExecutable_execute:
     """Stub class for LoadedExecutable_execute."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize LoadedExecutable_execute.
 
         Args:
@@ -957,7 +955,7 @@ class LoadedExecutable_execute:
 class LoadedExecutable_execute_with_token:
     """Stub class for LoadedExecutable_execute_with_token."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize LoadedExecutable_execute_with_token.
 
         Args:
@@ -971,7 +969,7 @@ class LoadedExecutable_execute_with_token:
 class ScatterDimensionNumbers:
     """Stub class for ScatterDimensionNumbers."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize ScatterDimensionNumbers.
 
         Args:
@@ -985,7 +983,7 @@ class ScatterDimensionNumbers:
 class XLA_ELEMENT_TYPE_TO_DTYPE:
     """Stub class for XLA_ELEMENT_TYPE_TO_DTYPE."""
 
-    def __init__(self, *args: ConfigValue, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, **kwargs: PyTree) -> None:
         """Initialize XLA_ELEMENT_TYPE_TO_DTYPE.
 
         Args:
@@ -996,20 +994,21 @@ class XLA_ELEMENT_TYPE_TO_DTYPE:
         self.kwargs = kwargs
 
 
-def annotations(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
-    """Route annotations to the compiler proxy operation.
+def annotations(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
+    """Return the canonical ``__future__.annotations`` stub value.
 
     Args:
         *args: Positional arguments.
         **kwargs: Keyword arguments.
 
     Returns:
-        ConfigValue: Result of the compiler operation.
+        ConfigValue: ``None`` stub return value.
     """
-    return _ops.annotations(*args, **kwargs)
+    _ = (args, kwargs)
+    return None
 
 
-def array_result_handler(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def array_result_handler(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for array_result_handler.
 
     Args:
@@ -1022,7 +1021,7 @@ def array_result_handler(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigVal
     return None
 
 
-def batched_block_until_ready(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def batched_block_until_ready(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for batched_block_until_ready.
 
     Args:
@@ -1035,7 +1034,7 @@ def batched_block_until_ready(*args: ConfigValue, **kwargs: ConfigValue) -> Conf
     return None
 
 
-def batched_copy_array_to_devices_with_sharding(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def batched_copy_array_to_devices_with_sharding(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for batched_copy_array_to_devices_with_sharding.
 
     Args:
@@ -1048,7 +1047,7 @@ def batched_copy_array_to_devices_with_sharding(*args: ConfigValue, **kwargs: Co
     return None
 
 
-def check_and_canonicalize_memory_kind(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def check_and_canonicalize_memory_kind(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for check_and_canonicalize_memory_kind.
 
     Args:
@@ -1061,7 +1060,7 @@ def check_and_canonicalize_memory_kind(*args: ConfigValue, **kwargs: ConfigValue
     return None
 
 
-def encode_inspect_sharding_callback(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def encode_inspect_sharding_callback(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for encode_inspect_sharding_callback.
 
     Args:
@@ -1074,7 +1073,7 @@ def encode_inspect_sharding_callback(*args: ConfigValue, **kwargs: ConfigValue) 
     return None
 
 
-def execute_with_python_values(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def execute_with_python_values(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route execute_with_python_values to the compiler proxy operation.
 
     Args:
@@ -1087,7 +1086,7 @@ def execute_with_python_values(*args: ConfigValue, **kwargs: ConfigValue) -> Con
     return _ops.execute_with_python_values(*args, **kwargs)
 
 
-def execute_with_python_values_replicated(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def execute_with_python_values_replicated(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route execute_with_python_values_replicated to the compiler proxy operation.
 
     Args:
@@ -1100,7 +1099,7 @@ def execute_with_python_values_replicated(*args: ConfigValue, **kwargs: ConfigVa
     return _ops.execute_with_python_values_replicated(*args, **kwargs)
 
 
-def generate_pjrt_gpu_plugin_options(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def generate_pjrt_gpu_plugin_options(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route generate_pjrt_gpu_plugin_options to the compiler proxy operation.
 
     Args:
@@ -1113,7 +1112,7 @@ def generate_pjrt_gpu_plugin_options(*args: ConfigValue, **kwargs: ConfigValue) 
     return _ops.generate_pjrt_gpu_plugin_options(*args, **kwargs)
 
 
-def get_topology_for_devices(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def get_topology_for_devices(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for get_topology_for_devices.
 
     Args:
@@ -1126,7 +1125,7 @@ def get_topology_for_devices(*args: ConfigValue, **kwargs: ConfigValue) -> Confi
     return None
 
 
-def initialize_pjrt_plugin(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def initialize_pjrt_plugin(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route initialize_pjrt_plugin to the compiler proxy operation.
 
     Args:
@@ -1139,7 +1138,7 @@ def initialize_pjrt_plugin(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigV
     return _ops.initialize_pjrt_plugin(*args, **kwargs)
 
 
-def load_pjrt_plugin_dynamically(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def load_pjrt_plugin_dynamically(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route load_pjrt_plugin_dynamically to the compiler proxy operation.
 
     Args:
@@ -1152,7 +1151,7 @@ def load_pjrt_plugin_dynamically(*args: ConfigValue, **kwargs: ConfigValue) -> C
     return _ops.load_pjrt_plugin_dynamically(*args, **kwargs)
 
 
-def load_pjrt_plugin_with_c_api(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def load_pjrt_plugin_with_c_api(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route load_pjrt_plugin_with_c_api to the compiler proxy operation.
 
     Args:
@@ -1165,7 +1164,7 @@ def load_pjrt_plugin_with_c_api(*args: ConfigValue, **kwargs: ConfigValue) -> Co
     return _ops.load_pjrt_plugin_with_c_api(*args, **kwargs)
 
 
-def make_c_api_device_topology(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def make_c_api_device_topology(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route make_c_api_device_topology to the compiler proxy operation.
 
     Args:
@@ -1178,7 +1177,7 @@ def make_c_api_device_topology(*args: ConfigValue, **kwargs: ConfigValue) -> Con
     return _ops.make_c_api_device_topology(*args, **kwargs)
 
 
-def make_convolution_dimension_numbers(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def make_convolution_dimension_numbers(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route make_convolution_dimension_numbers to the compiler proxy operation.
 
     Args:
@@ -1191,7 +1190,7 @@ def make_convolution_dimension_numbers(*args: ConfigValue, **kwargs: ConfigValue
     return _ops.make_convolution_dimension_numbers(*args, **kwargs)
 
 
-def make_dot_dimension_numbers(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def make_dot_dimension_numbers(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route make_dot_dimension_numbers to the compiler proxy operation.
 
     Args:
@@ -1204,7 +1203,7 @@ def make_dot_dimension_numbers(*args: ConfigValue, **kwargs: ConfigValue) -> Con
     return _ops.make_dot_dimension_numbers(*args, **kwargs)
 
 
-def make_tfrt_tpu_c_api_client(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def make_tfrt_tpu_c_api_client(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route make_tfrt_tpu_c_api_client to the compiler proxy operation.
 
     Args:
@@ -1217,7 +1216,7 @@ def make_tfrt_tpu_c_api_client(*args: ConfigValue, **kwargs: ConfigValue) -> Con
     return _ops.make_tfrt_tpu_c_api_client(*args, **kwargs)
 
 
-def make_tfrt_tpu_c_api_device_topology(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def make_tfrt_tpu_c_api_device_topology(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route make_tfrt_tpu_c_api_device_topology to the compiler proxy operation.
 
     Args:
@@ -1230,7 +1229,7 @@ def make_tfrt_tpu_c_api_device_topology(*args: ConfigValue, **kwargs: ConfigValu
     return _ops.make_tfrt_tpu_c_api_device_topology(*args, **kwargs)
 
 
-def pjrt_plugin_initialized(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def pjrt_plugin_initialized(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route pjrt_plugin_initialized to the compiler proxy operation.
 
     Args:
@@ -1243,7 +1242,7 @@ def pjrt_plugin_initialized(*args: ConfigValue, **kwargs: ConfigValue) -> Config
     return _ops.pjrt_plugin_initialized(*args, **kwargs)
 
 
-def register_custom_call_handler(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def register_custom_call_handler(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route register_custom_call_handler to the compiler proxy operation.
 
     Args:
@@ -1256,7 +1255,7 @@ def register_custom_call_handler(*args: ConfigValue, **kwargs: ConfigValue) -> C
     return _ops.register_custom_call_handler(*args, **kwargs)
 
 
-def register_custom_call_partitioner(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def register_custom_call_partitioner(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Stub function for register_custom_call_partitioner.
 
     Args:
@@ -1269,7 +1268,7 @@ def register_custom_call_partitioner(*args: ConfigValue, **kwargs: ConfigValue) 
     return None
 
 
-def register_custom_call_target(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def register_custom_call_target(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route register_custom_call_target to the compiler proxy operation.
 
     Args:
@@ -1282,7 +1281,7 @@ def register_custom_call_target(*args: ConfigValue, **kwargs: ConfigValue) -> Co
     return _ops.register_custom_call_target(*args, **kwargs)
 
 
-def window_padding_type_to_pad_values(*args: ConfigValue, **kwargs: ConfigValue) -> ConfigValue:
+def window_padding_type_to_pad_values(*args: PyTree, **kwargs: PyTree) -> ConfigValue:
     """Route window_padding_type_to_pad_values to the compiler proxy operation.
 
     Args:

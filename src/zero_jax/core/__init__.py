@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable as Iterable
+from collections.abc import Sequence as Sequence
+from dataclasses import dataclass as dataclass
+from dataclasses import field as field
 
 import zero_jax._compiler_proxy_ops as _ops
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree, TensorOrScalar
 
 
 @dataclass
 class AbstractToken:
     """Represents a token type in the abstract interpretation."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -34,7 +36,7 @@ class AbstractToken:
 class AbstractValue:
     """Base class for all abstract values in JAX."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -51,7 +53,7 @@ class AbstractValue:
         self.kwargs = kwargs
 
 
-def Atom(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def Atom(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Returns an atom variable.
 
     Args:
@@ -64,7 +66,7 @@ def Atom(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.Atom(*args, **kwargs)
 
 
-def AxisSize(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def AxisSize(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Represents the size of a mapped axis.
 
     Args:
@@ -102,7 +104,7 @@ class ConcreteArray:
 class ConcretizationTypeError(Exception):
     """This error occurs when a JAX Tracer object is used in a context where a concrete value is needed."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -131,7 +133,7 @@ class DShapedArray:
 class DropVar:
     """Represents a dropped variable that is not used."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -179,7 +181,7 @@ class InDBIdx:
 class InconclusiveDimensionOperation(Exception):
     """Raised when we cannot conclusively compute with symbolic dimensions."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -230,7 +232,7 @@ class JaxprEqn:
 class JaxprPpContext:
     """Context for Jaxpr pretty printing."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -261,7 +263,7 @@ class JaxprPpSettings:
 class JaxprTypeError(Exception):
     """Error raised when a Jaxpr is ill-typed."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:
@@ -381,7 +383,7 @@ class UnshapedArray:
     dtype: ArrayLikeSpec = None
 
 
-def abstract_token(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def abstract_token(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for abstract_token.
 
     Args:
@@ -391,10 +393,10 @@ def abstract_token(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def apply_todos(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def apply_todos(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Apply todos in the trace state.
 
     Args:
@@ -407,7 +409,7 @@ def apply_todos(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.apply_todos(*args, **kwargs)
 
 
-def as_named_shape(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def as_named_shape(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Convert a sequence to a NamedShape.
 
     Args:
@@ -420,7 +422,7 @@ def as_named_shape(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.as_named_shape(*args, **kwargs)
 
 
-def aval_mapping_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def aval_mapping_handlers(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for aval_mapping_handlers.
 
     Args:
@@ -430,10 +432,10 @@ def aval_mapping_handlers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def axis_frame(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def axis_frame(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Axis frame for tracing context.
 
     Args:
@@ -446,7 +448,7 @@ def axis_frame(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.axis_frame(*args, **kwargs)
 
 
-def call(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Call primitive.
 
     Args:
@@ -459,7 +461,7 @@ def call(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.call(*args, **kwargs)
 
 
-def call_bind_with_continuation(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_bind_with_continuation(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Call bind with continuation for primitives.
 
     Args:
@@ -472,7 +474,7 @@ def call_bind_with_continuation(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -
     return _ops.call_bind_with_continuation(*args, **kwargs)
 
 
-def call_impl(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_impl(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Implementation for call primitive.
 
     Args:
@@ -485,7 +487,7 @@ def call_impl(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.call_impl(*args, **kwargs)
 
 
-def call_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def call_p(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for call_p.
 
     Args:
@@ -495,10 +497,10 @@ def call_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def check_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def check_eqn(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check equation in a Jaxpr for validity.
 
     Args:
@@ -511,7 +513,7 @@ def check_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.check_eqn(*args, **kwargs)
 
 
-def check_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def check_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Checks well-formedness of a jaxpr.
 
     Args:
@@ -524,7 +526,7 @@ def check_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.check_jaxpr(*args, **kwargs)
 
 
-def check_type(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def check_type(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check the type of a variable.
 
     Args:
@@ -537,7 +539,7 @@ def check_type(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.check_type(*args, **kwargs)
 
 
-def check_valid_jaxtype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def check_valid_jaxtype(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check if a given type is a valid JAX type.
 
     Args:
@@ -550,7 +552,7 @@ def check_valid_jaxtype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return _ops.check_valid_jaxtype(*args, **kwargs)
 
 
-def closed_call_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def closed_call_p(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for call_p.
 
     Args:
@@ -560,10 +562,10 @@ def closed_call_p(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def concrete_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def concrete_aval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the concrete abstract value of an array.
 
     Args:
@@ -576,7 +578,7 @@ def concrete_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.concrete_aval(*args, **kwargs)
 
 
-def concrete_or_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def concrete_or_error(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Like force(val), but gives the context in the error message.
 
     Args:
@@ -589,7 +591,7 @@ def concrete_or_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.concrete_or_error(*args, **kwargs)
 
 
-def concretization_function_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def concretization_function_error(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Raise a concretization error with a detailed message.
 
     Args:
@@ -602,7 +604,7 @@ def concretization_function_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     return _ops.concretization_function_error(*args, **kwargs)
 
 
-def cur_sublevel(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def cur_sublevel(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the current sublevel in the trace stack.
 
     Args:
@@ -615,7 +617,7 @@ def cur_sublevel(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.cur_sublevel(*args, **kwargs)
 
 
-def custom_typechecks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def custom_typechecks(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for custom_typechecks.
 
     Args:
@@ -625,10 +627,10 @@ def custom_typechecks(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def dedup_referents(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def dedup_referents(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Deduplicate object referents in a trace.
 
     Args:
@@ -641,7 +643,7 @@ def dedup_referents(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.dedup_referents(*args, **kwargs)
 
 
-def do_subst_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def do_subst_axis_names_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute axis names in a Jaxpr.
 
     Args:
@@ -654,7 +656,7 @@ def do_subst_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return _ops.do_subst_axis_names_jaxpr(*args, **kwargs)
 
 
-def ensure_compile_time_eval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def ensure_compile_time_eval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Context manager to ensure evaluation at trace/compile time (or error).
 
     Args:
@@ -667,7 +669,7 @@ def ensure_compile_time_eval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> A
     return _ops.ensure_compile_time_eval(*args, **kwargs)
 
 
-def escaped_tracer_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def escaped_tracer_error(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Error indicating a Tracer has escaped its dynamic scope.
 
     Args:
@@ -680,7 +682,7 @@ def escaped_tracer_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.escaped_tracer_error(*args, **kwargs)
 
 
-def eval_context(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def eval_context(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Context manager to ensure evaluation at trace/compile time (or error).
 
     Args:
@@ -693,7 +695,7 @@ def eval_context(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.eval_context(*args, **kwargs)
 
 
-def eval_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def eval_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Evaluate a Jaxpr.
 
     Args:
@@ -706,7 +708,7 @@ def eval_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.eval_jaxpr(*args, **kwargs)
 
 
-def extend_axis_env(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def extend_axis_env(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Extend the current axis environment context.
 
     Args:
@@ -719,7 +721,7 @@ def extend_axis_env(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.extend_axis_env(*args, **kwargs)
 
 
-def extend_axis_env_nd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def extend_axis_env_nd(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Extend the current ND axis environment context.
 
     Args:
@@ -732,7 +734,7 @@ def extend_axis_env_nd(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.extend_axis_env_nd(*args, **kwargs)
 
 
-def find_top_trace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def find_top_trace(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Find the top-level trace in the current context.
 
     Args:
@@ -745,7 +747,7 @@ def find_top_trace(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.find_top_trace(*args, **kwargs)
 
 
-def full_lower(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def full_lower(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Perform a full lowering of a JAX computation.
 
     Args:
@@ -758,7 +760,7 @@ def full_lower(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.full_lower(*args, **kwargs)
 
 
-def gensym(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def gensym(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Produce distinct variables, printed with the optional suffix.
 
     Args:
@@ -771,7 +773,7 @@ def gensym(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.gensym(*args, **kwargs)
 
 
-def get_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def get_aval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the abstract value of an object.
 
     Args:
@@ -784,7 +786,7 @@ def get_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.get_aval(*args, **kwargs)
 
 
-def get_referent(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def get_referent(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the referent of a Tracer object.
 
     Args:
@@ -797,7 +799,7 @@ def get_referent(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.get_referent(*args, **kwargs)
 
 
-def is_constant_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def is_constant_dim(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check if a dimension is constant.
 
     Args:
@@ -810,7 +812,7 @@ def is_constant_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.is_constant_dim(*args, **kwargs)
 
 
-def is_constant_shape(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def is_constant_shape(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check if all dimensions of a shape are constant.
 
     Args:
@@ -823,7 +825,7 @@ def is_constant_shape(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.is_constant_shape(*args, **kwargs)
 
 
-def jaxpr_as_fun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jaxpr_as_fun(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Convert a Jaxpr to a callable function.
 
     Args:
@@ -836,7 +838,7 @@ def jaxpr_as_fun(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.jaxpr_as_fun(*args, **kwargs)
 
 
-def jaxpr_uses_outfeed(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jaxpr_uses_outfeed(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Finds if there are outfeed primitives anywhere inside a Jaxpr.
 
     Args:
@@ -849,7 +851,7 @@ def jaxpr_uses_outfeed(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     return _ops.jaxpr_uses_outfeed(*args, **kwargs)
 
 
-def jaxprs_in_params(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def jaxprs_in_params(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Extract all Jaxprs found inside primitive parameters.
 
     Args:
@@ -862,7 +864,7 @@ def jaxprs_in_params(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.jaxprs_in_params(*args, **kwargs)
 
 
-def join_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def join_effects(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Join multiple side-effects sets.
 
     Args:
@@ -875,7 +877,7 @@ def join_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.join_effects(*args, **kwargs)
 
 
-def join_named_shapes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def join_named_shapes(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Join multiple NamedShapes.
 
     Args:
@@ -888,7 +890,7 @@ def join_named_shapes(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.join_named_shapes(*args, **kwargs)
 
 
-def lattice_join(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def lattice_join(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Lattice join two abstract values.
 
     Args:
@@ -901,7 +903,7 @@ def lattice_join(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.lattice_join(*args, **kwargs)
 
 
-def leaked_tracer_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def leaked_tracer_error(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Error indicating a Tracer has leaked out of its transform scope.
 
     Args:
@@ -914,7 +916,7 @@ def leaked_tracer_error(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayL
     return _ops.leaked_tracer_error(*args, **kwargs)
 
 
-def literalable_types(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def literalable_types(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for literalable_types.
 
     Args:
@@ -924,10 +926,10 @@ def literalable_types(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def map_bind(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def map_bind(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Bind a MapPrimitive to arguments.
 
     Args:
@@ -940,7 +942,7 @@ def map_bind(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.map_bind(*args, **kwargs)
 
 
-def map_bind_with_continuation(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def map_bind_with_continuation(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Bind a MapPrimitive with a continuation.
 
     Args:
@@ -953,7 +955,7 @@ def map_bind_with_continuation(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) ->
     return _ops.map_bind_with_continuation(*args, **kwargs)
 
 
-def mapped_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def mapped_aval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the abstract value mapped across an axis.
 
     Args:
@@ -966,7 +968,7 @@ def mapped_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.mapped_aval(*args, **kwargs)
 
 
-def max_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def max_dim(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Like max(d1, d2) but for both constant and symbolic dimensions.
 
     Args:
@@ -979,7 +981,7 @@ def max_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.max_dim(*args, **kwargs)
 
 
-def maybe_find_leaked_tracers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def maybe_find_leaked_tracers(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Find the leaked tracers holding a reference to the MainTrace or SubLevel.
 
     Args:
@@ -992,7 +994,7 @@ def maybe_find_leaked_tracers(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return _ops.maybe_find_leaked_tracers(*args, **kwargs)
 
 
-def min_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def min_dim(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Like min(d1, d2) but for both constant and symbolic dimensions.
 
     Args:
@@ -1005,7 +1007,7 @@ def min_dim(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.min_dim(*args, **kwargs)
 
 
-def new_base_main(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def new_base_main(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Create a new base MainTrace.
 
     Args:
@@ -1018,7 +1020,7 @@ def new_base_main(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.new_base_main(*args, **kwargs)
 
 
-def new_jaxpr_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def new_jaxpr_eqn(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Create a new Jaxpr equation.
 
     Args:
@@ -1031,7 +1033,7 @@ def new_jaxpr_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.new_jaxpr_eqn(*args, **kwargs)
 
 
-def new_main(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def new_main(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Create a new MainTrace context.
 
     Args:
@@ -1044,7 +1046,7 @@ def new_main(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.new_main(*args, **kwargs)
 
 
-def new_sublevel(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def new_sublevel(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Create a new Sublevel for tracing.
 
     Args:
@@ -1057,7 +1059,7 @@ def new_sublevel(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     return _ops.new_sublevel(*args, **kwargs)
 
 
-def no_axis_name(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def no_axis_name(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for no_axis_name.
 
     Args:
@@ -1067,10 +1069,10 @@ def no_axis_name(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def no_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def no_effects(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for no_effects.
 
     Args:
@@ -1080,10 +1082,10 @@ def no_effects(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def outfeed_primitives(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def outfeed_primitives(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for outfeed_primitives.
 
     Args:
@@ -1093,10 +1095,10 @@ def outfeed_primitives(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def primal_dtype_to_tangent_dtype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def primal_dtype_to_tangent_dtype(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Convert a primal dtype to its corresponding tangent dtype.
 
     Args:
@@ -1109,7 +1111,7 @@ def primal_dtype_to_tangent_dtype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec)
     return _ops.primal_dtype_to_tangent_dtype(*args, **kwargs)
 
 
-def primitive_uses_outfeed(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def primitive_uses_outfeed(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Determine if a primitive uses the outfeed.
 
     Args:
@@ -1122,7 +1124,7 @@ def primitive_uses_outfeed(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return _ops.primitive_uses_outfeed(*args, **kwargs)
 
 
-def process_env_traces_call(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def process_env_traces_call(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -1135,7 +1137,7 @@ def process_env_traces_call(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Ar
     return _ops.process_env_traces_call(*args, **kwargs)
 
 
-def process_env_traces_map(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def process_env_traces_map(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """partial(func, *args, **keywords) - new function with partial application.
 
     Args:
@@ -1148,7 +1150,7 @@ def process_env_traces_map(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return _ops.process_env_traces_map(*args, **kwargs)
 
 
-def pytype_aval_mappings(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def pytype_aval_mappings(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for pytype_aval_mappings.
 
     Args:
@@ -1158,10 +1160,10 @@ def pytype_aval_mappings(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def raise_as_much_as_possible(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def raise_as_much_as_possible(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Raise as many shape exceptions as possible for missing dimensions.
 
     Args:
@@ -1174,7 +1176,7 @@ def raise_as_much_as_possible(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> 
     return _ops.raise_as_much_as_possible(*args, **kwargs)
 
 
-def raise_to_shaped(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def raise_to_shaped(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Raise an abstract value to a ShapedArray.
 
     Args:
@@ -1187,7 +1189,7 @@ def raise_to_shaped(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.raise_to_shaped(*args, **kwargs)
 
 
-def raise_to_shaped_mappings(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def raise_to_shaped_mappings(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for raise_to_shaped_mappings.
 
     Args:
@@ -1197,10 +1199,10 @@ def raise_to_shaped_mappings(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> A
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def reset_trace_state(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def reset_trace_state(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Resets the global trace state and returns True if it was already clean.
 
     Args:
@@ -1213,7 +1215,7 @@ def reset_trace_state(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.reset_trace_state(*args, **kwargs)
 
 
-def stash_axis_env(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def stash_axis_env(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Promise that a function or with-suite does not depend implicitly on axis env.
 
     Args:
@@ -1226,7 +1228,7 @@ def stash_axis_env(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSp
     return _ops.stash_axis_env(*args, **kwargs)
 
 
-def str_eqn_compact(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def str_eqn_compact(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Compact equation to string conversion used in HLO metadata.
 
     Args:
@@ -1239,7 +1241,7 @@ def str_eqn_compact(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.str_eqn_compact(*args, **kwargs)
 
 
-def subjaxprs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def subjaxprs(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Generator for all subjaxprs found in the params of jaxpr.eqns.
 
     Args:
@@ -1252,7 +1254,7 @@ def subjaxprs(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.subjaxprs(*args, **kwargs)
 
 
-def subst_axis_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def subst_axis_names(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute axis names in a computation context.
 
     Args:
@@ -1265,7 +1267,7 @@ def subst_axis_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLike
     return _ops.subst_axis_names(*args, **kwargs)
 
 
-def subst_axis_names_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def subst_axis_names_eqn(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute axis names in a Jaxpr equation.
 
     Args:
@@ -1278,7 +1280,7 @@ def subst_axis_names_eqn(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.subst_axis_names_eqn(*args, **kwargs)
 
 
-def subst_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def subst_axis_names_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute axis names within a Jaxpr.
 
     Args:
@@ -1291,7 +1293,7 @@ def subst_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arr
     return _ops.subst_axis_names_jaxpr(*args, **kwargs)
 
 
-def subst_axis_names_var(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def subst_axis_names_var(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute axis names in a variable.
 
     Args:
@@ -1304,7 +1306,7 @@ def subst_axis_names_var(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Array
     return _ops.subst_axis_names_var(*args, **kwargs)
 
 
-def substitute_vars_in_output_ty(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def substitute_vars_in_output_ty(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Substitute variables in the output type signature.
 
     Args:
@@ -1317,7 +1319,7 @@ def substitute_vars_in_output_ty(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) 
     return _ops.substitute_vars_in_output_ty(*args, **kwargs)
 
 
-def thread_local_state(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def thread_local_state(*args: PyTree, **kwargs: PyTree) -> None:
     """Stub for thread_local_state.
 
     Args:
@@ -1327,10 +1329,10 @@ def thread_local_state(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLi
     Returns:
         The operation result.
     """
-    return None
+    return
 
 
-def trace_state_clean(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def trace_state_clean(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check if the global trace state is clean.
 
     Args:
@@ -1343,7 +1345,7 @@ def trace_state_clean(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLik
     return _ops.trace_state_clean(*args, **kwargs)
 
 
-def traverse_jaxpr_params(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def traverse_jaxpr_params(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Applies f to each jaxpr parameter and returns a tuple of returned values.
 
     Args:
@@ -1356,7 +1358,7 @@ def traverse_jaxpr_params(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     return _ops.traverse_jaxpr_params(*args, **kwargs)
 
 
-def typecheck(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def typecheck(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Typecheck a primitive application.
 
     Args:
@@ -1369,7 +1371,7 @@ def typecheck(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.typecheck(*args, **kwargs)
 
 
-def typecompat(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def typecompat(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Determine whether `aval` conforms to `aval_ref`.
 
     Args:
@@ -1382,7 +1384,7 @@ def typecompat(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.typecompat(*args, **kwargs)
 
 
-def typematch(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def typematch(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Determine whether `aval1` and `aval2` are equivalent.
 
     Args:
@@ -1395,7 +1397,7 @@ def typematch(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
     return _ops.typematch(*args, **kwargs)
 
 
-def unmapped_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def unmapped_aval(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Get the abstract value unmapped from an axis.
 
     Args:
@@ -1408,7 +1410,7 @@ def unmapped_aval(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpe
     return _ops.unmapped_aval(*args, **kwargs)
 
 
-def used_axis_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def used_axis_names(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Find all used axis names in a context.
 
     Args:
@@ -1421,7 +1423,7 @@ def used_axis_names(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeS
     return _ops.used_axis_names(*args, **kwargs)
 
 
-def used_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def used_axis_names_jaxpr(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Find all used axis names inside a Jaxpr.
 
     Args:
@@ -1434,7 +1436,7 @@ def used_axis_names_jaxpr(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> Arra
     return _ops.used_axis_names_jaxpr(*args, **kwargs)
 
 
-def valid_jaxtype(*args: ArrayLikeSpec, **kwargs: ArrayLikeSpec) -> ArrayLikeSpec:
+def valid_jaxtype(*args: PyTree, **kwargs: PyTree) -> TensorOrScalar:
     """Check if a type is a valid JAX type.
 
     Args:
@@ -1476,7 +1478,7 @@ class ShapedArray:
 class Token:
     """A token used for ordering effects."""
 
-    def __init__(self, *args: ConfigValue, id: ConfigValue = None, name: ConfigValue = None, value: ConfigValue = None, **kwargs: ConfigValue) -> None:
+    def __init__(self, *args: PyTree, id: PyTree = None, name: PyTree = None, value: PyTree = None, **kwargs: PyTree) -> None:
         """Initialize instance with optional configuration attributes.
 
         Args:

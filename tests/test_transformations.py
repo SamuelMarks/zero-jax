@@ -10,14 +10,14 @@ def test_jit() -> None:
     """Execute ``test_jit``."""
 
     @jit
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: int) -> int:
         """Execute ``f``.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Transformed value.
+            int: Transformed value.
         """
         return x + 1
 
@@ -28,14 +28,14 @@ def test_grad() -> None:
     """Execute ``test_grad``."""
 
     @grad
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: int) -> int:
         """Execute ``f``.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Transformed value.
+            int: Transformed value.
         """
         return x * x
 
@@ -46,14 +46,14 @@ def test_value_and_grad() -> None:
     """Execute ``test_value_and_grad``."""
 
     @value_and_grad
-    def f(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(x: int) -> int:
         """Execute ``f``.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Transformed value.
+            int: Transformed value.
         """
         return x * 2
 

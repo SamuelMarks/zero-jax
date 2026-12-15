@@ -7,7 +7,7 @@ from zero_jax.lax import primitives as lax
 from zero_jax.numpy import array
 
 
-def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def add(x: int | float, y: int | float) -> int | float:
     """Execute ``add``.
 
     Args:
@@ -15,12 +15,12 @@ def add(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
         y: Parameter ``y``.
 
     Returns:
-        ArrayLikeSpec: Binary operation result.
+        int | float: Binary operation result.
     """
     return x + y
 
 
-def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def mul(x: int | float, y: int | float) -> int | float:
     """Execute ``mul``.
 
     Args:
@@ -28,12 +28,12 @@ def mul(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
         y: Parameter ``y``.
 
     Returns:
-        ArrayLikeSpec: Binary operation result.
+        int | float: Binary operation result.
     """
     return x * y
 
 
-def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def max(x: int | float, y: int | float) -> int | float:
     """Execute ``max``.
 
     Args:
@@ -41,12 +41,12 @@ def max(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
         y: Parameter ``y``.
 
     Returns:
-        ArrayLikeSpec: Binary operation result.
+        int | float: Binary operation result.
     """
     return x if x > y else y
 
 
-def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
+def min(x: int | float, y: int | float) -> int | float:
     """Execute ``min``.
 
     Args:
@@ -54,7 +54,7 @@ def min(x: ArrayLikeSpec, y: ArrayLikeSpec) -> ArrayLikeSpec:
         y: Parameter ``y``.
 
     Returns:
-        ArrayLikeSpec: Binary operation result.
+        int | float: Binary operation result.
     """
     return x if x < y else y
 

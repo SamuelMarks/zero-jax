@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, where
 from zero_jax.scipy.special import gammainc, gammaincc, gammaln, xlogy
 
 
-def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma log probability distribution function.
 
     Args:
@@ -28,7 +29,7 @@ def logpdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: 
     return where(y >= 0.0, val, float("-inf"))
 
 
-def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma probability distribution function.
 
     Args:
@@ -43,7 +44,7 @@ def pdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Arr
     return exp(logpdf(x, a, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma cumulative distribution function.
 
     Args:
@@ -63,7 +64,7 @@ def cdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Arr
     return gammainc(a_arr, y)
 
 
-def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma log cumulative distribution function.
 
     Args:
@@ -78,7 +79,7 @@ def logcdf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: 
     return log(cdf(x, a, loc, scale))
 
 
-def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma survival function.
 
     Args:
@@ -98,7 +99,7 @@ def sf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: Arra
     return gammaincc(a_arr, y)
 
 
-def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logsf(x: ArrayLikeSpec, a: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Gamma log survival function.
 
     Args:

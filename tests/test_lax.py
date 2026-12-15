@@ -24,7 +24,7 @@ def test_cond_eager() -> None:
 def test_scan_eager() -> None:
     """Execute ``test_scan_eager``."""
 
-    def f(carry: ArrayLikeSpec, x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(carry: int, x: int) -> tuple[int, int]:
         """Execute ``f``.
 
         Args:
@@ -32,8 +32,9 @@ def test_scan_eager() -> None:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Next carry and scan output pair.
+            tuple[int, int]: Next carry and scan output pair.
         """
+        _ = x
         return carry + 1, carry * 2
 
     carry, ys = scan(f, 0, [1, 2, 3])
@@ -44,7 +45,7 @@ def test_scan_eager() -> None:
 def test_scan_eager_no_xs() -> None:
     """Execute ``test_scan_eager_no_xs``."""
 
-    def f(carry: ArrayLikeSpec, x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def f(carry: int, x: int) -> tuple[int, int]:
         """Execute ``f``.
 
         Args:
@@ -52,8 +53,9 @@ def test_scan_eager_no_xs() -> None:
             x: Parameter ``x``.
 
         Returns:
-            ArrayLikeSpec: Next carry and scan output pair.
+            tuple[int, int]: Next carry and scan output pair.
         """
+        _ = x
         return carry + 1, carry * 2
 
     carry, ys = scan(f, 0, None, length=3)

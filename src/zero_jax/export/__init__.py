@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import typing
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Generic, TypeVar
 
 from ml_switcheroo_ir import (
     Codec,
@@ -18,7 +20,16 @@ from ml_switcheroo_ir import (
 )
 
 from zero_jax._algebra.identifiers import parse_export_platform
-from zero_jax._types import PyTree, VariadicCallable
+from zero_jax._types import (
+    P,
+    PyTree,
+    VariadicCallable,
+    as_variadic_callable,
+    getattr_safe_name,
+    invoke_pytree_callable,
+)
+
+_ExportR = TypeVar("_ExportR", bound=PyTree)
 
 _WIRE_MAGIC_PREFIX: bytes = b"ZJEXP1:"
 
@@ -189,7 +200,7 @@ class Exported:
         self,
         fun_name: str = "exported",
         platforms: tuple[str, ...] = ("cpu",),
-        fun: VariadicCallable[PyTree] | None = None,
+        fun: Callable[P, PyTree] | None = None,
         vjp_order: int = 0,
     ) -> None:
         """Initialize ``Exported``.
@@ -202,7 +213,7 @@ class Exported:
         """
         self.fun_name = fun_name
         self.platforms = _normalize_platforms(platforms)
-        self._fun = fun
+        self._fun: VariadicCallable[PyTree] | None = as_variadic_callable(fun) if fun is not None else None
         self.vjp_order = vjp_order
 
     def call(self, *args: PyTree, **kwargs: PyTree) -> PyTree:
@@ -215,7 +226,7 @@ class Exported:
         Returns:
             PyTree: Execution result.
         """
-        if callable(self._fun):
+        if self._fun is not None:
             return self._fun(*args, **kwargs)
         return None
 
@@ -298,12 +309,84 @@ def deserialize(payload: bytes | bytearray = b"") -> Exported:
     return Exported(fun_name=rec.fun_name, platforms=rec.platforms, vjp_order=rec.vjp_order)
 
 
+class TypedExported(Exported, Generic[P, _ExportR]):
+    """Parametrically typed :class:`Exported` wrapper preserving ``Callable[P, _ExportR]``."""
+
+    def __init__(
+        self,
+        fun_name: str,
+        platforms: tuple[str, ...],
+        fun: Callable[P, _ExportR],
+        vjp_order: int = 0,
+    ) -> None:
+        """Initialize ``TypedExported``.
+
+        Args:
+            fun_name: Name of the exported function.
+            platforms: Tuple of lowering platforms.
+            fun: Underlying typed callable.
+            vjp_order: Maximum VJP derivative order stored with the export.
+        """
+        super().__init__(fun_name=fun_name, platforms=platforms, fun=None, vjp_order=vjp_order)
+        self._typed_fun: Callable[P, _ExportR] = fun
+
+    def call(self, *args: PyTree, **kwargs: PyTree) -> _ExportR:
+        """Invoke the exported function preserving return type ``_ExportR``.
+
+        Args:
+            *args: Positional PyTree arguments.
+            **kwargs: Keyword PyTree arguments.
+
+        Returns:
+            _ExportR: Evaluated result.
+        """
+        return invoke_pytree_callable(self._typed_fun, args, kwargs)
+
+
+@typing.overload
 def export(
-    fun_jax: VariadicCallable[PyTree] | None = None,
+    fun_jax: None = None,
     *,
     lowering_platforms: Sequence[str] | None = None,
     disabled_checks: Sequence[DisabledSafetyCheck] = (),
-) -> VariadicCallable[Exported] | Exported:
+) -> Exported:
+    """Return a default :class:`Exported` instance when ``fun_jax`` is ``None``.
+
+    Args:
+        fun_jax: ``None`` placeholder.
+        lowering_platforms: Optional sequence of target lowering platforms.
+        disabled_checks: Sequence of safety checks to disable.
+
+    Returns:
+        Exported: Default exported instance.
+    """
+
+
+@typing.overload
+def export(
+    fun_jax: Callable[P, _ExportR],
+    *,
+    lowering_platforms: Sequence[str] | None = None,
+    disabled_checks: Sequence[DisabledSafetyCheck] = (),
+) -> Callable[P, TypedExported[P, _ExportR]]:
+    """Export ``fun_jax`` to a typed :class:`TypedExported` producer callable.
+
+    Args:
+        fun_jax: Function to export.
+        lowering_platforms: Optional sequence of target lowering platforms.
+        disabled_checks: Sequence of safety checks to disable.
+
+    Returns:
+        Callable[P, TypedExported[P, _ExportR]]: Producer callable returning ``TypedExported[P, _ExportR]``.
+    """
+
+
+def export(
+    fun_jax: Callable[P, _ExportR] | None = None,
+    *,
+    lowering_platforms: Sequence[str] | None = None,
+    disabled_checks: Sequence[DisabledSafetyCheck] = (),
+) -> Callable[P, TypedExported[P, _ExportR]] | Exported:
     """Export a JAX function to an :class:`Exported` producer callable.
 
     Args:
@@ -312,26 +395,30 @@ def export(
         disabled_checks: Sequence of safety checks to disable.
 
     Returns:
-        VariadicCallable[Exported] | Exported: Producer callable or :class:`Exported` instance.
+        Callable[P, TypedExported[P, _ExportR]] | Exported: Producer callable or :class:`Exported` instance.
     """
     _ = disabled_checks
     plats = _normalize_platforms(lowering_platforms)
+    if fun_jax is None:
+        return Exported(platforms=plats)
 
-    def _produce(*trace_args: PyTree, **trace_kwargs: PyTree) -> Exported:
-        """Trace ``fun_jax`` on ``trace_args`` and return an :class:`Exported` object.
+    target_fn: Callable[P, _ExportR] = fun_jax
+
+    def _produce(*trace_args: P.args, **trace_kwargs: P.kwargs) -> TypedExported[P, _ExportR]:
+        """Trace ``fun_jax`` on ``trace_args`` and return a :class:`TypedExported` object.
 
         Args:
             *trace_args: Example positional arguments.
             **trace_kwargs: Example keyword arguments.
 
         Returns:
-            Exported: Exported representation.
+            TypedExported[P, _ExportR]: Exported representation.
         """
         _ = (trace_args, trace_kwargs)
-        fn_name = fun_jax.__name__ if callable(fun_jax) else "exported"
-        return Exported(fun_name=fn_name, platforms=plats, fun=fun_jax)
+        fn_name = getattr_safe_name(target_fn)
+        return TypedExported(fun_name=fn_name, platforms=plats, fun=target_fn)
 
-    return _produce if callable(fun_jax) else Exported(platforms=plats)
+    return _produce
 
 
 def is_symbolic_dim(d: int | str | SymExpr | None = None) -> bool:
@@ -414,6 +501,7 @@ __all__ = [
     "DisabledSafetyCheck",
     "Exported",
     "SymbolicScope",
+    "TypedExported",
     "default_export_platform",
     "deserialize",
     "export",

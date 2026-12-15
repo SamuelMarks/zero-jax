@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from zero_jax._proxy import _pure_random
 from zero_jax._proxy._binder import BoundRegisteredOp, bind_op
 
 ball: BoundRegisteredOp = bind_op("Ball")
-bernoulli: BoundRegisteredOp = bind_op("Bernoulli")
+bernoulli = _pure_random.bernoulli
 beta: BoundRegisteredOp = bind_op("Beta")
 binomial: BoundRegisteredOp = bind_op("Binomial")
 bits: BoundRegisteredOp = bind_op("Bits")

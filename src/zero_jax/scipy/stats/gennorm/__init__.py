@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import abs as _abs
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, power, sign
 from zero_jax.scipy.special import gammainc, gammaln
 
 
-def logpdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Generalized normal log probability distribution function.
 
     Args:
@@ -28,7 +29,7 @@ def logpdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scal
     return log(b_arr / 2.0) - log(scale_arr) - gammaln(1.0 / b_arr) - power(z, b_arr)
 
 
-def pdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Generalized normal probability distribution function.
 
     Args:
@@ -43,7 +44,7 @@ def pdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: 
     return exp(logpdf(x, beta, loc, scale))
 
 
-def cdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def cdf(x: ArrayLikeSpec, beta: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Generalized normal cumulative distribution function.
 
     Args:

@@ -1,7 +1,5 @@
 """Frontend API routing for jax.interpreters.traceback_util.util."""
 
-from __future__ import annotations
-
 import math
 import typing
 from abc import ABCMeta
@@ -13,9 +11,22 @@ from typing import Generic, Optional, TypeVar
 
 import ml_switcheroo_compiler
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import (
+    ArrayLikeSpec,
+    ConfigValue,
+    P,
+    PyTree,
+    R,
+    TensorOrScalar,
+    VariadicCallable,
+    call_pytree_target,
+    getattr_safe_name,
+    invoke_pytree_callable,
+    is_callable_target,
+)
 from zero_jax.numpy import ComplexWarning as NumpyComplexWarning
 from zero_jax.numpy import moveaxis as _np_moveaxis
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.util import (
     HashableFunction,
     as_hashable_function,
@@ -118,7 +129,7 @@ T3 = TypeVar("T3")
 TYPE_CHECKING = typing.TYPE_CHECKING
 
 annotations: str = "__future__.annotations"
-cache_clearing_funs: list[ArrayLikeSpec] = []
+cache_clearing_funs: list[PyTree | VariadicCallable[PyTree]] = []
 logger: Logger = getLogger("jax.util")
 
 
@@ -156,7 +167,7 @@ def canonicalize_axis(axis: int = 0, num_dims: int = 1) -> int:
     return ax
 
 
-def cast(typ: ArrayLikeSpec = None, val: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def cast(typ: PyTree = None, val: PyTree = None) -> PyTree:
     """Return ``val`` unchanged as a runtime type cast helper.
 
     Args:
@@ -164,7 +175,7 @@ def cast(typ: ArrayLikeSpec = None, val: ArrayLikeSpec = None) -> ArrayLikeSpec:
         val: Value to cast.
 
     Returns:
-        ArrayLikeSpec: ``val`` when provided, otherwise ``typ``.
+        PyTree: ``val`` when provided, otherwise ``typ``.
     """
     return val if val is not None else typ
 
@@ -203,7 +214,8 @@ def clear_all_caches() -> int:
     """
     count = 0
     for fn in list(cache_clearing_funs):
-        fn()
+        if callable(fn):
+            call_pytree_target(fn, ())
         count += 1
     return count
 
@@ -232,18 +244,81 @@ def concatenate(xs: Iterable[Iterable[ArrayLikeSpec]] = ()) -> list[ArrayLikeSpe
     return out
 
 
-def curry(f: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def curry(f: None = None) -> None:
+    """Overload for :func:`curry` when ``f`` is ``None``.
+
+    Args:
+        f: ``None`` placeholder.
+
+    Returns:
+        None: ``None`` when ``f`` is ``None``.
+    """
+
+
+@typing.overload
+def curry(f: Callable[P, R]) -> VariadicCallable[VariadicCallable[R]]:
+    """Overload for :func:`curry` on a callable ``f``.
+
+    Args:
+        f: Callable to curry.
+
+    Returns:
+        VariadicCallable[VariadicCallable[R]]: Curried wrapper function.
+    """
+
+
+@typing.overload
+def curry(f: PyTree) -> PyTree:
+    """Fallback overload for :func:`curry` on non-callable PyTree values.
+
+    Args:
+        f: Input PyTree value.
+
+    Returns:
+        PyTree: Unmodified ``f`` when non-callable.
+    """
+
+
+def curry(f: Callable[P, R] | PyTree = None) -> VariadicCallable[VariadicCallable[R]] | PyTree:
     """Wrap ``f`` so calling ``curry(f)(*args)`` returns ``partial(f, *args)``.
 
     Args:
         f: Callable to curry.
 
     Returns:
-        ArrayLikeSpec: Curried wrapper function.
+        VariadicCallable[VariadicCallable[R]] | PyTree: Curried wrapper function.
     """
-    if not callable(f):
+    if not is_callable_target(f):
         return f
-    return lambda *args, **kwargs: partial(f, *args, **kwargs)
+
+    def _curried(*args: PyTree, **kwargs: PyTree) -> VariadicCallable[PyTree]:
+        """Partially apply ``f`` to ``args`` and ``kwargs``.
+
+        Args:
+            *args: Positional arguments.
+            **kwargs: Keyword arguments.
+
+        Returns:
+            VariadicCallable[PyTree]: Partially applied callable.
+        """
+
+        def _invoke(*more_args: PyTree, **more_kwargs: PyTree) -> PyTree:
+            """Execute ``f`` with combined arguments.
+
+            Args:
+                *more_args: Remaining positional arguments.
+                **more_kwargs: Remaining keyword arguments.
+
+            Returns:
+                PyTree: Result of ``f``.
+            """
+            merged_kw: dict[str, PyTree] = {**kwargs, **more_kwargs}
+            return call_pytree_target(f, (*args, *more_args), merged_kw)
+
+        return _invoke
+
+    return _curried
 
 
 def distributed_debug_log(*pairs: tuple[str, ConfigValue]) -> list[tuple[str, ConfigValue]]:
@@ -270,7 +345,7 @@ def flatten(xs: Iterable[Iterable[ArrayLikeSpec]] = ()) -> list[ArrayLikeSpec]:
     return concatenate(xs)
 
 
-def fun_name(f: ArrayLikeSpec = None) -> str:
+def fun_name(f: PyTree = None) -> str:
     """Return a human-readable name for callable ``f``.
 
     Args:
@@ -279,18 +354,42 @@ def fun_name(f: ArrayLikeSpec = None) -> str:
     Returns:
         str: Function name string.
     """
-    if callable(f) and not isinstance(f, partial):
-        return str(f.__name__)
     if isinstance(f, partial):
         return fun_name(f.func)
-    return str(f or "<anonymous>")
+    if callable(f):
+        return getattr_safe_name(f)
+    return "<anonymous>" if f is None else str(f)
+
+
+def _identity_int(i: int) -> int:
+    """Return integer ``i`` unchanged.
+
+    Args:
+        i: Integer axis index.
+
+    Returns:
+        int: Unmodified ``i``.
+    """
+    return i
+
+
+def _identity_pytree(n: PyTree) -> PyTree:
+    """Return ``n`` unchanged.
+
+    Args:
+        n: Axis identifier.
+
+    Returns:
+        PyTree: Unmodified ``n``.
+    """
+    return n
 
 
 def maybe_named_axis(
-    axis: ArrayLikeSpec = 0,
-    if_pos: Callable[[int], ArrayLikeSpec] = lambda i: i,
-    if_named: Callable[[ArrayLikeSpec], ArrayLikeSpec] = lambda n: n,
-) -> ArrayLikeSpec:
+    axis: PyTree = 0,
+    if_pos: Callable[[int], PyTree] = _identity_int,
+    if_named: Callable[[PyTree], PyTree] = _identity_pytree,
+) -> PyTree:
     """Dispatch ``axis`` to ``if_pos`` when integer or ``if_named`` otherwise.
 
     Args:
@@ -299,22 +398,48 @@ def maybe_named_axis(
         if_named: Handler for named axes.
 
     Returns:
-        ArrayLikeSpec: Result of ``if_pos(axis)`` or ``if_named(axis)``.
+        PyTree: Result of ``if_pos(axis)`` or ``if_named(axis)``.
     """
     if isinstance(axis, int):
         return if_pos(axis)
     return if_named(axis)
 
 
-def memoize(fun: ArrayLikeSpec = None) -> ArrayLikeSpec:
+@typing.overload
+def memoize(fun: Callable[P, R]) -> VariadicCallable[R]:
+    """Overload for direct :func:`memoize` wrapping of ``fun``.
+
+    Args:
+        fun: Function to memoize.
+
+    Returns:
+        VariadicCallable[R]: Memoized callable.
+    """
+
+
+@typing.overload
+def memoize(fun: int = 4096) -> Callable[[Callable[P, R]], VariadicCallable[R]]:
+    """Overload for parameterized :func:`memoize` decorator factory.
+
+    Args:
+        fun: Maximum cache size.
+
+    Returns:
+        Callable[[Callable[P, R]], VariadicCallable[R]]: Memoizing decorator.
+    """
+
+
+def memoize(fun: Callable[P, R] | int = 4096) -> VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]:
     """Memoize callable ``fun`` across invocations.
 
     Args:
         fun: Function to memoize.
 
     Returns:
-        ArrayLikeSpec: Memoized callable.
+        VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]: Memoized callable or decorator.
     """
+    if isinstance(fun, int):
+        return cache(max_size=fun)
     return cache(fun)
 
 
@@ -338,7 +463,7 @@ def merge_lists(
     return [next(it1) if b else next(it0) for b in which]
 
 
-def moveaxis(a: ArrayLikeSpec, source: int = 0, destination: int = 0) -> ArrayLikeSpec:
+def moveaxis(a: ArrayLikeSpec, source: int = 0, destination: int = 0) -> ndarray:
     """Move axes of an array to new positions.
 
     Args:
@@ -347,12 +472,12 @@ def moveaxis(a: ArrayLikeSpec, source: int = 0, destination: int = 0) -> ArrayLi
         destination: Target axis position.
 
     Returns:
-        ArrayLikeSpec: Array with moved axis.
+        ndarray: Array with moved axis.
     """
     return _np_moveaxis(a, source, destination)
 
 
-def overload(fun: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def overload(fun: PyTree = None) -> PyTree:
     """Decorator marking a typing overload signature.
 
     Args:
@@ -387,14 +512,14 @@ def partition_list(
     return false_items, true_items
 
 
-def set_module(module: str = "jax") -> Callable[[ArrayLikeSpec], ArrayLikeSpec]:
+def set_module(module: str = "jax") -> Callable[[T], T]:
     """Return a decorator setting ``__module__`` on a target class or function.
 
     Args:
         module: Target module name string.
 
     Returns:
-        Callable[[ArrayLikeSpec], ArrayLikeSpec]: Decorator function.
+        Callable[[T], T]: Decorator function.
     """
     _ = module
     return lambda obj: obj
@@ -454,10 +579,10 @@ def tuple_delete(t: tuple[ArrayLikeSpec, ...] = (), idx: int = 0) -> tuple[Array
 
 
 def tuple_insert(
-    t: tuple[ArrayLikeSpec, ...] = (),
+    t: tuple[PyTree, ...] = (),
     idx: int = 0,
-    val: ArrayLikeSpec = None,
-) -> tuple[ArrayLikeSpec, ...]:
+    val: PyTree = None,
+) -> tuple[PyTree, ...]:
     """Return a copy of tuple ``t`` with ``val`` inserted at ``idx``.
 
     Args:
@@ -466,16 +591,16 @@ def tuple_insert(
         val: Value to insert.
 
     Returns:
-        tuple[ArrayLikeSpec, ...]: Tuple with ``val`` inserted.
+        tuple[PyTree, ...]: Tuple with ``val`` inserted.
     """
     return (*t[:idx], val, *t[idx:])
 
 
 def tuple_update(
-    t: tuple[ArrayLikeSpec, ...] = (),
+    t: tuple[PyTree, ...] = (),
     idx: int = 0,
-    val: ArrayLikeSpec = None,
-) -> tuple[ArrayLikeSpec, ...]:
+    val: PyTree = None,
+) -> tuple[PyTree, ...]:
     """Return a copy of tuple ``t`` with element at ``idx`` replaced by ``val``.
 
     Args:
@@ -530,36 +655,94 @@ def unzip3(
     return tuple(xs), tuple(ys), tuple(zs)
 
 
-def use_cpp_class(cpp_cls: ArrayLikeSpec = None) -> Callable[[ArrayLikeSpec], ArrayLikeSpec]:
+def use_cpp_class(cpp_cls: PyTree = None) -> Callable[[PyTree], PyTree]:
     """Return a class decorator that substitutes ``cpp_cls`` when available.
 
     Args:
         cpp_cls: Optional C++ extension class replacement.
 
     Returns:
-        Callable[[ArrayLikeSpec], ArrayLikeSpec]: Class decorator.
+        Callable[[PyTree], PyTree]: Class decorator.
     """
-    return lambda py_cls: cpp_cls if cpp_cls is not None else py_cls
+
+    def _dec(py_cls: PyTree) -> PyTree:
+        """Substitute ``cpp_cls`` when provided.
+
+        Args:
+            py_cls: Python fallback class.
+
+        Returns:
+            PyTree: Active class.
+        """
+        return cpp_cls if cpp_cls is not None else py_cls
+
+    return _dec
 
 
-def use_cpp_method(is_enabled: bool = True) -> Callable[[ArrayLikeSpec], ArrayLikeSpec]:
+def use_cpp_method(is_enabled: bool = True) -> Callable[[PyTree], PyTree]:
     """Return a method decorator marking whether a C++ method implementation is enabled.
 
     Args:
         is_enabled: Whether the C++ method is active.
 
     Returns:
-        Callable[[ArrayLikeSpec], ArrayLikeSpec]: Method decorator.
+        Callable[[PyTree], PyTree]: Method decorator.
     """
     _ = is_enabled
-    return lambda fn: fn
+
+    def _dec(fn: PyTree) -> PyTree:
+        """Return ``fn`` unchanged.
+
+        Args:
+            fn: Decorated method.
+
+        Returns:
+            PyTree: Unmodified ``fn``.
+        """
+        return fn
+
+    return _dec
+
+
+@typing.overload
+def weakref_lru_cache(
+    fn: None = None,
+    *,
+    maxsize: int = 2048,
+) -> Callable[[Callable[P, R]], VariadicCallable[R]]:
+    """Overload for parameterized :func:`weakref_lru_cache` decorator factory.
+
+    Args:
+        fn: ``None`` placeholder when used with ``maxsize=...``.
+        maxsize: Maximum cache capacity.
+
+    Returns:
+        Callable[[Callable[P, R]], VariadicCallable[R]]: Memoizing decorator.
+    """
+
+
+@typing.overload
+def weakref_lru_cache(
+    fn: Callable[P, R],
+    *,
+    maxsize: int = 2048,
+) -> VariadicCallable[R]:
+    """Overload for direct :func:`weakref_lru_cache` wrapping of ``fn``.
+
+    Args:
+        fn: Function to cache.
+        maxsize: Maximum cache capacity.
+
+    Returns:
+        VariadicCallable[R]: Cached callable.
+    """
 
 
 def weakref_lru_cache(
-    fn: ArrayLikeSpec = None,
+    fn: Callable[P, R] | None = None,
     *,
     maxsize: int = 2048,
-) -> ArrayLikeSpec:
+) -> VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]:
     """Wrap ``fn`` in a memoizing LRU cache.
 
     Args:
@@ -567,9 +750,8 @@ def weakref_lru_cache(
         maxsize: Maximum cache capacity.
 
     Returns:
-        ArrayLikeSpec: Cached callable.
+        VariadicCallable[R] | Callable[[Callable[P, R]], VariadicCallable[R]]: Cached callable.
     """
-    _ = maxsize
     return cache(fn) if fn is not None else cache(max_size=maxsize)
 
 

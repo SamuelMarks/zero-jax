@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, VariadicCallable
+from zero_jax._types import ArrayLikeSpec, ComparableProtocol, call_pytree_target, is_callable_target
 
 
 def test_partial_eval_config() -> None:
@@ -21,7 +21,7 @@ def test_traceback_util_config_functions() -> None:
     """Test traceback_util config functions."""
     import zero_jax.interpreters.traceback_util.config as tuc
 
-    funcs: list[VariadicCallable[ArrayLikeSpec]] = [
+    funcs: list[ComparableProtocol] = [
         tuc.already_configured_with_absl,
         tuc.bcoo_cusparse_lowering,
         tuc.cast,
@@ -65,7 +65,8 @@ def test_traceback_util_config_functions() -> None:
         tuc.update_thread_local_jit_state,
     ]
     for fn in funcs:
-        fn()
+        if is_callable_target(fn):
+            call_pytree_target(fn, ())
     assert tuc.annotations == "__future__.annotations"
 
 
@@ -73,7 +74,7 @@ def test_traceback_util_util_config_functions() -> None:
     """Test traceback_util.util config functions."""
     import zero_jax.interpreters.traceback_util.util.config as tuuc
 
-    funcs: list[ArrayLikeSpec] = [
+    funcs: list[ComparableProtocol] = [
         tuuc.already_configured_with_absl,
         tuuc.annotations,
         tuuc.bcoo_cusparse_lowering,
@@ -136,8 +137,8 @@ def test_traceback_util_util_config_functions() -> None:
         tuuc.update_thread_local_jit_state,
     ]
     for fn in funcs:
-        if callable(fn):
-            fn()
+        if is_callable_target(fn):
+            call_pytree_target(fn, ())
 
 
 def test_decomposed_submodule_helpers() -> None:
@@ -214,7 +215,18 @@ def test_decomposed_submodule_helpers() -> None:
     assert res_2d.shape == (2, 2)
 
     # Multi-output grad, vmap in_axes / out_axes, jit static_argnums, jvp empty primals
-    g_multi = zero_jax.grad(lambda x: (x * 2.0, x * 3.0))(jnp.array(1.0))
+    def _multi_loss(x: jnp.ndarray) -> tuple[jnp.ndarray, jnp.ndarray]:
+        """Compute two-element tuple objective for multi-output gradient check.
+
+        Args:
+            x: Scalar input array.
+
+        Returns:
+            tuple[jnp.ndarray, jnp.ndarray]: Pair of scaled outputs.
+        """
+        return (x * 2.0, x * 3.0)
+
+    g_multi = zero_jax.grad(_multi_loss)(jnp.array(1.0))
     assert g_multi.item() == 5.0
 
     v_in = zero_jax.vmap(lambda x, y: x + y, in_axes=1, out_axes=1)(jnp.ones((2, 3)), jnp.ones((2, 3)))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from zero_jax._types import ArrayLikeSpec, AxisSpec, ShapeTuple
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import arange, asarray, cos, float32, moveaxis
 from zero_jax.numpy.lax_numpy import sum as _sum
 
@@ -15,7 +16,7 @@ def dct(
     n: int | None = None,
     axis: int = -1,
     norm: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the 1-D Discrete Cosine Transform (DCT-II).
 
     Args:
@@ -30,7 +31,7 @@ def dct(
     """
     _ = (type, n)
     arr = moveaxis(asarray(x, dtype=float32), axis, -1)
-    length = int(arr.shape[-1])
+    length = arr.shape[-1] if isinstance(arr.shape[-1], int) else int(str(arr.shape[-1]))
     k = arange(length, dtype=float32)[:, None]
     idx = arange(length, dtype=float32)[None, :]
     basis = cos(math.pi * (idx + 0.5) * k / float(max(length, 1)))
@@ -47,7 +48,7 @@ def dctn(
     s: ShapeTuple | None = None,
     axes: AxisSpec = None,
     norm: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the multidimensional Discrete Cosine Transform along specified axes.
 
     Args:
@@ -74,7 +75,7 @@ def idct(
     n: int | None = None,
     axis: int = -1,
     norm: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the 1-D Inverse Discrete Cosine Transform.
 
     Args:
@@ -89,7 +90,7 @@ def idct(
     """
     _ = (type, n, norm)
     arr = moveaxis(asarray(x, dtype=float32), axis, -1)
-    length = int(arr.shape[-1])
+    length = arr.shape[-1] if isinstance(arr.shape[-1], int) else int(str(arr.shape[-1]))
     k = arange(length, dtype=float32)[None, :]
     idx = arange(length, dtype=float32)[:, None]
     basis = cos(math.pi * (idx + 0.5) * k / float(max(length, 1)))
@@ -104,7 +105,7 @@ def idctn(
     s: ShapeTuple | None = None,
     axes: AxisSpec = None,
     norm: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the multidimensional Inverse Discrete Cosine Transform.
 
     Args:

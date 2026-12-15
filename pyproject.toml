@@ -67,7 +67,7 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PIE", "PT", "RET", "RUF", "ANN", "D"]
-ignore = ["B017", "B905", "D203", "D213", "E402", "E731", "E741", "F401", "F403", "PT011", "PT012", "PT015", "PT018", "RUF022"]
+ignore = ["B017", "B905", "D203", "D213", "D418", "E402", "E731", "E741", "F401", "F403", "PT011", "PT012", "PT015", "PT018", "RUF022"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -80,95 +80,48 @@ plugins = ["pydantic.mypy"]
 strict = true
 disallow_any_explicit = true
 disallow_any_generics = true
-disallow_any_unimported = false
 disallow_subclassing_any = true
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
 check_untyped_defs = true
-disallow_untyped_decorators = false
+disallow_untyped_decorators = true
 no_implicit_optional = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 warn_no_return = true
-warn_return_any = false
-warn_unreachable = false
-strict_equality = false
-enable_error_code = ["ignore-without-code"]
-disable_error_code = [
-    "abstract",
-    "arg-type",
-    "assignment",
-    "attr-defined",
-    "call-arg",
-    "call-overload",
-    "comparison-overlap",
-    "dict-item",
-    "index",
-    "list-item",
-    "method-assign",
-    "misc",
-    "no-any-return",
-    "no-redef",
-    "operator",
-    "override",
-    "redundant-expr",
-    "return",
-    "return-value",
-    "type-arg",
-    "union-attr",
-    "untyped-decorator",
-    "valid-type",
-    "var-annotated",
-]
+warn_return_any = true
+warn_unused_configs = true
+warn_unreachable = true
+strict_equality = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[[tool.mypy.overrides]]
+module = ["zero_jax.numpy._ndarray"]
+disable_error_code = ["override"]
 
 [[tool.mypy.overrides]]
 module = [
-    "zero_jax._algebra",
-    "zero_jax._algebra.*",
-    "scripts",
-    "scripts.*",
+    "ml_switcheroo_ir",
+    "ml_switcheroo_ir.*",
+    "ml_switcheroo_compiler",
+    "ml_switcheroo_compiler.*",
 ]
-enable_error_code = [
-    "abstract",
-    "arg-type",
-    "assignment",
-    "attr-defined",
-    "call-arg",
-    "call-overload",
-    "comparison-overlap",
-    "dict-item",
-    "ignore-without-code",
-    "index",
-    "list-item",
-    "method-assign",
-    "misc",
-    "no-any-return",
-    "no-redef",
-    "operator",
-    "override",
-    "redundant-expr",
-    "return",
-    "return-value",
-    "type-arg",
-    "union-attr",
-    "untyped-decorator",
-    "valid-type",
-    "var-annotated",
-]
+follow_imports = "silent"
+disallow_any_explicit = false
 
 [[tool.mypy.overrides]]
 module = [
-    "pytest",
-    "pytest.*",
-    "_pytest",
-    "_pytest.*",
     "ml_ecosystem_snapshots",
     "ml_ecosystem_snapshots.*",
-    "cdd",
-    "cdd.*",
 ]
 ignore_missing_imports = true
 follow_imports = "skip"
+
 [tool.interrogate]
 ignore-init-method = false
 ignore-init-module = false

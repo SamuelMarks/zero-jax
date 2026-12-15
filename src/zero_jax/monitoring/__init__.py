@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue, VariadicCallable
+from collections.abc import Callable
+from typing import ParamSpec, TypeVar
 
-_EVENT_LISTENERS: list[VariadicCallable[ConfigValue]] = []
-_DURATION_LISTENERS: list[VariadicCallable[ConfigValue]] = []
+from zero_jax._types import ArrayLikeSpec, PyTree, VariadicCallable, as_variadic_callable
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+_EVENT_LISTENERS: list[VariadicCallable[PyTree]] = []
+_DURATION_LISTENERS: list[VariadicCallable[PyTree]] = []
 
 
 def clear_event_listeners() -> None:
@@ -39,22 +45,22 @@ def record_event_duration_secs(event: str, duration: float, *args: ArrayLikeSpec
         cb(event, duration, *args, **kwargs)
 
 
-def register_event_duration_secs_listener(callback: VariadicCallable[ConfigValue]) -> None:
+def register_event_duration_secs_listener(callback: Callable[_P, _R]) -> None:
     """Register a callback to be invoked during :func:`record_event_duration_secs`.
 
     Args:
         callback: Listener callable accepting ``(event, duration, *args, **kwargs)``.
     """
-    _DURATION_LISTENERS.append(callback)
+    _DURATION_LISTENERS.append(as_variadic_callable(callback))
 
 
-def register_event_listener(callback: VariadicCallable[ConfigValue]) -> None:
+def register_event_listener(callback: Callable[_P, _R]) -> None:
     """Register a callback to be invoked during :func:`record_event`.
 
     Args:
         callback: Listener callable accepting ``(event, *args, **kwargs)``.
     """
-    _EVENT_LISTENERS.append(callback)
+    _EVENT_LISTENERS.append(as_variadic_callable(callback))
 
 
 __all__ = [

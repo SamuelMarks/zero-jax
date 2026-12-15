@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import contextlib
 import os
+import types
 from collections.abc import Iterator
 
 from ml_switcheroo_compiler.core.config import config as _compiler_config
 from ml_switcheroo_compiler.core.dtype import DType
 
-from zero_jax._types import ArrayLikeSpec, ConfigValue
+from zero_jax._types import ArrayLikeSpec, ConfigValue, PyTree
 
 
 class FlagHolder:
@@ -167,7 +168,7 @@ class PyArgSignature:
 
 _GLOBAL_JIT_STATE = JitState()
 _THREAD_LOCAL_JIT_STATE = JitState()
-_THREAD_LOCAL_INIT_CALLBACK: ArrayLikeSpec = None
+_THREAD_LOCAL_INIT_CALLBACK: PyTree = None
 
 
 def get_enable_x64() -> bool:
@@ -198,7 +199,7 @@ def thread_local_jit_state() -> JitState:
     return _THREAD_LOCAL_JIT_STATE
 
 
-def set_thread_local_state_initialization_callback(callback: ArrayLikeSpec = None) -> ArrayLikeSpec:
+def set_thread_local_state_initialization_callback(callback: PyTree = None) -> PyTree:
     """Register a callback invoked when thread-local JIT state is initialized.
 
     Args:
@@ -492,7 +493,7 @@ class _HostDeviceCountContext(contextlib.AbstractContextManager[None]):
         self,
         exc_type: type[BaseException] | None,
         exc_val: BaseException | None,
-        exc_tb: ConfigValue,
+        exc_tb: types.TracebackType | None,
     ) -> None:
         """Restore the previous host device count on context exit.
 

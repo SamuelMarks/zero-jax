@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import typing
 from collections.abc import Callable
+from typing import Literal
 
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ArrayLike
@@ -51,20 +53,28 @@ def block_diag(*arrs: ArrayLike) -> ndarray:
     """
     if not arrs:
         return zeros((0, 0), dtype=float32)
+    from zero_jax.numpy import concatenate
+
     mats = [atleast_2d(_ensure_float_array(a)) for a in arrs]
-    total_r = sum(int(m.shape[0]) for m in mats)
-    total_c = sum(int(m.shape[1]) for m in mats)
-    out_rows: list[list[float]] = [[0.0] * total_c for _ in range(total_r)]
-    r_off = 0
+    total_c = 0
+    for m in mats:
+        total_c += m.shape[1] if isinstance(m.shape[1], int) else int(str(m.shape[1]))
+    dt = mats[0].dtype
+    row_blocks: list[ndarray] = []
     c_off = 0
     for m in mats:
-        mr, mc = int(m.shape[0]), int(m.shape[1])
-        for i in range(mr):
-            for j in range(mc):
-                out_rows[r_off + i][c_off + j] = float(m[i, j].item())
-        r_off += mr
+        mr = m.shape[0] if isinstance(m.shape[0], int) else int(str(m.shape[0]))
+        mc = m.shape[1] if isinstance(m.shape[1], int) else int(str(m.shape[1]))
+        parts: list[ndarray] = []
+        if c_off > 0:
+            parts.append(zeros((mr, c_off), dtype=dt))
+        parts.append(m)
+        rem_c = total_c - c_off - mc
+        if rem_c > 0:
+            parts.append(zeros((mr, rem_c), dtype=dt))
+        row_blocks.append(parts[0] if len(parts) == 1 else concatenate(parts, axis=1))
         c_off += mc
-    return asarray(out_rows, dtype=mats[0].dtype)
+    return row_blocks[0] if len(row_blocks) == 1 else concatenate(row_blocks, axis=0)
 
 
 def cho_factor(
@@ -214,17 +224,13 @@ def eigh_tridiagonal(
         ndarray | tuple[ndarray, ndarray]: Eigenvalues or ``(w, v)``.
     """
     _ = (select, select_range, tol)
+    from zero_jax.numpy import diag
+
     d_arr = _ensure_float_array(d)
     e_arr = _ensure_float_array(e)
-    n = int(d_arr.shape[0])
-    rows: list[list[float]] = [[0.0] * n for _ in range(n)]
-    for i in range(n):
-        rows[i][i] = float(d_arr[i].item())
-        if i + 1 < n:
-            val = float(e_arr[i].item())
-            rows[i][i + 1] = val
-            rows[i + 1][i] = val
-    w, v = _jnp_eigh(asarray(rows, dtype=d_arr.dtype))
+    n = d_arr.shape[0] if isinstance(d_arr.shape[0], int) else int(str(d_arr.shape[0]))
+    mat = diag(d_arr) if n <= 1 else (diag(d_arr) + diag(e_arr, k=1) + diag(e_arr, k=-1))
+    w, v = _jnp_eigh(mat)
     if eigvals_only:
         return w
     return w, v
@@ -276,6 +282,60 @@ def expm_frechet(
     if compute_expm:
         return ea, frechet
     return frechet
+
+
+@typing.overload
+def funm(
+    A: ArrayLike,
+    func: Callable[[ndarray], ndarray],
+    disp: Literal[True] = True,
+) -> ndarray:
+    """Overload for :func:`funm` when ``disp=True`` returning only ``f(A)``.
+
+    Args:
+        A: Square symmetric/Hermitian matrix.
+        func: Callable to evaluate on eigenvalues.
+        disp: Must be ``True``.
+
+    Returns:
+        ndarray: Evaluated matrix ``f(A)``.
+    """
+
+
+@typing.overload
+def funm(
+    A: ArrayLike,
+    func: Callable[[ndarray], ndarray],
+    disp: Literal[False],
+) -> tuple[ndarray, float]:
+    """Overload for :func:`funm` when ``disp=False`` returning ``(f(A), errest)``.
+
+    Args:
+        A: Square symmetric/Hermitian matrix.
+        func: Callable to evaluate on eigenvalues.
+        disp: Must be ``False``.
+
+    Returns:
+        tuple[ndarray, float]: ``(f(A), errest)``.
+    """
+
+
+@typing.overload
+def funm(
+    A: ArrayLike,
+    func: Callable[[ndarray], ndarray],
+    disp: bool,
+) -> ndarray | tuple[ndarray, float]:
+    """General overload for :func:`funm` with dynamic ``disp``.
+
+    Args:
+        A: Square symmetric/Hermitian matrix.
+        func: Callable to evaluate on eigenvalues.
+        disp: Whether to omit error estimate.
+
+    Returns:
+        ndarray | tuple[ndarray, float]: ``f(A)`` or ``(f(A), errest)``.
+    """
 
 
 def funm(
@@ -358,6 +418,72 @@ def inv(
     return _wrap(_ops.inv(_to_tensor(_ensure_float_array(a))))
 
 
+@typing.overload
+def lu(
+    a: ArrayLike,
+    permute_l: Literal[False] = False,
+    overwrite_a: bool = False,
+    check_finite: bool = True,
+    p_indices: bool = False,
+) -> tuple[ndarray, ndarray, ndarray]:
+    """Overload for :func:`lu` when ``permute_l=False`` returning ``(P, L, U)``.
+
+    Args:
+        a: 2D array to decompose.
+        permute_l: Must be ``False``.
+        overwrite_a: Compatibility flag.
+        check_finite: Compatibility flag.
+        p_indices: Return permutation indices instead of ``P``.
+
+    Returns:
+        tuple[ndarray, ndarray, ndarray]: ``(P, L, U)`` factors.
+    """
+
+
+@typing.overload
+def lu(
+    a: ArrayLike,
+    permute_l: Literal[True],
+    overwrite_a: bool = False,
+    check_finite: bool = True,
+    p_indices: bool = False,
+) -> tuple[ndarray, ndarray]:
+    """Overload for :func:`lu` when ``permute_l=True`` returning ``(PL, U)``.
+
+    Args:
+        a: 2D array to decompose.
+        permute_l: Must be ``True``.
+        overwrite_a: Compatibility flag.
+        check_finite: Compatibility flag.
+        p_indices: Compatibility flag.
+
+    Returns:
+        tuple[ndarray, ndarray]: ``(PL, U)`` factors.
+    """
+
+
+@typing.overload
+def lu(
+    a: ArrayLike,
+    permute_l: bool,
+    overwrite_a: bool = False,
+    check_finite: bool = True,
+    p_indices: bool = False,
+) -> tuple[ndarray, ndarray] | tuple[ndarray, ndarray, ndarray]:
+    """General overload for :func:`lu` with dynamic ``permute_l``.
+
+    Args:
+        a: 2D array to decompose.
+        permute_l: Perform ``P @ L`` multiplication.
+        overwrite_a: Compatibility flag.
+        check_finite: Compatibility flag.
+        p_indices: Return permutation indices instead of ``P``.
+
+    Returns:
+        tuple[ndarray, ndarray] | tuple[ndarray, ndarray, ndarray]: ``(P, L, U)`` or ``(PL, U)``.
+    """
+
+
 def lu(
     a: ArrayLike,
     permute_l: bool = False,
@@ -423,13 +549,17 @@ def lu_solve(
         ndarray: Solution array ``x``.
     """
     _ = (overwrite_b, check_finite)
-    lu_mat_raw, _piv = lu_and_piv
+    lu_mat_raw, piv_raw = lu_and_piv
     lu_mat = _ensure_float_array(lu_mat_raw)
     b_arr = _ensure_float_array(b)
-    n = int(lu_mat.shape[0])
-    l_part = tril(lu_mat, k=-1) + asarray([[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)], dtype=lu_mat.dtype)
+    n = lu_mat.shape[0] if isinstance(lu_mat.shape[0], int) else int(str(lu_mat.shape[0]))
+    eye_n = asarray([[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)], dtype=lu_mat.dtype)
+    l_part = tril(lu_mat, k=-1) + eye_n
     u_part = triu(lu_mat)
-    a_rec = l_part @ u_part
+    piv_arr = asarray(piv_raw, dtype=int32)
+    row_idx = arange(n, dtype=int32)[:, None]
+    p_mat = asarray(where(row_idx == piv_arr[None, :], 1.0, 0.0), dtype=lu_mat.dtype)
+    a_rec = p_mat @ l_part @ u_part
     if trans in (1, 2):
         a_rec = matrix_transpose(a_rec)
     return _jnp_solve(a_rec, b_arr)
@@ -507,7 +637,10 @@ def qr(
     """
     _ = (overwrite_a, lwork, pivoting, check_finite)
     np_mode = "complete" if mode == "full" else ("reduced" if mode == "economic" else mode)
-    return _wrap(_ops.qr(_to_tensor(_ensure_float_array(a)), mode=np_mode))
+    qr_res = _wrap(_ops.qr(_to_tensor(_ensure_float_array(a)), mode=np_mode))
+    if len(qr_res) >= 2:
+        return qr_res[0], qr_res[1]
+    return qr_res[0]
 
 
 def rsf2csf(
@@ -679,7 +812,13 @@ def svd(
         ndarray | tuple[ndarray, ndarray, ndarray]: ``(U, s, Vh)`` if ``compute_uv=True``, else ``s``.
     """
     _ = (overwrite_a, check_finite, lapack_driver)
-    return _wrap(_ops.svd(_to_tensor(_ensure_float_array(a)), full_matrices=full_matrices, compute_uv=compute_uv))
+    svd_raw = _ops.svd(_to_tensor(_ensure_float_array(a)), full_matrices=full_matrices, compute_uv=compute_uv)
+    if not compute_uv:
+        return _wrap(svd_raw[0])
+    svd_tup = _wrap(svd_raw)
+    if len(svd_tup) >= 3:
+        return svd_tup[0], svd_tup[1], svd_tup[2]
+    return svd_tup[0]
 
 
 def toeplitz(

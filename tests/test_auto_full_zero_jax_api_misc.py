@@ -6,33 +6,33 @@ import zero_jax
 import zero_jax.api.misc as mod
 import zero_jax.numpy as jnp
 from tests.conftest import assert_allclose
-from zero_jax._types import PyTree
+from zero_jax._types import ArrayProtocol, PyTree
 
 
 def test_checkpoint_and_remat() -> None:
     """Verify checkpoint and remat both direct and parameterized."""
 
     @mod.checkpoint
-    def f1(x: PyTree) -> PyTree:
+    def f1(x: int) -> int:
         """Direct checkpointed function.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            PyTree: Incremented value.
+            int: Incremented value.
         """
         return x + 1
 
     @mod.checkpoint(prevent_cse=False, policy=mod.checkpoint_policies.everything_saveable)
-    def f2(x: PyTree) -> PyTree:
+    def f2(x: int) -> int:
         """Parameterized checkpointed function.
 
         Args:
             x: Parameter ``x``.
 
         Returns:
-            PyTree: Doubled value.
+            int: Doubled value.
         """
         return x * 2
 
@@ -52,14 +52,14 @@ def test_closure_convert_and_make_jaxpr() -> None:
             self.w = jnp.array([1.0, 2.0])
             self.state = {"w": self.w}
 
-        def __call__(self, x: PyTree) -> PyTree:
+        def __call__(self, x: jnp.ndarray) -> jnp.ndarray:
             """Apply CallableObj.
 
             Args:
                 x: Parameter ``x``.
 
             Returns:
-                PyTree: Sum of input and weight.
+                jnp.ndarray: Sum of input and weight.
             """
             return x + self.w
 
@@ -69,7 +69,19 @@ def test_closure_convert_and_make_jaxpr() -> None:
     assert_allclose(conv_fn(jnp.array([3.0, 4.0])), [4.0, 6.0])
 
     captured_arr = jnp.array([5.0, 6.0])
-    _, fn_aux = mod.closure_convert(lambda x: x + captured_arr, jnp.array([1.0, 2.0]))
+
+    def _add_captured(x: jnp.ndarray) -> jnp.ndarray:
+        """Add captured array to ``x``.
+
+        Args:
+            x: Input array.
+
+        Returns:
+            jnp.ndarray: Shifted array.
+        """
+        return x + captured_arr
+
+    _, fn_aux = mod.closure_convert(_add_captured, jnp.array([1.0, 2.0]))
     assert len(fn_aux) == 1
 
     assert mod.getattr_safe_dict(len) == {}
@@ -79,13 +91,13 @@ def test_closure_convert_and_make_jaxpr() -> None:
 
     jaxpr_repr2, out_shape = mod.make_jaxpr(lambda x: x + 1, return_shape=True)(jnp.array([1.0, 2.0]))
     assert "lambda" in repr(jaxpr_repr2)
-    assert out_shape.shape == (2,)
+    assert isinstance(out_shape, ArrayProtocol) and out_shape.shape == (2,)
 
 
 def test_ensure_compile_time_eval_and_misc_helpers() -> None:
     """Verify ensure_compile_time_eval and miscellaneous helpers."""
     fn = mod.ensure_compile_time_eval(lambda x: x * 3)
-    assert callable(fn) and fn(4) == 12
+    assert fn(4) == 12
     import contextlib
 
     ctx = mod.ensure_compile_time_eval()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import zero_jax._compiler_proxy_ops as _ops
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap
 
 
@@ -15,7 +16,7 @@ def segment_max(
     unique_indices: bool = False,
     bucket_size: int | None = None,
     mode: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the maximum within segments of an array.
 
     Args:
@@ -43,7 +44,7 @@ def segment_min(
     unique_indices: bool = False,
     bucket_size: int | None = None,
     mode: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the minimum within segments of an array.
 
     Args:
@@ -71,7 +72,7 @@ def segment_prod(
     unique_indices: bool = False,
     bucket_size: int | None = None,
     mode: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the product within segments of an array.
 
     Args:
@@ -99,7 +100,7 @@ def segment_sum(
     unique_indices: bool = False,
     bucket_size: int | None = None,
     mode: str | None = None,
-) -> ArrayLikeSpec:
+) -> ndarray:
     """Compute the sum within segments of an array.
 
     Args:

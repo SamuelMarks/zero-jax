@@ -13,7 +13,7 @@ def test_gaussian_kde() -> None:
     kde = mod.gaussian_kde(jnp.array([0.0, 1.0, 2.0]))
     dens = kde(jnp.array([0.0, 1.0]))
     assert dens.shape == (2,)
-    assert float(dens[1].item()) > float(dens[0].item())
+    assert float(dens[1].item().real) > float(dens[0].item().real)
 
 
 def test_mode() -> None:
@@ -33,4 +33,4 @@ def test_sem() -> None:
     """Test sem."""
     s = mod.sem(jnp.array([1.0, 2.0, 3.0]))
     assert s.shape == ()
-    assert float(s.item()) > 0.5
+    assert float(s.item().real) > 0.5

@@ -14,7 +14,7 @@ def test_argnums_partial() -> None:
     assert mod.argnums_partial() == (None, ())
     fn, dyn = mod.argnums_partial(lambda a, b, c: a + b * c, 1, (10, 3, 4))
     assert dyn == (3,)
-    assert fn(5) == 10 + 5 * 4
+    assert fn is not None and fn(5) == 10 + 5 * 4
 
 
 def test_donation_vector() -> None:

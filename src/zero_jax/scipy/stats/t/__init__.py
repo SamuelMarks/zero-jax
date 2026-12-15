@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 
 from zero_jax._types import ArrayLikeSpec
+from zero_jax.numpy._ndarray import ndarray
 from zero_jax.numpy.lax_numpy import asarray, exp, float32, log, log1p
 from zero_jax.scipy.special import gammaln
 
 
-def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Student's T log probability distribution function.
 
     Args:
@@ -29,7 +30,7 @@ def logpdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale:
     return gammaln((df_arr + 1.0) * 0.5) - gammaln(df_arr * 0.5) - 0.5 * log(df_arr * math.pi) - log(scale_arr) - 0.5 * (df_arr + 1.0) * log1p((z * z) / df_arr)
 
 
-def pdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ArrayLikeSpec:
+def pdf(x: ArrayLikeSpec, df: ArrayLikeSpec, loc: ArrayLikeSpec = 0.0, scale: ArrayLikeSpec = 1.0) -> ndarray:
     """Student's T probability distribution function.
 
     Args:

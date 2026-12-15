@@ -14,25 +14,25 @@ def test_lax_cond(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def true_fn(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def true_fn(x: jnp_zero.ndarray) -> jnp_zero.ndarray:
         """Add ``1.0`` to ``x``.
 
         Args:
             x: Input value.
 
         Returns:
-            ArrayLikeSpec: Incremented value.
+            jnp_zero.ndarray: Incremented value.
         """
         return x + 1.0
 
-    def false_fn(x: ArrayLikeSpec) -> ArrayLikeSpec:
+    def false_fn(x: jnp_zero.ndarray) -> jnp_zero.ndarray:
         """Subtract ``1.0`` from ``x``.
 
         Args:
             x: Input value.
 
         Returns:
-            ArrayLikeSpec: Decremented value.
+            jnp_zero.ndarray: Decremented value.
         """
         return x - 1.0
 
@@ -54,7 +54,7 @@ def test_lax_scan(check_allclose: VariadicCallable[None]) -> None:
         check_allclose: Numerical closeness assertion fixture.
     """
 
-    def f(carry: ArrayLikeSpec, x: ArrayLikeSpec) -> tuple[ArrayLikeSpec, ArrayLikeSpec]:
+    def f(carry: jnp_zero.ndarray, x: jnp_zero.ndarray) -> tuple[jnp_zero.ndarray, jnp_zero.ndarray]:
         """Advance scan carry and compute step output.
 
         Args:
@@ -62,7 +62,7 @@ def test_lax_scan(check_allclose: VariadicCallable[None]) -> None:
             x: Current sequence element.
 
         Returns:
-            tuple[ArrayLikeSpec, ArrayLikeSpec]: Updated carry and step output.
+            tuple[jnp_zero.ndarray, jnp_zero.ndarray]: Updated carry and step output.
         """
         return carry + x, carry * x
 
