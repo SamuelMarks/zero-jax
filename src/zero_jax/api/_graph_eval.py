@@ -22,7 +22,7 @@ from ml_switcheroo_ir import (
 )
 from ml_switcheroo_ir.types import SymbolicIntWrapperProtocol, SymbolicNodeProtocol
 
-from zero_jax._types import ComparableProtocol, ToListProtocol
+from zero_jax._types import ComparableProtocol, PyTree, ToListProtocol
 
 _ONNX_CODE_TO_DTYPE_STR: dict[int, str] = {
     1: "float32",
@@ -71,6 +71,8 @@ _SIMPLE_OP_RENAMES: dict[str, str] = {
     "Subtract": "Sub",
     "Power": "Pow",
     "Matmul": "MatMul",
+    "Concatenate": "Concat",
+    "Permute": "Transpose",
 }
 
 
@@ -194,6 +196,12 @@ class ZeroJaxInterpreterBackend:
             raw_seq = raw_shape.tolist() if isinstance(raw_shape, ToListProtocol) else raw_shape
             cos_shape = tuple(int(d) for d in raw_seq if isinstance(d, (int, float))) if isinstance(raw_seq, (list, tuple)) else ()
             return base.execute_op("Full", cos_shape, kwargs.get("value", 0.0))
+        if op_type in ("Max", "Min") and len(args) >= 2:
+            elem_op = "Maximum" if op_type == "Max" else "Minimum"
+            acc = args[0]
+            for extra_arg in args[1:]:
+                acc = base.execute_op(elem_op, acc, extra_arg)
+            return acc
         if op_type in ("Cast", "cast"):
             call_kw = dict(kwargs)
             to_code = call_kw.pop("to", None)
@@ -222,13 +230,17 @@ class ZeroJaxInterpreterBackend:
             return base.execute_op("Squeeze", args[0], axis=ax_arg)
         if op_type in ("ReduceSum", "ReduceMax", "ReduceMin", "ReduceProd", "ReduceMean"):
             short_op = op_type.removeprefix("Reduce")
-            raw_axes = kwargs.get("axes", kwargs.get("axis"))
+            red_raw_axes: OpValue | PyTree = kwargs.get("axes", kwargs.get("axis"))
+            if red_raw_axes is None and len(args) >= 2:
+                red_raw_axes = args[1].tolist() if isinstance(args[1], ToListProtocol) else args[1]
             keep = builtins.bool(kwargs.get("keepdims", False))
-            if isinstance(raw_axes, Sequence) and not isinstance(raw_axes, (str, bytes)):
-                axes_tup = tuple(int(a) for a in raw_axes if isinstance(a, int))
+            if isinstance(red_raw_axes, Sequence) and not isinstance(red_raw_axes, (str, bytes)):
+                axes_tup = tuple(int(a) for a in red_raw_axes if isinstance(a, int))
+                if not axes_tup:
+                    return args[0]
                 red_ax_arg: int | tuple[int, ...] | None = axes_tup[0] if len(axes_tup) == 1 else axes_tup
-            elif isinstance(raw_axes, int):
-                red_ax_arg = raw_axes
+            elif isinstance(red_raw_axes, int):
+                red_ax_arg = red_raw_axes
             else:
                 red_ax_arg = None
             return base.execute_op(short_op, args[0], axis=red_ax_arg, keepdims=keep)
@@ -254,6 +266,19 @@ def _normalize_ir_shape(
     if raw_shape is None:
         return ()
     return tuple(d if isinstance(d, int) and not isinstance(d, builtins.bool) else str(d) for d in raw_shape)
+
+
+def _has_known_shape(graph: LogicalGraph, node_id: str) -> builtins.bool:
+    """Return ``True`` when ``node_id`` carries an explicit ``shape_metadata`` or ``input_specs`` entry.
+
+    Args:
+        graph: Enclosing logical graph.
+        node_id: Node or input identifier.
+
+    Returns:
+        bool: ``True`` if shape metadata is explicitly recorded for ``node_id``.
+    """
+    return (node_id in graph.nodes and graph.nodes[node_id].shape_metadata is not None) or node_id in graph.input_specs
 
 
 def _lookup_shape(graph: LogicalGraph, node_id: str) -> tuple[int | str, ...]:
@@ -363,6 +388,9 @@ def canonicalize_graph_for_onnx(graph: LogicalGraph) -> LogicalGraph:
 
         if op in ("BroadcastReduce", "BroadcastAlign") and len(mapped_ins) >= 2:
             cot_id, tgt_id = mapped_ins[0], mapped_ins[1]
+            if not _has_known_shape(out_graph, tgt_id) and node.shape_metadata is None:
+                remap[node.id] = cot_id
+                continue
             cot_shape = _lookup_shape(out_graph, cot_id)
             tgt_shape = _lookup_shape(out_graph, tgt_id) or node_shape
             cur_id = cot_id
@@ -448,9 +476,10 @@ def canonicalize_graph_for_onnx(graph: LogicalGraph) -> LogicalGraph:
 
         new_op = _SIMPLE_OP_RENAMES.get(op, op)
         new_attrs: dict[str, AttributeValue] = dict(node.attributes)
+        resolved_shape: tuple[int | str, ...] | None = _normalize_ir_shape(node.shape_metadata) if node.shape_metadata is not None else None
 
-        if new_op == "Transpose" and "axes" in new_attrs:
-            raw_ax = new_attrs.pop("axes")
+        if new_op == "Transpose" and ("axes" in new_attrs or "dims" in new_attrs):
+            raw_ax = new_attrs.pop("axes", new_attrs.pop("dims", None))
             if isinstance(raw_ax, Sequence) and not isinstance(raw_ax, (str, bytes)):
                 new_attrs["perm"] = [int(a) for a in raw_ax if isinstance(a, int)]
         elif new_op == "ExpandDims":
@@ -482,6 +511,29 @@ def canonicalize_graph_for_onnx(graph: LogicalGraph) -> LogicalGraph:
                 new_attrs["axes"] = sorted(int(a) if int(a) >= 0 else rk + int(a) for a in raw_ax if isinstance(a, int))
         elif new_op == "Identity":
             new_attrs = {}
+        elif new_op == "Reshape" and len(mapped_ins) == 1 and node.shape_metadata is not None:
+            sm_ints = [int(d) for d in node.shape_metadata if isinstance(d, int) and not isinstance(d, builtins.bool) and d >= 0]
+            if len(sm_ints) == len(node.shape_metadata) and len(sm_ints) > 0:
+                new_attrs["shape"] = sm_ints
+
+        if new_op == "ReduceSum" and node.id.startswith("unbcast_") and mapped_ins and node_shape:
+            unbcast_in_sh = _lookup_shape(out_graph, mapped_ins[0])
+            if unbcast_in_sh == node_shape:
+                remap[node.id] = mapped_ins[0]
+                continue
+
+        if new_op == "Transpose" and mapped_ins:
+            t_in_sh = _lookup_shape(out_graph, mapped_ins[0])
+            if t_in_sh:
+                raw_perm_attr = new_attrs.get("perm")
+                perm_seq = [int(a) for a in raw_perm_attr if isinstance(a, int)] if isinstance(raw_perm_attr, Sequence) and not isinstance(raw_perm_attr, (str, bytes)) else list(reversed(range(len(t_in_sh))))
+                if len(perm_seq) == len(t_in_sh):
+                    resolved_shape = tuple(t_in_sh[p] for p in perm_seq)
+        elif new_op == "MatMul" and len(mapped_ins) == 2:
+            m_lhs_sh = _lookup_shape(out_graph, mapped_ins[0])
+            m_rhs_sh = _lookup_shape(out_graph, mapped_ins[1])
+            if len(m_lhs_sh) >= 2 and len(m_rhs_sh) >= 2:
+                resolved_shape = (*m_lhs_sh[:-1], m_rhs_sh[-1])
 
         out_graph.nodes[node.id] = LogicalNode(
             id=node.id,
@@ -490,7 +542,7 @@ def canonicalize_graph_for_onnx(graph: LogicalGraph) -> LogicalGraph:
             inputs=mapped_ins,
             outputs=list(node.outputs),
             attributes=new_attrs,
-            shape_metadata=node.shape_metadata,
+            shape_metadata=resolved_shape,
             dtype=node.dtype,
             output_specs=list(node.output_specs),
             subgraphs=dict(node.subgraphs),

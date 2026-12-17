@@ -467,11 +467,17 @@ def conv_general_dilated(
     padded_nhwc, out_spatial = _apply_lhs_dilation_and_padding(x_nhwc, l_dil, eff_k, strides, padding)
     groups = builtins.max(1, int(feature_group_count))
     k_prod = math.prod(k_spatial)
+    k_width = k_prod * c_in_per_group
+    batch_dim: ShapeDim = x_nhwc.shape[0]
+    out_sp_prod = math.prod(out_spatial)
+    rows_2d: int = int(batch_dim) * out_sp_prod if (isinstance(batch_dim, int) and not isinstance(batch_dim, builtins.bool)) else -1
 
     if groups == 1:
         patches = _extract_im2col_patches_nhwc(padded_nhwc, k_spatial, r_dil, strides, out_spatial)
-        w_2d = c_reshape(w_hwio, (k_prod * c_in_per_group, c_out))
-        out_nhwc = c_matmul(patches, w_2d)
+        patches_2d = c_reshape(patches, (rows_2d, k_width))
+        w_2d = c_reshape(w_hwio, (k_width, c_out))
+        prod_2d = c_matmul(patches_2d, w_2d)
+        out_nhwc = c_reshape(prod_2d, (batch_dim, *out_spatial, c_out))
         return _permute_from_nhwc(out_nhwc, out_parsed)
 
     c_out_per_group = c_out // groups
@@ -483,9 +489,11 @@ def conv_general_dilated(
         out_hi = out_lo + c_out_per_group
         sub_x = _slice_axis_strided(padded_nhwc, rank - 1, in_lo, in_hi, 1)
         sub_patches = _extract_im2col_patches_nhwc(sub_x, k_spatial, r_dil, strides, out_spatial)
+        sub_patches_2d = c_reshape(sub_patches, (rows_2d, k_width))
         sub_w = _slice_axis_strided(w_hwio, n_sp + 1, out_lo, out_hi, 1)
-        sub_w_2d = c_reshape(sub_w, (k_prod * c_in_per_group, c_out_per_group))
-        group_outs.append(c_matmul(sub_patches, sub_w_2d))
+        sub_w_2d = c_reshape(sub_w, (k_width, c_out_per_group))
+        sub_prod_2d = c_matmul(sub_patches_2d, sub_w_2d)
+        group_outs.append(c_reshape(sub_prod_2d, (batch_dim, *out_spatial, c_out_per_group)))
     out_nhwc = c_concat(group_outs, axis=-1)
     return _permute_from_nhwc(out_nhwc, out_parsed)
 

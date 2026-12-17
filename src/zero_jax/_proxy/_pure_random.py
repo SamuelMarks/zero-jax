@@ -13,6 +13,7 @@ from ml_switcheroo_compiler.core.tensor import Tensor
 from zero_jax._proxy._canonical import (
     c_add,
     c_arange,
+    c_cast,
     c_div,
     c_mul,
     c_neg,
@@ -22,7 +23,6 @@ from zero_jax._proxy._canonical import (
     c_sum,
     c_where,
     c_zeros,
-    is_traced_call,
 )
 from zero_jax._proxy._pure_special import erfinv
 from zero_jax._types import ArrayLikeSpec, DTypeSpec, NamedProtocol, RealScalar, ShapeSpec, TensorOrScalar
@@ -108,9 +108,7 @@ def _cast_to_dtype(x: Tensor, target: DType) -> Tensor:
     """
     if x.dtype == target:
         return x
-    if is_traced_call(x) and "float" in target.value and "float" in x.dtype.value:
-        return x
-    return _t_op(_original_ops.cast(x, target))
+    return c_cast(x, target)
 
 
 def _fmod_prime(val: Tensor) -> Tensor:

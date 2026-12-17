@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import ParamSpec, TypeAlias
 
 from ml_switcheroo_compiler.contracts import (
     CheckedIso,
@@ -18,6 +19,7 @@ from ml_switcheroo_compiler.contracts import (
     TensorTree,
     verify_frontend_dialect_laws,
 )
+from ml_switcheroo_compiler.core.config import EagerExecutionScope
 from ml_switcheroo_compiler.core.device import Device as CompilerDevice
 from ml_switcheroo_compiler.core.dtype import DType as CompilerDType
 from ml_switcheroo_compiler.core.errors import (
@@ -26,6 +28,7 @@ from ml_switcheroo_compiler.core.errors import (
 )
 from ml_switcheroo_compiler.core.tensor import Tensor
 from ml_switcheroo_compiler.ops import array as _compiler_array
+from ml_switcheroo_compiler.serialization.codecs import FrozenTensorArchive
 from ml_switcheroo_ir import (
     Codec,
     CodecError,
@@ -37,12 +40,29 @@ from ml_switcheroo_ir import (
     Validation,
 )
 
+from zero_jax._algebra.errors import PyTreeStructureFault, raise_jax_boundary
+from zero_jax._device import Device
 from zero_jax._proxy._canonical import c_add as _compiler_add
 from zero_jax._proxy._canonical import c_matmul as _compiler_matmul
-from zero_jax._types import ArrayLikeSpec, ComparableProtocol, CustomStateMappingProtocol, OpValue, P, PyTree, as_variadic_callable
-from zero_jax.api.core import Device
+from zero_jax._proxy._canonical import c_reshape as _compiler_reshape
+from zero_jax._types import (
+    ArrayLikeSpec,
+    ComparableProtocol,
+    CustomStateMappingProtocol,
+    OpValue,
+    P,
+    PyTree,
+    VariadicCallable,
+    as_variadic_callable,
+    call_pytree_target,
+)
 from zero_jax.numpy.lax_numpy import _to_tensor, ndarray
 from zero_jax.random.prng import split as _prng_split
+
+_InitP = ParamSpec("_InitP")
+_ApplyP = ParamSpec("_ApplyP")
+
+StaticArgValue: TypeAlias = bool | int | float | str | tuple[int, ...] | None
 
 _CANONICAL_DTYPE_MAP: dict[str, CompilerDType] = {
     "float64": CompilerDType.float64,
@@ -76,6 +96,12 @@ class PurePyTreeModule:
     params: TensorTree
     buffers: TensorTree
     forward_fn: PureForwardFn
+
+
+JaxForwardCallable: TypeAlias = (
+    Callable[[dict[str, ndarray], ndarray], PyTree] | Callable[[dict[str, ndarray], ndarray, ndarray], PyTree] | Callable[[Mapping[str, ndarray], ndarray], PyTree] | Callable[[PyTree, ndarray], PyTree] | Callable[[PyTree, PyTree], PyTree] | VariadicCallable[PyTree] | ComparableProtocol
+)
+JaxDialectModule: TypeAlias = PurePyTreeModule | tuple[PyTree, JaxForwardCallable]
 
 
 def _array_to_compiler_tensor(arr: ndarray | ComparableProtocol) -> Result[CompilerDomainError, Tensor]:
@@ -442,16 +468,71 @@ def _extract_flat_tensor_dict(
 
 
 def functionalize_pytree_module(
-    module: PurePyTreeModule,
-) -> Result[CompilerDomainError, FunctionalizedModule[PurePyTreeModule]]:
-    """Decompose a ``PurePyTreeModule`` with arbitrary nested ``TensorTree`` state into a ``FunctionalizedModule``.
+    module: JaxDialectModule,
+) -> Result[CompilerDomainError, FunctionalizedModule[JaxDialectModule]]:
+    """Decompose a ``PurePyTreeModule`` or ``(params_pytree, forward_fn)`` pair into a ``FunctionalizedModule``.
 
     Args:
-        module: Pure PyTree module instance (supporting nested ``Mapping``s, ``tuple``s, ``list``s, or ``Tensor``s).
+        module: Pure PyTree module instance or ``(params_pytree, forward_fn)`` 2-tuple.
 
     Returns:
-        Result[CompilerDomainError, FunctionalizedModule[PurePyTreeModule]]: ``Ok`` functionalized witness or ``Err``.
+        Result[CompilerDomainError, FunctionalizedModule[JaxDialectModule]]: ``Ok`` functionalized witness or ``Err``.
     """
+    if isinstance(module, tuple):
+        if not callable(module[1]):
+            return Err(
+                InvariantViolationFault(
+                    subsystem="zero_jax.functionalize.pair",
+                    invariant="expected_params_and_callable_pair",
+                    context="Expected 2-tuple (params_pytree, forward_fn) with callable second element.",
+                )
+            )
+        raw_params, raw_fn = module
+
+        def _invoke_pair_fn(*xs: PyTree, **kws: PyTree) -> PyTree:
+            """Forward variadic PyTree arguments into ``raw_fn``.
+
+            Args:
+                *xs: Positional PyTree arguments ``(params, *inputs)``.
+                **kws: Optional static keyword arguments.
+
+            Returns:
+                PyTree: Forward output PyTree.
+            """
+            return call_pytree_target(raw_fn, xs, kws)
+
+        pure_mod = wrap_jax_model_pair(raw_params, _invoke_pair_fn)
+
+        def _reconstruct_pair(
+            params_tree: TensorTree,
+            buffers_tree: TensorTree,
+        ) -> Result[CompilerDomainError, JaxDialectModule]:
+            """Reconstruct ``(params_pytree, forward_fn)`` pair from updated ``TensorTree``s.
+
+            Args:
+                params_tree: Reconstructed trainable parameter ``TensorTree``.
+                buffers_tree: Reconstructed non-trainable buffer ``TensorTree``.
+
+            Returns:
+                Result[CompilerDomainError, JaxDialectModule]: ``Ok`` rebuilt ``(params, forward_fn)`` pair or ``Err``.
+            """
+            p_res = _validate_isomorphic_tensor_tree(params_tree, pure_mod.params, "zero_jax.functionalize.params")
+            if isinstance(p_res, Err):
+                return p_res
+            b_res = _validate_isomorphic_tensor_tree(buffers_tree, pure_mod.buffers, "zero_jax.functionalize.buffers")
+            if isinstance(b_res, Err):
+                return b_res
+            return Ok((_tensor_tree_to_jax_pytree(p_res.value), raw_fn))
+
+        return Ok(
+            FunctionalizedModule(
+                trainable_params=pure_mod.params,
+                non_trainable_buffers=pure_mod.buffers,
+                pure_forward=pure_mod.forward_fn,
+                reconstruct=_reconstruct_pair,
+            )
+        )
+
     init_p_res = _validate_tensor_tree(module.params, "zero_jax.functionalize.params")
     if isinstance(init_p_res, Err):
         return init_p_res
@@ -462,7 +543,7 @@ def functionalize_pytree_module(
     def _reconstruct(
         params_tree: TensorTree,
         buffers_tree: TensorTree,
-    ) -> Result[CompilerDomainError, PurePyTreeModule]:
+    ) -> Result[CompilerDomainError, JaxDialectModule]:
         """Reconstruct ``PurePyTreeModule`` from updated nested parameter and buffer ``TensorTree``s.
 
         Args:
@@ -470,7 +551,7 @@ def functionalize_pytree_module(
             buffers_tree: Reconstructed non-trainable buffer ``TensorTree``.
 
         Returns:
-            Result[CompilerDomainError, PurePyTreeModule]: ``Ok`` rebuilt module or ``Err``.
+            Result[CompilerDomainError, JaxDialectModule]: ``Ok`` rebuilt module or ``Err``.
         """
         params_res = _validate_isomorphic_tensor_tree(params_tree, init_p_res.value, "zero_jax.functionalize.params")
         if isinstance(params_res, Err):
@@ -539,28 +620,67 @@ def _tensor_tree_to_jax_pytree(tree: TensorTree) -> PyTree:
     return [_tensor_tree_to_jax_pytree(item) for item in tree]
 
 
+def _merge_pytree_mappings(primary: PyTree, secondary: PyTree) -> dict[str, PyTree]:
+    """Merge up to two ``Mapping`` PyTrees into a single ``dict[str, PyTree]``.
+
+    Args:
+        primary: Primary parameter PyTree mapping.
+        secondary: Secondary buffer PyTree mapping.
+
+    Returns:
+        dict[str, PyTree]: Combined dictionary of entries from ``primary`` and ``secondary``.
+    """
+    merged: dict[str, PyTree] = {}
+    if isinstance(primary, Mapping):
+        merged.update({str(k): v for k, v in primary.items()})
+    if isinstance(secondary, Mapping):
+        merged.update({str(k): v for k, v in secondary.items()})
+    return merged
+
+
 def wrap_jax_model_pair(
     init_params: PyTree,
     forward_fn: Callable[P, PyTree],
     init_buffers: PyTree | None = None,
+    *,
+    buffer_keys: Sequence[str] = (),
+    merge_buffers_into_params: bool = True,
+    static_kwargs: Mapping[str, StaticArgValue] | None = None,
 ) -> PurePyTreeModule:
     """Bridge a functional JAX ``(init_params, forward_fn)`` model pair into a ``PurePyTreeModule``.
 
-    Supports arbitrary nested parameter PyTrees (e.g. MLP, CNN, NanoGPT, Gemma 4, Qwen 3) and preserves
-    ``ProxyTensor`` identities end-to-end with zero ``.tolist()`` copies during AoT tracing via
-    ``trace_functionalized_module_to_proven_graph``.
+    Supports arbitrary nested parameter PyTrees (e.g. MLP, CNN, NanoGPT, Gemma 4, Qwen 3),
+    automatic partitioning of non-trainable running-stat keys (``buffer_keys``) from a single
+    parameter dictionary with optional re-merging on forward execution (``merge_buffers_into_params``),
+    and static keyword bindings (``static_kwargs``, e.g. ``{"is_training": False}``).
 
     Args:
         init_params: Initial parameter PyTree (nested dicts/tuples/lists of ``zero_jax.Array`` or ``Tensor``).
-        forward_fn: Pure JAX forward function ``(params, *inputs) -> output`` (or ``(params, buffers, *inputs) -> (output, new_buffers)`` when ``init_buffers`` is supplied).
+        forward_fn: Pure JAX forward function ``(params, *inputs, **static_kwargs) -> output`` (or ``(params, buffers, *inputs, **static_kwargs)`` when ``init_buffers`` is supplied or ``merge_buffers_into_params=False``).
         init_buffers: Optional initial non-trainable state buffers PyTree.
+        buffer_keys: Optional sequence of top-level dictionary keys in ``init_params`` to partition into ``buffers``.
+        merge_buffers_into_params: When ``True`` and ``buffer_keys`` partitioned ``init_params``, merges ``params`` and ``buffers`` back into a single ``dict[str, ndarray]`` passed to ``forward_fn``.
+        static_kwargs: Optional static keyword arguments bound onto every call to ``forward_fn``.
 
     Returns:
         PurePyTreeModule: Functionalized ``PurePyTreeModule`` ready for ``ZERO_JAX_DIALECT_CONTRACT``.
     """
-    lifted_params = _pytree_to_tensor_tree(init_params)
-    has_explicit_buffers = init_buffers is not None
-    lifted_buffers: TensorTree = _pytree_to_tensor_tree(init_buffers) if init_buffers is not None else {}
+    buf_key_set = {str(k) for k in buffer_keys}
+    bound_kw: dict[str, PyTree] = {str(k): val for k, val in static_kwargs.items()} if static_kwargs is not None else {}
+    if buf_key_set and isinstance(init_params, Mapping):
+        partitioned = True
+        train_map: dict[str, PyTree] = {str(k): v for k, v in init_params.items() if str(k) not in buf_key_set}
+        buf_map: dict[str, PyTree] = {str(k): v for k, v in init_params.items() if str(k) in buf_key_set}
+        if isinstance(init_buffers, Mapping):
+            buf_map.update({str(k): v for k, v in init_buffers.items()})
+        lifted_params = _pytree_to_tensor_tree(train_map)
+        lifted_buffers: TensorTree = _pytree_to_tensor_tree(buf_map)
+    else:
+        partitioned = False
+        lifted_params = _pytree_to_tensor_tree(init_params)
+        lifted_buffers = _pytree_to_tensor_tree(init_buffers) if init_buffers is not None else {}
+
+    has_separate_buffers = (init_buffers is not None and not partitioned) or (partitioned and not merge_buffers_into_params)
     vforward = as_variadic_callable(forward_fn)
 
     def _pure_forward(
@@ -587,15 +707,22 @@ def wrap_jax_model_pair(
 
         jax_params = _tensor_tree_to_jax_pytree(p_check.value)
         jax_inputs = tuple(ndarray(inp) for inp in inputs)
-        if has_explicit_buffers:
+
+        if partitioned and merge_buffers_into_params:
+            jax_buffers_merged = _tensor_tree_to_jax_pytree(b_check.value)
+            merged_state = _merge_pytree_mappings(jax_params, jax_buffers_merged)
+            out_merged = vforward(merged_state, *jax_inputs, **bound_kw)
+            return Ok((_pytree_to_tensor_tree(out_merged), b_check.value))
+
+        if has_separate_buffers:
             jax_buffers = _tensor_tree_to_jax_pytree(b_check.value)
-            raw_res = vforward(jax_params, jax_buffers, *jax_inputs)
+            raw_res = vforward(jax_params, jax_buffers, *jax_inputs, **bound_kw)
             if isinstance(raw_res, tuple) and len(raw_res) == 2:
                 out_pytree, next_buf_pytree = raw_res
                 return Ok((_pytree_to_tensor_tree(out_pytree), _pytree_to_tensor_tree(next_buf_pytree)))
             return Ok((_pytree_to_tensor_tree(raw_res), b_check.value))
 
-        out_pytree = vforward(jax_params, *jax_inputs)
+        out_pytree = vforward(jax_params, *jax_inputs, **bound_kw)
         return Ok((_pytree_to_tensor_tree(out_pytree), b_check.value))
 
     return PurePyTreeModule(
@@ -603,6 +730,89 @@ def wrap_jax_model_pair(
         buffers=lifted_buffers,
         forward_fn=_pure_forward,
     )
+
+
+def wrap_jax_init_apply(
+    init_fn: Callable[_InitP, PyTree],
+    apply_fn: Callable[_ApplyP, PyTree],
+    rng_key: ndarray,
+    *sample_inputs: PyTree,
+    buffer_keys: Sequence[str] = (),
+    merge_buffers_into_params: bool = True,
+    static_kwargs: Mapping[str, StaticArgValue] | None = None,
+) -> PurePyTreeModule:
+    """Initialize and wrap a functional JAX ``(init_fn, apply_fn)`` model pair into a ``PurePyTreeModule``.
+
+    Supports both pure ``init_fn(rng_key, *sample_inputs) -> params`` functions and ``stax``-style
+    ``init_fn(rng_key, input_shape) -> (output_shape, params)`` initializers.
+
+    Args:
+        init_fn: Parameter initialization function accepting ``(rng_key, *sample_inputs)``.
+        apply_fn: Pure forward application function ``(params, *inputs, **static_kwargs) -> output``.
+        rng_key: Stateless JAX PRNG key array of shape ``(2,)``.
+        *sample_inputs: Sample input arrays or shape tuples forwarded to ``init_fn``.
+        buffer_keys: Optional top-level parameter keys to partition into non-trainable ``buffers``.
+        merge_buffers_into_params: Whether partitioned buffers are merged back into ``params`` on ``apply_fn`` calls.
+        static_kwargs: Optional static keyword bindings passed to ``apply_fn``.
+
+    Returns:
+        PurePyTreeModule: Initialized and functionalized ``PurePyTreeModule``.
+    """
+    init_out = as_variadic_callable(init_fn)(rng_key, *sample_inputs)
+    init_params: PyTree = init_out[1] if (isinstance(init_out, tuple) and len(init_out) == 2 and isinstance(init_out[0], tuple) and all(isinstance(d, int) and not isinstance(d, bool) for d in init_out[0])) else init_out
+    return wrap_jax_model_pair(
+        init_params,
+        apply_fn,
+        buffer_keys=buffer_keys,
+        merge_buffers_into_params=merge_buffers_into_params,
+        static_kwargs=static_kwargs,
+    )
+
+
+def hydrate_jax_params_from_archive(
+    archive: FrozenTensorArchive,
+    *,
+    key_map: Mapping[str, str] | None = None,
+    shapes: Mapping[str, Sequence[int]] | None = None,
+    dtype: str = "float32",
+) -> dict[str, ndarray]:
+    """Hydrate a ``dict[str, ndarray]`` parameter dictionary from a canonical ``FrozenTensorArchive``.
+
+    Args:
+        archive: Immutable ``FrozenTensorArchive`` storing named flat float tuples.
+        key_map: Optional mapping ``{target_param_key: source_archive_key}`` (defaults to identity over all archive entries).
+        shapes: Optional mapping ``{target_param_key: target_shape}`` reshaping flat 1-D entries to N-D tensors.
+        dtype: Target floating-point dtype string (defaults to ``"float32"``).
+
+    Returns:
+        dict[str, ndarray]: Dictionary of hydrated ``zero_jax`` ``ndarray`` parameters.
+
+    Raises:
+        ValueError: If ``key_map`` references an archive key absent from ``archive``.
+    """
+    raw_entries = archive.to_dict()
+    resolved_pairs: list[tuple[str, str]] = [(str(dst_k), str(src_k)) for dst_k, src_k in key_map.items()] if key_map is not None else [(str(k), str(k)) for k in raw_entries]
+    comp_dt = _encode_jax_dtype(dtype)
+    hydrated: dict[str, ndarray] = {}
+    with EagerExecutionScope(True):
+        for dst_key, archive_key in resolved_pairs:
+            if archive_key not in raw_entries:
+                return raise_jax_boundary(
+                    Err(
+                        PyTreeStructureFault(
+                            expected_leaves=len(resolved_pairs),
+                            actual_leaves=len(raw_entries),
+                            context=f"hydrate_jax_params_from_archive: missing archive key {archive_key!r} for {dst_key!r}",
+                        )
+                    )
+                )
+            flat_vals = list(raw_entries[archive_key])
+            tensor = _compiler_array(flat_vals, dtype=comp_dt)
+            if shapes is not None and dst_key in shapes:
+                target_shape = tuple(int(d) for d in shapes[dst_key])
+                tensor = _compiler_reshape(tensor, target_shape)
+            hydrated[dst_key] = ndarray.from_compiler_tensor(tensor)
+    return hydrated
 
 
 def _tensors_equal(lhs: Tensor, rhs: Tensor) -> bool:
@@ -644,7 +854,7 @@ ZERO_JAX_EQUALITY_WITNESSES: DialectEqualityWitnesses[ndarray, str, Device, ndar
     rng_eq=ZERO_JAX_ARRAY_EQ,
 )
 
-ZERO_JAX_DIALECT_CONTRACT: FrontendDialectContract[ndarray, str, Device, PurePyTreeModule, ndarray] = FrontendDialectContract(
+ZERO_JAX_DIALECT_CONTRACT: FrontendDialectContract[ndarray, str, Device, JaxDialectModule, ndarray] = FrontendDialectContract(
     dialect_name="zero_jax",
     spatial_layout=SpatialLayout.NHWC,
     state_paradigm=StateParadigm.PURE_PYTREE,
@@ -695,11 +905,11 @@ def _linear_pure_forward(
     return Ok((out_val, buffers))
 
 
-def build_default_dialect_samples() -> DialectLawSamples[ndarray, str, Device, PurePyTreeModule, ndarray]:
+def build_default_dialect_samples() -> DialectLawSamples[ndarray, str, Device, JaxDialectModule, ndarray]:
     """Construct canonical sample values covering all five ``FrontendDialectContract`` law axes.
 
     Returns:
-        DialectLawSamples[ndarray, str, Device, PurePyTreeModule, ndarray]: Sample suite for law verification.
+        DialectLawSamples[ndarray, str, Device, JaxDialectModule, ndarray]: Sample suite for law verification.
     """
     arr_a = ndarray(_compiler_array([[1.0, 2.0], [3.0, 4.0]], dtype=CompilerDType.float32))
     arr_b = ndarray(_compiler_array([10, 20, 30], dtype=CompilerDType.int32))
@@ -748,7 +958,10 @@ def verify_zero_jax_dialect_contract() -> Validation[NonEmpty[CompilerDomainErro
 __all__ = [
     "COMPILER_TENSOR_VALUE_EQ",
     "Callable",
+    "JaxDialectModule",
+    "JaxForwardCallable",
     "PurePyTreeModule",
+    "StaticArgValue",
     "ZERO_JAX_ARRAY_EQ",
     "ZERO_JAX_DEVICE_CODEC",
     "ZERO_JAX_DEVICE_EQ",
@@ -760,6 +973,8 @@ __all__ = [
     "ZERO_JAX_TENSOR_ISO",
     "build_default_dialect_samples",
     "functionalize_pytree_module",
+    "hydrate_jax_params_from_archive",
     "verify_zero_jax_dialect_contract",
+    "wrap_jax_init_apply",
     "wrap_jax_model_pair",
 ]

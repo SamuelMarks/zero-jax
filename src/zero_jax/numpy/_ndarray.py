@@ -1311,6 +1311,128 @@ class ndarray:
         return tuple(int(d) if isinstance(d, int) and not isinstance(d, builtins.bool) else d for d in self._tensor.shape)
 
     @property
+    def concrete_shape(self) -> tuple[int, ...]:
+        """Return the validated concrete integer shape tuple of this array.
+
+        Validates that every dimension is a concrete Python ``int`` (excluding ``bool``,
+        ``str``, ``SymInt``, and ``SymNode``) and raises ``TracerIntegerConversionError``
+        when any dimension is symbolic.
+
+        Returns:
+            tuple[int, ...]: Validated concrete integer dimensions.
+
+        Raises:
+            TracerIntegerConversionError: If any dimension is symbolic or non-integer.
+        """
+        concrete_dims: list[int] = []
+        for dim in self._tensor.shape:
+            if not isinstance(dim, int) or isinstance(dim, builtins.bool):
+                from ml_switcheroo_ir import Err
+
+                from zero_jax._algebra.errors import TracerConcretizationFault, raise_jax_boundary
+
+                return raise_jax_boundary(
+                    Err(
+                        TracerConcretizationFault(
+                            conversion_kind="int",
+                            detail=f"ndarray.concrete_shape encountered non-concrete dimension {dim!r} in shape {self._tensor.shape!r}",
+                        )
+                    )
+                )
+            concrete_dims.append(int(dim))
+        return tuple(concrete_dims)
+
+    def to_compiler_tensor(self) -> Tensor:
+        """Return the underlying canonical ``ml_switcheroo_compiler.Tensor`` for this array.
+
+        When an AoT trace is active and this array wraps an eager buffer, lifts the buffer
+        into the active trace as a constant node cleanly.
+
+        Returns:
+            Tensor: Canonical compiler ``Tensor`` backing or representing this array.
+        """
+        return _to_tensor(self)
+
+    @classmethod
+    def from_compiler_tensor(cls, tensor: Tensor) -> ndarray:
+        """Construct an ``ndarray`` directly from a canonical ``ml_switcheroo_compiler.Tensor``.
+
+        Args:
+            tensor: Compiler ``Tensor`` instance (concrete or ``ProxyTensor``-backed).
+
+        Returns:
+            ndarray: Wrapped ``zero_jax`` array sharing ``tensor`` without host copies.
+        """
+        return cls(tensor)
+
+    def _extract_python_scalar(self) -> ScalarNumeric:
+        """Extract a single Python numeric scalar from ``self.tolist()`` without real-only coercion.
+
+        Returns:
+            ScalarNumeric: Extracted ``bool``, ``int``, ``float``, or ``complex`` scalar.
+        """
+        cur: PyTree = self.tolist()
+        while isinstance(cur, (list, tuple)) and cur:
+            cur = cur[0]
+        if isinstance(cur, (builtins.bool, int, float, complex)):
+            return cur
+        return float(self._tensor.item())
+
+    def scalar_float(self) -> float:
+        """Extract a concrete Python ``float`` from a scalar or single-element array.
+
+        Returns:
+            float: Extracted floating-point scalar (real part for complex dtypes).
+
+        Raises:
+            TracerArrayConversionError: If called on an abstract traced ``ProxyTensor`` array.
+        """
+        if isinstance(self._tensor.data, ProxyTensor):
+            from ml_switcheroo_ir import Err
+
+            from zero_jax._algebra.errors import TracerConcretizationFault, raise_jax_boundary
+
+            return raise_jax_boundary(
+                Err(
+                    TracerConcretizationFault(
+                        conversion_kind="array",
+                        detail="Cannot extract concrete scalar_float() from a traced ndarray.",
+                    )
+                )
+            )
+        raw = self._extract_python_scalar()
+        if isinstance(raw, complex):
+            return float(raw.real)
+        return float(raw)
+
+    def scalar_int(self) -> int:
+        """Extract a concrete Python ``int`` from a scalar or single-element array.
+
+        Returns:
+            int: Extracted integer scalar (truncated real part for float/complex dtypes).
+
+        Raises:
+            TracerIntegerConversionError: If called on an abstract traced ``ProxyTensor`` array.
+        """
+        if isinstance(self._tensor.data, ProxyTensor):
+            from ml_switcheroo_ir import Err
+
+            from zero_jax._algebra.errors import TracerConcretizationFault, raise_jax_boundary
+
+            return raise_jax_boundary(
+                Err(
+                    TracerConcretizationFault(
+                        conversion_kind="int",
+                        detail="Cannot extract concrete scalar_int() from a traced ndarray.",
+                    )
+                )
+            )
+        raw = self._extract_python_scalar()
+        if isinstance(raw, complex):
+            return int(raw.real)
+        return int(raw)
+
+    @property
     def ndim(self) -> int:
         """Get the number of dimensions of the array.
 

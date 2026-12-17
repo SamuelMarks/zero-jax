@@ -78,9 +78,11 @@ from zero_jax.stages import Lowered, Traced, TypedLowered, TypedTraced
 from zero_jax.tree_util import tree_flatten, tree_map, tree_unflatten
 from zero_jax.tree_util.pytree import PyTreeDef
 
+_ParamT = TypeVar("_ParamT", bound=PyTree)
 _Arg0T = TypeVar("_Arg0T", bound=PyTree)
 _Arg1T = TypeVar("_Arg1T", bound=PyTree)
 _Arg2T = TypeVar("_Arg2T", bound=PyTree)
+_Arg3T = TypeVar("_Arg3T", bound=PyTree)
 _ValT = TypeVar("_ValT", bound=PyTree)
 _AuxT = TypeVar("_AuxT", bound=PyTree)
 
@@ -698,13 +700,17 @@ def _value_and_grad_impl(
 
     proven_bwd = grad_proven(ad_fwd, wrt=valid_input_ids, output_id=loss_id)
     bwd_graph = proven_bwd.value.graph if isinstance(proven_bwd, Ok) else ir_grad(ad_fwd, wrt=valid_input_ids, output_id=loss_id)
-    grad_out_ids = list(bwd_graph.outputs)
-
-    # Append primary and aux tensor outputs so one graph evaluation/splice produces both value and gradients
+    raw_grad_outs = list(bwd_graph.outputs)
     aux_tensor_ids = [aid for is_t, aid, _, _, _ in aux_entries if is_t and aid is not None]
-    for extra_oid in [*primary_ids, *aux_tensor_ids]:
-        if extra_oid not in bwd_graph.outputs:
-            bwd_graph.outputs.append(extra_oid)
+    bwd_graph.outputs = [*raw_grad_outs, *primary_ids, *aux_tensor_ids]
+    bwd_graph = canonicalize_graph_for_onnx(bwd_graph)
+    n_grad = len(raw_grad_outs)
+    n_prim = len(primary_ids)
+    grad_out_ids = list(bwd_graph.outputs[:n_grad])
+    primary_ids = list(bwd_graph.outputs[n_grad : n_grad + n_prim])
+    remapped_aux_iter = iter(bwd_graph.outputs[n_grad + n_prim :])
+    aux_entries = [(is_t, next(remapped_aux_iter) if (is_t and aid is not None) else None, raw_s, ash, adt) for is_t, aid, raw_s, ash, adt in aux_entries]
+    bwd_graph.outputs = list(dict.fromkeys(bwd_graph.outputs))
 
     if outer_traced:
         outer_raw_ids, _, _ = TracingNodeBuilder.extract_proxy_inputs(list(valid_t_args))
@@ -888,14 +894,14 @@ def grad(
 
 @typing.overload
 def grad(
-    fun: Callable[[_Arg0T], PyTree],
+    fun: Callable[[_ParamT], PyTree],
     argnums: Literal[0] = 0,
     has_aux: Literal[False] = False,
     holomorphic: bool = False,
     allow_int: bool = False,
     reduce_axes: Sequence[str] = (),
-) -> Callable[[_Arg0T], _Arg0T]:
-    """Overload for 1-argument :func:`grad` preserving argument ``0``'s exact type.
+) -> Callable[[_ParamT], _ParamT]:
+    """Overload for 1-argument :func:`grad` preserving argument ``0``'s exact ``_ParamT`` type.
 
     Args:
         fun: 1-argument scalar-valued function.
@@ -906,20 +912,20 @@ def grad(
         reduce_axes: Axis names to reduce over.
 
     Returns:
-        Callable[[_Arg0T], _Arg0T]: Function returning gradient matching argument ``0``.
+        Callable[[_ParamT], _ParamT]: Function returning gradient matching argument ``0``.
     """
 
 
 @typing.overload
 def grad(
-    fun: Callable[[_Arg0T, _Arg1T], PyTree],
+    fun: Callable[[_ParamT, _Arg1T], PyTree],
     argnums: Literal[0] = 0,
     has_aux: Literal[False] = False,
     holomorphic: bool = False,
     allow_int: bool = False,
     reduce_axes: Sequence[str] = (),
-) -> Callable[[_Arg0T, _Arg1T], _Arg0T]:
-    """Overload for 2-argument :func:`grad` differentiating argument ``0``.
+) -> Callable[[_ParamT, _Arg1T], _ParamT]:
+    """Overload for 2-argument :func:`grad` differentiating argument ``0`` preserving ``_ParamT``.
 
     Args:
         fun: 2-argument scalar-valued function.
@@ -930,20 +936,20 @@ def grad(
         reduce_axes: Axis names to reduce over.
 
     Returns:
-        Callable[[_Arg0T, _Arg1T], _Arg0T]: Function returning gradient matching argument ``0``.
+        Callable[[_ParamT, _Arg1T], _ParamT]: Function returning gradient matching argument ``0``.
     """
 
 
 @typing.overload
 def grad(
-    fun: Callable[[_Arg0T, _Arg1T, _Arg2T], PyTree],
+    fun: Callable[[_ParamT, _Arg1T, _Arg2T], PyTree],
     argnums: Literal[0] = 0,
     has_aux: Literal[False] = False,
     holomorphic: bool = False,
     allow_int: bool = False,
     reduce_axes: Sequence[str] = (),
-) -> Callable[[_Arg0T, _Arg1T, _Arg2T], _Arg0T]:
-    """Overload for 3-argument :func:`grad` differentiating argument ``0``.
+) -> Callable[[_ParamT, _Arg1T, _Arg2T], _ParamT]:
+    """Overload for 3-argument :func:`grad` differentiating argument ``0`` preserving ``_ParamT``.
 
     Args:
         fun: 3-argument scalar-valued function.
@@ -954,7 +960,31 @@ def grad(
         reduce_axes: Axis names to reduce over.
 
     Returns:
-        Callable[[_Arg0T, _Arg1T, _Arg2T], _Arg0T]: Function returning gradient matching argument ``0``.
+        Callable[[_ParamT, _Arg1T, _Arg2T], _ParamT]: Function returning gradient matching argument ``0``.
+    """
+
+
+@typing.overload
+def grad(
+    fun: Callable[[_ParamT, _Arg1T, _Arg2T, _Arg3T], PyTree],
+    argnums: Literal[0] = 0,
+    has_aux: Literal[False] = False,
+    holomorphic: bool = False,
+    allow_int: bool = False,
+    reduce_axes: Sequence[str] = (),
+) -> Callable[[_ParamT, _Arg1T, _Arg2T, _Arg3T], _ParamT]:
+    """Overload for 4-argument :func:`grad` differentiating argument ``0`` preserving ``_ParamT``.
+
+    Args:
+        fun: 4-argument scalar-valued function with leading parameter ``_ParamT``.
+        argnums: Argument index ``0``.
+        has_aux: Must be ``False``.
+        holomorphic: Whether ``fun`` is holomorphic.
+        allow_int: Whether integer inputs are allowed.
+        reduce_axes: Axis names to reduce over.
+
+    Returns:
+        Callable[[_ParamT, _Arg1T, _Arg2T, _Arg3T], _ParamT]: Function returning gradient matching argument ``0``.
     """
 
 
@@ -1052,13 +1082,85 @@ def grad(
 
 @typing.overload
 def value_and_grad(
-    fun: Callable[Concatenate[_Arg0T, P], _ValT],
+    fun: Callable[[_ParamT], _ValT],
     argnums: Literal[0] = 0,
     has_aux: bool = False,
     holomorphic: bool = False,
     allow_int: bool = False,
     reduce_axes: Sequence[str] = (),
-) -> Callable[Concatenate[_Arg0T, P], tuple[_ValT, _Arg0T]]:
+) -> Callable[[_ParamT], tuple[_ValT, _ParamT]]:
+    """Overload for 1-argument :func:`value_and_grad` preserving exact value and ``_ParamT`` gradient types.
+
+    Args:
+        fun: 1-argument function over ``_ParamT``.
+        argnums: Argument index ``0``.
+        has_aux: Whether ``fun`` returns ``(value, aux)``.
+        holomorphic: Whether ``fun`` is holomorphic.
+        allow_int: Whether integer differentiation is allowed.
+        reduce_axes: Axis names to reduce over.
+
+    Returns:
+        Callable[[_ParamT], tuple[_ValT, _ParamT]]: Function returning ``(value, grad)``.
+    """
+
+
+@typing.overload
+def value_and_grad(
+    fun: Callable[[_ParamT, _Arg1T], _ValT],
+    argnums: Literal[0] = 0,
+    has_aux: bool = False,
+    holomorphic: bool = False,
+    allow_int: bool = False,
+    reduce_axes: Sequence[str] = (),
+) -> Callable[[_ParamT, _Arg1T], tuple[_ValT, _ParamT]]:
+    """Overload for 2-argument :func:`value_and_grad` differentiating argument ``0`` preserving ``_ParamT``.
+
+    Args:
+        fun: 2-argument function with leading parameter ``_ParamT``.
+        argnums: Argument index ``0``.
+        has_aux: Whether ``fun`` returns ``(value, aux)``.
+        holomorphic: Whether ``fun`` is holomorphic.
+        allow_int: Whether integer differentiation is allowed.
+        reduce_axes: Axis names to reduce over.
+
+    Returns:
+        Callable[[_ParamT, _Arg1T], tuple[_ValT, _ParamT]]: Function returning ``(value, grad)``.
+    """
+
+
+@typing.overload
+def value_and_grad(
+    fun: Callable[[_ParamT, _Arg1T, _Arg2T], _ValT],
+    argnums: Literal[0] = 0,
+    has_aux: bool = False,
+    holomorphic: bool = False,
+    allow_int: bool = False,
+    reduce_axes: Sequence[str] = (),
+) -> Callable[[_ParamT, _Arg1T, _Arg2T], tuple[_ValT, _ParamT]]:
+    """Overload for 3-argument :func:`value_and_grad` differentiating argument ``0`` preserving ``_ParamT``.
+
+    Args:
+        fun: 3-argument function with leading parameter ``_ParamT``.
+        argnums: Argument index ``0``.
+        has_aux: Whether ``fun`` returns ``(value, aux)``.
+        holomorphic: Whether ``fun`` is holomorphic.
+        allow_int: Whether integer differentiation is allowed.
+        reduce_axes: Axis names to reduce over.
+
+    Returns:
+        Callable[[_ParamT, _Arg1T, _Arg2T], tuple[_ValT, _ParamT]]: Function returning ``(value, grad)``.
+    """
+
+
+@typing.overload
+def value_and_grad(
+    fun: Callable[Concatenate[_ParamT, P], _ValT],
+    argnums: Literal[0] = 0,
+    has_aux: bool = False,
+    holomorphic: bool = False,
+    allow_int: bool = False,
+    reduce_axes: Sequence[str] = (),
+) -> Callable[Concatenate[_ParamT, P], tuple[_ValT, _ParamT]]:
     """Overload for :func:`value_and_grad` differentiating argument ``0`` preserving exact value and gradient types.
 
     Args:
@@ -1070,7 +1172,7 @@ def value_and_grad(
         reduce_axes: Axis names to reduce over.
 
     Returns:
-        Callable[Concatenate[_Arg0T, P], tuple[_ValT, _Arg0T]]: Function returning ``(value, grad)``.
+        Callable[Concatenate[_ParamT, P], tuple[_ValT, _ParamT]]: Function returning ``(value, grad)``.
     """
 
 

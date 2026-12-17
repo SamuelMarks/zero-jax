@@ -21,8 +21,7 @@ from zero_jax._proxy._canonical import c_zeros, is_traced_call
 from zero_jax._types import ArrayLikeSpec, P, PyTree, R, invoke_pytree_callable
 from zero_jax.numpy import asarray, flip, stack
 from zero_jax.numpy.lax_numpy import _to_tensor, _wrap, ndarray
-from zero_jax.tree_util import tree_flatten, tree_leaves, tree_map, tree_unflatten
-from zero_jax.tree_util.pytree import _tree_map_preserving
+from zero_jax.tree_util.pytree import _tree_map_preserving, tree_flatten, tree_leaves, tree_map, tree_unflatten
 
 _CarryT = TypeVar("_CarryT", bound=PyTree)
 _XT = TypeVar("_XT", bound=PyTree)

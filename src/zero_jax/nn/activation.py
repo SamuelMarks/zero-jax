@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import math
 import typing
 from typing import Literal
@@ -183,7 +184,6 @@ def logsumexp(
 
     # sum
     sum_exp = ops.sum(terms, axis=axis, keepdims=keepdims)
-    sign = ops.sign(sum_exp)
     log_sum_exp = ops.log(ops.abs(sum_exp) if return_sign else sum_exp)
 
     if not keepdims:
@@ -192,7 +192,7 @@ def logsumexp(
     res = ops.add(log_sum_exp, amax)
 
     if return_sign:
-        return _wrap(res), _wrap(sign)
+        return _wrap(res), _wrap(ops.sign(sum_exp))
     return _wrap(res)
 
 
@@ -289,6 +289,42 @@ def softmax(
     return _wrap(res)
 
 
+def _build_causal_attention_bias(t_len: int, s_len: int, ref_logits: ndarray) -> ndarray:
+    """Construct a ``(t_len, s_len)`` additive lower-triangular causal bias (``0.0`` for ``j <= i``, ``-1e9`` for ``j > i``).
+
+    In eager mode uses vectorized ``arange`` comparison; in AoT traced mode synthesizes rows from
+    ``Slice`` + scalar ``Mul``/``Add`` + ``Concat`` so traced graphs contain zero ``GreaterOrEqual``,
+    zero ``ConstantOfShape``, and zero Python-list float ``Constant`` nodes across all 23 backends.
+
+    Args:
+        t_len: Query sequence length ``T >= 1``.
+        s_len: Key/value sequence length ``S >= 1``.
+        ref_logits: Reference attention logits array providing target dtype, ``Slice`` anchor, and trace status.
+
+    Returns:
+        ndarray: Causal bias array of shape ``(t_len, s_len)``.
+    """
+    from zero_jax._proxy._canonical import c_add, c_concat, c_mul, c_reshape, is_traced_call
+    from zero_jax.numpy import arange, where
+
+    if not is_traced_call(ref_logits._tensor):
+        causal = arange(t_len)[:, None] >= arange(s_len)[None, :]
+        return where(causal, 0.0, -1e9).astype(ref_logits.dtype)
+
+    first_cell = ref_logits[tuple(slice(0, 1) for _ in range(ref_logits.ndim))]
+    z1 = c_mul(c_reshape(first_cell._tensor, (1,)), 0.0)
+    neg_inf1 = c_add(z1, -1e9)
+    rows = []
+    for row_idx in range(t_len):
+        valid_n = builtins.min(s_len, row_idx + 1)
+        mask_n = s_len - valid_n
+        cells = [*([z1] * valid_n), *([neg_inf1] * mask_n)]
+        row_1d = c_concat(cells, axis=0) if len(cells) > 1 else cells[0]
+        rows.append(c_reshape(row_1d, (1, s_len)))
+    stacked = c_concat(rows, axis=0) if len(rows) > 1 else rows[0]
+    return ndarray(stacked)
+
+
 @typing.overload
 def dot_product_attention(
     query: ArrayLikeSpec,
@@ -378,7 +414,11 @@ def dot_product_attention(
     return_residual: bool = False,
     implementation: str | None = None,
 ) -> ndarray | tuple[ndarray, ndarray]:
-    """Compute scaled dot-product attention ``softmax((Q K^T) * scale + bias) V``.
+    """Compute scaled dot-product attention ``softmax((Q K^T) * scale + bias) V`` with Grouped-Query Attention (GQA).
+
+    Supports multi-head and grouped-query attention ``(..., T, N, H)`` against ``(..., S, K, H)``
+    whenever ``N % K == 0`` by repeating K/V heads in contiguous groups ``repeats = N // K``,
+    matching upstream ``jax.nn.dot_product_attention`` semantics in both Eager and AoT modes.
 
     Args:
         query: Query tensor of shape ``(..., T, N, H)`` or ``(..., T, H)``.
@@ -395,10 +435,16 @@ def dot_product_attention(
         implementation: Optional backend implementation string.
 
     Returns:
-        ArrayLikeSpec: Attention output array, or ``(output, residual)`` if ``return_residual=True``.
+        ndarray | tuple[ndarray, ndarray]: Attention output array, or ``(output, residual)`` if ``return_residual=True``.
+
+    Raises:
+        ValueError: If multi-head ``num_q_heads`` is not divisible by ``num_kv_heads``.
     """
     _ = (query_seq_lengths, key_value_seq_lengths, local_window_size, implementation)
-    from zero_jax.numpy import arange, asarray, matmul, moveaxis, ones, swapaxes, tril, where
+    from ml_switcheroo_ir import Err
+
+    from zero_jax._algebra.errors import ShapeBroadcastFault, raise_jax_boundary
+    from zero_jax.numpy import asarray, concatenate, matmul, moveaxis, reshape, swapaxes, where
 
     q = asarray(query)
     k = asarray(key)
@@ -407,18 +453,44 @@ def dot_product_attention(
     head_dim_f = float(head_dim if isinstance(head_dim, int) else int(str(head_dim)))
     eff_scale = (1.0 / math.sqrt(head_dim_f)) if scale is None else float(scale)
 
-    if q.ndim >= 3 and k.ndim >= 3 and q.shape[-2] == k.shape[-2]:
+    if q.ndim >= 3 and k.ndim >= 3:
+        n_heads = q.shape[-2]
+        kv_heads = k.shape[-2]
+        if n_heads == kv_heads:
+            k_heads = k
+            v_heads = v
+        else:
+            n_int = int(n_heads) if isinstance(n_heads, int) else 1
+            kv_int = int(kv_heads) if isinstance(kv_heads, int) else 1
+            if kv_int <= 0 or (n_int % kv_int) != 0:
+                q_concrete = tuple(int(d) for d in q.shape if isinstance(d, int) and not isinstance(d, builtins.bool))
+                k_concrete = tuple(int(d) for d in k.shape if isinstance(d, int) and not isinstance(d, builtins.bool))
+                return raise_jax_boundary(
+                    Err(
+                        ShapeBroadcastFault(
+                            lhs_shape=q_concrete,
+                            rhs_shape=k_concrete,
+                            operation="dot_product_attention",
+                            detail=f"Query head count ({n_int}) must be divisible by key/value head count ({kv_int}).",
+                        )
+                    )
+                )
+            repeats = n_int // kv_int
+            k_exp = reshape(k, (*k.shape[:-2], kv_int, 1, k.shape[-1]))
+            v_exp = reshape(v, (*v.shape[:-2], kv_int, 1, v.shape[-1]))
+            k_heads = reshape(concatenate([k_exp] * repeats, axis=-2), (*k.shape[:-2], n_int, k.shape[-1]))
+            v_heads = reshape(concatenate([v_exp] * repeats, axis=-2), (*v.shape[:-2], n_int, v.shape[-1]))
+
         q_m = moveaxis(q, -2, -3)
-        k_m = moveaxis(k, -2, -3)
-        v_m = moveaxis(v, -2, -3)
+        k_m = moveaxis(k_heads, -2, -3)
+        v_m = moveaxis(v_heads, -2, -3)
         logits = matmul(q_m, swapaxes(k_m, -1, -2)) * eff_scale
         if bias is not None:
             logits = logits + asarray(bias)
         if is_causal:
-            t_len = q.shape[-3]
-            s_len = k.shape[-3]
-            causal = arange(t_len)[:, None] >= arange(s_len)[None, :]
-            logits = where(causal, logits, -1e9)
+            t_int = int(q.shape[-3]) if isinstance(q.shape[-3], int) else 1
+            s_int = int(k.shape[-3]) if isinstance(k.shape[-3], int) else 1
+            logits = logits + _build_causal_attention_bias(t_int, s_int, logits)
         if mask is not None:
             logits = where(asarray(mask), logits, -1e9)
         weights = softmax(logits, axis=-1)
@@ -432,8 +504,9 @@ def dot_product_attention(
     if bias is not None:
         logits = logits + asarray(bias)
     if is_causal:
-        causal_mask = tril(ones((logits.shape[-2], logits.shape[-1])))
-        logits = where(causal_mask > 0, logits, -1e9)
+        t_2d = int(logits.shape[-2]) if isinstance(logits.shape[-2], int) else 1
+        s_2d = int(logits.shape[-1]) if isinstance(logits.shape[-1], int) else 1
+        logits = logits + _build_causal_attention_bias(t_2d, s_2d, logits)
     if mask is not None:
         logits = where(asarray(mask), logits, -1e9)
     weights = softmax(logits, axis=-1)

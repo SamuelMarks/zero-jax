@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+from zero_jax._algebra.dialect import (
+    ZERO_JAX_DIALECT_CONTRACT,
+    JaxDialectModule,
+    JaxForwardCallable,
+    PurePyTreeModule,
+    StaticArgValue,
+    functionalize_pytree_module,
+    hydrate_jax_params_from_archive,
+    wrap_jax_init_apply,
+    wrap_jax_model_pair,
+)
 from zero_jax._algebra.errors import (
     ZERO_JAX_ERROR_EQ,
     ZERO_JAX_ERROR_PRETTY,
@@ -36,6 +47,10 @@ from zero_jax._algebra.identifiers import (
     parse_export_platform,
     validate_axis_index,
     validate_shape_dims,
+)
+from zero_jax._algebra.nn_primitives import (
+    apply_rotary_embedding,
+    rms_norm,
 )
 from zero_jax._algebra.pipeline import (
     FROZEN_LOGICAL_GRAPH_EQ,
@@ -76,26 +91,34 @@ __all__ = [
     "FrozenLogicalGraph",
     "FullyVerifiedPhase",
     "IrUpstreamDomainFault",
+    "JaxDialectModule",
+    "JaxForwardCallable",
     "MeshAxisName",
     "NodeId",
     "OpName",
     "PRNGKeyDisciplineFault",
     "ProvenGraph",
+    "PurePyTreeModule",
     "PyTreeStructureFault",
     "ShapeBroadcastFault",
     "ShardingTopologyFault",
     "SsaValueName",
+    "StaticArgValue",
     "TracerConcretizationFault",
     "ValidatedShape",
+    "ZERO_JAX_DIALECT_CONTRACT",
     "ZERO_JAX_ERROR_EQ",
     "ZERO_JAX_ERROR_PRETTY",
     "ZeroJaxDomainError",
+    "apply_rotary_embedding",
     "compile_verified_jax_graph",
     "estimate_frozen_graph_cost",
     "evaluate_proven_jax_graph",
     "fold_zero_jax_error",
     "format_zero_jax_error",
     "freeze_jax_graph",
+    "functionalize_pytree_module",
+    "hydrate_jax_params_from_archive",
     "optimize_proven_jax_graph",
     "parse_checkpoint_tag",
     "parse_export_platform",
@@ -103,9 +126,12 @@ __all__ = [
     "prove_jax_graph_fully_verified",
     "raise_jax_boundary",
     "render_frozen_graph_ir",
+    "rms_norm",
     "to_jax_exception",
     "upgrade_jax_graph_schema",
     "upgrade_jax_graph_sharding",
     "validate_axis_index",
     "validate_shape_dims",
+    "wrap_jax_init_apply",
+    "wrap_jax_model_pair",
 ]

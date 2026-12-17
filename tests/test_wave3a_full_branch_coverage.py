@@ -491,7 +491,7 @@ def test_binder_canonical_special_linalg_and_random_branches() -> None:
         assert isinstance(c_triu(sym_mat).data, ProxyTensor)
         assert isinstance(c_cast(sym_bool, "float32").data, ProxyTensor)
         assert isinstance(_slice_axis_range(sym_mat, -1, 0, 1, squeeze_dim=True).data, ProxyTensor)
-        assert _cast_to_dtype(sym_f64, CompilerDType.Float32) is sym_f64
+        assert _cast_to_dtype(sym_f64, CompilerDType.Float32).dtype == CompilerDType.Float32
 
     # _pure_special
     assert _as_float_tensor(2).dtype == compiler_config.default_float_dtype
