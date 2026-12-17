@@ -510,10 +510,15 @@ def test_gqa_dot_product_attention_rmsnorm_rope_and_23_backends() -> None:
 
 def test_interpreter_backend_onnx_ops_and_canonicalize_edge_branches() -> None:
     """Exercise remaining ONNX op dispatch and ``canonicalize_graph_for_onnx`` edge branches."""
+    import ml_switcheroo_compiler.ops as compiler_ops
     from ml_switcheroo_ir import LogicalGraph, LogicalNode
 
     from zero_jax._algebra.dialect import _merge_pytree_mappings
-    from zero_jax.api._graph_eval import ZERO_JAX_INTERPRETER_BACKEND, canonicalize_graph_for_onnx
+    from zero_jax.api._graph_eval import (
+        ZERO_JAX_INTERPRETER_BACKEND,
+        canonicalize_graph_for_onnx,
+        evaluate_jax_graph,
+    )
 
     # 1-D single-element scalar extraction & empty-array scalar ValueError fallback
     assert math.isclose(jnp.array([3.25], dtype=jnp.float32).scalar_float(), 3.25, rel_tol=1e-6)
@@ -544,11 +549,11 @@ def test_interpreter_backend_onnx_ops_and_canonicalize_edge_branches() -> None:
     min_elem = ZERO_JAX_INTERPRETER_BACKEND.execute_op("Min", raw_vec, 2.0)
     assert max_elem is not None and min_elem is not None
 
-    # canonicalize_graph_for_onnx edge branches: unshaped BroadcastReduce, Reshape variants, real unbcast_ ReduceSum, unshaped/bad-perm Transpose, 1-D MatMul
+    # canonicalize_graph_for_onnx edge branches: unshaped BroadcastReduce, Reshape variants, real & no-op unbcast_ ReduceSum, unshaped/bad-perm Transpose, 1-D MatMul
     g = LogicalGraph(
         name="edge_canon",
         inputs=["x_unshaped", "x_2_3", "x_1d"],
-        outputs=["b_red", "r_no_sh", "r_neg", "r_new", "unbcast_real", "t_unsh", "t_bad", "mm_1d"],
+        outputs=["b_red", "r_no_sh", "r_neg", "r_new", "unbcast_real", "unbcast_noop", "t_unsh", "t_bad", "mm_1d"],
         input_specs={
             "x_2_3": TensorSpec(shape=(2, 3), dtype=DType.float32),
             "x_1d": TensorSpec(shape=(3,), dtype=DType.float32),
@@ -565,6 +570,20 @@ def test_interpreter_backend_onnx_ops_and_canonicalize_edge_branches() -> None:
                 attributes={"axes": [0], "keepdims": 0},
                 shape_metadata=(3,),
             ),
+            "t_stale": LogicalNode(
+                id="t_stale",
+                op_type="Transpose",
+                inputs=["x_2_3"],
+                attributes={"perm": [1, 0]},
+                shape_metadata=(4, 3, 2),
+            ),
+            "unbcast_noop": LogicalNode(
+                id="unbcast_noop",
+                op_type="ReduceSum",
+                inputs=["t_stale"],
+                attributes={"axes": [0], "keepdims": 0},
+                shape_metadata=(3, 2),
+            ),
             "t_unsh": LogicalNode(id="t_unsh", op_type="Transpose", inputs=["x_unshaped"]),
             "t_bad": LogicalNode(id="t_bad", op_type="Transpose", inputs=["x_2_3"], attributes={"perm": [0]}),
             "mm_1d": LogicalNode(id="mm_1d", op_type="MatMul", inputs=["x_1d", "x_1d"]),
@@ -572,4 +591,27 @@ def test_interpreter_backend_onnx_ops_and_canonicalize_edge_branches() -> None:
     )
     cg = canonicalize_graph_for_onnx(g)
     assert cg.nodes["r_new"].shape_metadata == (3, 2)
+    assert cg.nodes["t_stale"].shape_metadata == (3, 2)
     assert "unbcast_real" in cg.nodes
+    assert "unbcast_noop" not in cg.nodes
+    assert cg.outputs[5] == "t_stale"
+
+    g_eval = LogicalGraph(
+        name="unbcast_noop_eval",
+        inputs=["x_2_3"],
+        outputs=["unbcast_noop", "unbcast_real"],
+        input_specs={"x_2_3": TensorSpec(shape=(2, 3), dtype=DType.float32)},
+        nodes={
+            "t_stale": g.nodes["t_stale"],
+            "unbcast_noop": g.nodes["unbcast_noop"],
+            "unbcast_real": g.nodes["unbcast_real"],
+        },
+    )
+    cg_eval = canonicalize_graph_for_onnx(g_eval)
+    assert cg_eval.outputs == ["t_stale", "unbcast_real"]
+    eval_res = evaluate_jax_graph(
+        cg_eval,
+        {"x_2_3": jnp.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=jnp.float32).to_compiler_tensor().to_backend_array()},
+    )
+    assert ndarray(compiler_ops.array(eval_res["t_stale"])).tolist() == [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]]
+    assert ndarray(compiler_ops.array(eval_res["unbcast_real"])).tolist() == [5.0, 7.0, 9.0]
