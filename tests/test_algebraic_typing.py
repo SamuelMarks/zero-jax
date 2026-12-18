@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+import dataclasses
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -28,7 +31,7 @@ import zero_jax._algebra as alg
 import zero_jax._algebra.dialect as dialect_mod
 import zero_jax.export as export_mod
 import zero_jax.numpy as jnp
-from zero_jax._types import SliceSpec
+from zero_jax._types import CallableLeafProtocol, PyTree, RecordProtocol, SliceSpec
 from zero_jax.errors import (
     ConcretizationTypeError,
     JAXIndexError,
@@ -385,3 +388,56 @@ def test_proven_graph_pipeline_stages_export_checkify_and_pytree_witnesses() -> 
     _, inner_def = tree_flatten((0, 0, 0))
     with pytest.raises(ValueError, match="PyTreeStructureFault"):
         tree_transpose(outer_def, inner_def, [[1, 2], [3, 4]])
+
+
+def test_pytree_leaf_protocol_subtyping_complexity_guards() -> None:
+    """Verify ``CallableLeafProtocol``, ``RecordProtocol``, and AST guards against exponential Mypy union recursion."""
+
+    def _increment_leaf(v: int) -> int:
+        """Add one to an integer leaf.
+
+        Args:
+            v: Integer leaf input.
+
+        Returns:
+            int: Incremented integer.
+        """
+        return v + 1
+
+    assert _increment_leaf(1) == 2
+    assert isinstance(_increment_leaf, CallableLeafProtocol)
+    assert isinstance(float, CallableLeafProtocol)
+    callable_in_tree: PyTree = _increment_leaf
+    type_in_tree: PyTree = float
+    assert callable(callable_in_tree) and callable(type_in_tree)
+
+    @dataclasses.dataclass
+    class _SampleRecord:
+        """Dataset record container satisfying ``RecordProtocol``."""
+
+        metadata: str
+        data: PyTree
+
+    sample_rec = _SampleRecord(metadata="split=train", data=jnp.array([1.0, 2.0]))
+    assert isinstance(sample_rec, RecordProtocol)
+    mapped_rec = zero_jax.tree.map(lambda arr: arr * 3.0, sample_rec)
+    assert isinstance(mapped_rec, _SampleRecord) and mapped_rec.metadata == "split=train"
+
+    types_path = Path(zero_jax.__file__).resolve().parent / "_types.py"
+    types_tree = ast.parse(types_path.read_text(encoding="utf-8"), filename=str(types_path))
+
+    pytree_leaf_rhs = [ast.unparse(stmt.value) for stmt in types_tree.body if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.target.id == "PyTreeLeaf" and stmt.value is not None]
+    assert len(pytree_leaf_rhs) == 1
+    assert "type[" not in pytree_leaf_rhs[0]
+    assert "CallableLeafProtocol" in pytree_leaf_rhs[0]
+
+    protocol_property_returns = [
+        fn.returns
+        for cls_node in types_tree.body
+        if isinstance(cls_node, ast.ClassDef) and any("Protocol" in ast.unparse(base) for base in cls_node.bases)
+        for fn in cls_node.body
+        if isinstance(fn, ast.FunctionDef) and any(ast.unparse(dec) == "property" for dec in fn.decorator_list) and fn.returns is not None
+    ]
+    assert len(protocol_property_returns) > 0
+    assert all("PyTree" not in ast.unparse(ret_node) for ret_node in protocol_property_returns)
+    assert all("ConfigValue" not in ast.unparse(ret_node) and "DType" not in ast.unparse(ret_node) for ret_node in protocol_property_returns if isinstance(ret_node, ast.BinOp))

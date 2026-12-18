@@ -48,11 +48,11 @@ class ArrayProtocol(Protocol):
         ...
 
     @property
-    def dtype(self) -> CompilerDType | DType | str:
+    def dtype(self) -> str:
         """Return the data type of the array.
 
         Returns:
-            CompilerDType | DType | str: The data type.
+            str: The data type (including ``str``-backed ``DType`` enums).
         """
         ...
 
@@ -71,11 +71,11 @@ class ToListProtocol(Protocol):
         ...
 
     @property
-    def dtype(self) -> CompilerDType | DType | str:
+    def dtype(self) -> str:
         """Return the data type of the array.
 
         Returns:
-            CompilerDType | DType | str: The data type.
+            str: The data type (including ``str``-backed ``DType`` enums).
         """
         ...
 
@@ -202,21 +202,14 @@ class CustomVariableProtocol(Protocol):
 class RecordProtocol(Protocol):
     """Protocol for dataset record containers pairing ``metadata`` with payload ``data``."""
 
+    data: PyTree
+
     @property
-    def metadata(self) -> ConfigValue | Mapping[str, ConfigValue]:
+    def metadata(self) -> ComparableProtocol:
         """Return record metadata value or mapping.
 
         Returns:
-            ConfigValue | Mapping[str, ConfigValue]: Record metadata.
-        """
-        ...
-
-    @property
-    def data(self) -> PyTree:
-        """Return record data payload PyTree.
-
-        Returns:
-            PyTree: Record data payload.
+            ComparableProtocol: Record metadata.
         """
         ...
 
@@ -256,6 +249,23 @@ class VariadicCallable(ComparableProtocol, Protocol[T_co]):
 
         Returns:
             T_co: Result value.
+        """
+        ...
+
+
+@runtime_checkable
+class CallableLeafProtocol(Protocol[T_co]):
+    """Runtime-checkable protocol for callable PyTree leaves and type constructors."""
+
+    def __call__(self, *args: PyTree, **kwargs: PyTree) -> T_co:
+        """Invoke the callable PyTree leaf.
+
+        Args:
+            *args: Positional PyTree arguments.
+            **kwargs: Keyword PyTree arguments.
+
+        Returns:
+            T_co: Result produced by the callable.
         """
         ...
 
@@ -459,11 +469,12 @@ OptionalArrayLike: TypeAlias = ArrayLike | None
 ArrayLikeSpec: TypeAlias = TensorOrScalar | ArrayProtocol | ToListProtocol | CustomVariableProtocol | Sequence["ArrayLikeSpec"] | None
 PyTreeLeaf: TypeAlias = (
     TensorOrScalar
+    | type
+    | CallableLeafProtocol["PyTree"]
     | ArrayProtocol
     | ToListProtocol
     | CompilerDType
     | DType
-    | type[bool | int | float | complex]
     | NamedProtocol
     | str
     | bytes
@@ -490,6 +501,7 @@ __all__ = [
     "AxisSpec",
     "BoolConfigValue",
     "Callable",
+    "CallableLeafProtocol",
     "ComparableProtocol",
     "CompilerDType",
     "ConfigValue",
