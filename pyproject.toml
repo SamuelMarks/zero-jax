@@ -106,6 +106,8 @@ disable_error_code = ["override"]
 
 [[tool.mypy.overrides]]
 module = [
+    "ml_switcheroo_types",
+    "ml_switcheroo_types.*",
     "ml_switcheroo_ir",
     "ml_switcheroo_ir.*",
     "ml_switcheroo_compiler",

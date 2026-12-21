@@ -7,11 +7,42 @@ import typing
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import ParamSpec, Protocol, TypeAlias, TypeGuard, TypeVar, runtime_checkable
 
-from ml_switcheroo_compiler.core.device import Device
-from ml_switcheroo_compiler.core.dtype import DType as CompilerDType
 from ml_switcheroo_compiler.core.shape import OpValue, ShapeDim, TensorOperand
 from ml_switcheroo_compiler.core.tensor import Tensor
-from ml_switcheroo_ir import DType, LogicalGraph, LogicalMesh, PartitionSpec
+from ml_switcheroo_ir import LogicalGraph
+from ml_switcheroo_types.contracts import ConvKernelLayout, SpatialLayout, StateParadigm
+from ml_switcheroo_types.device import (
+    DEVICE_EQ,
+    DEVICE_HASH,
+    DEVICE_ORD,
+    DEVICE_PRETTY,
+    DEVICE_STR_CODEC,
+    Device,
+    DeviceType,
+    parse_device_spec,
+)
+from ml_switcheroo_types.distributed import LogicalMesh, PartitionSpec
+from ml_switcheroo_types.pytree import (
+    TREE_DEF_EQ,
+    TREE_DEF_HASH,
+    TREE_DEF_PRETTY,
+    PyTreeNodeTypeclass,
+    TreeDef,
+)
+from ml_switcheroo_types.types import (
+    DTYPE_COMPLEX_FLOATING,
+    DTYPE_EQ,
+    DTYPE_FLOATING,
+    DTYPE_HASH,
+    DTYPE_INEXACT,
+    DTYPE_INTEGER,
+    DTYPE_NUMBER,
+    DTYPE_ORD,
+    DTYPE_STR_CODEC,
+    DType,
+    parse_dtype_result,
+)
+from ml_switcheroo_types.types import DType as CompilerDType
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -462,7 +493,7 @@ StringConfigValue: TypeAlias = str | None
 IntConfigValue: TypeAlias = int | None
 EnumConfigValue: TypeAlias = str | int | None
 OptionalStringConfig: TypeAlias = str | None
-ConfigValue: TypeAlias = bool | int | float | complex | str | bytes | SymbolicShapeTuple | CompilerDType | DType | Device | TensorOrScalar | ArrayProtocol | LogicalMesh | PartitionSpec | None
+ConfigValue: TypeAlias = bool | int | float | complex | str | bytes | SymbolicShapeTuple | CompilerDType | DType | Device | DeviceType | TensorOrScalar | ArrayProtocol | LogicalMesh | PartitionSpec | TreeDef | None
 PrimitiveParamValue: TypeAlias = bool | int | float | str | SymbolicShapeTuple | DTypeSpec | None
 ArrayLike: TypeAlias = TensorOrScalar | ArrayProtocol | ToListProtocol | CustomVariableProtocol | Sequence["ArrayLike"]
 OptionalArrayLike: TypeAlias = ArrayLike | None
@@ -487,6 +518,7 @@ PyTreeLeaf: TypeAlias = (
     | StatefulProtocol
     | LogicalMesh
     | PartitionSpec
+    | TreeDef
     | ComparableProtocol
     | None
 )
@@ -505,12 +537,29 @@ __all__ = [
     "ComparableProtocol",
     "CompilerDType",
     "ConfigValue",
+    "ConvKernelLayout",
     "CustomStateMappingProtocol",
     "CustomVariableProtocol",
+    "DEVICE_EQ",
+    "DEVICE_HASH",
+    "DEVICE_ORD",
+    "DEVICE_PRETTY",
+    "DEVICE_STR_CODEC",
+    "DTYPE_COMPLEX_FLOATING",
+    "DTYPE_EQ",
+    "DTYPE_FLOATING",
+    "DTYPE_HASH",
+    "DTYPE_INEXACT",
+    "DTYPE_INTEGER",
+    "DTYPE_NUMBER",
+    "DTYPE_ORD",
+    "DTYPE_STR_CODEC",
     "DType",
     "DTypeLike",
     "DTypeName",
     "DTypeSpec",
+    "Device",
+    "DeviceType",
     "EnumConfigValue",
     "FieldMappableDataclassProtocol",
     "IndexElement",
@@ -534,6 +583,7 @@ __all__ = [
     "PrimitiveParamValue",
     "PyTree",
     "PyTreeLeaf",
+    "PyTreeNodeTypeclass",
     "PyTreeTargetProtocol",
     "R",
     "RealScalar",
@@ -543,15 +593,21 @@ __all__ = [
     "ShapeSpec",
     "ShapeTuple",
     "SliceSpec",
+    "SpatialLayout",
+    "StateParadigm",
     "StatefulProtocol",
     "StringConfigValue",
     "SymbolicShapeTuple",
     "T",
+    "TREE_DEF_EQ",
+    "TREE_DEF_HASH",
+    "TREE_DEF_PRETTY",
     "T_co",
     "Tensor",
     "TensorOperand",
     "TensorOrScalar",
     "ToListProtocol",
+    "TreeDef",
     "TupleMappableDataclassProtocol",
     "TypeGuard",
     "VariadicCallable",
@@ -561,6 +617,8 @@ __all__ = [
     "invoke_pytree_callable",
     "is_callable_target",
     "is_pytree_target",
+    "parse_device_spec",
+    "parse_dtype_result",
     "types",
     "typing",
 ]

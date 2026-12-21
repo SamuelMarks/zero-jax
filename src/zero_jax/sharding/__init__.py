@@ -773,17 +773,18 @@ def no_collectives(new_val: bool = True) -> Iterator[bool]:
     yield new_val
 
 
-def reshard(xs: T, out_shardings: ConfigValue | Sharding) -> T:
+def reshard(xs: T, out_shardings: ConfigValue | Sharding, *, reduction_order: ConfigValue = None) -> T:
     """Reshard a PyTree of arrays ``xs`` to match ``out_shardings``.
 
     Args:
         xs: Input array or PyTree of arrays.
         out_shardings: Target sharding specification PyTree.
+        reduction_order: Optional reduction axis ordering specification.
 
     Returns:
         T: Resharded ``xs``.
     """
-    _ = out_shardings
+    _ = (out_shardings, reduction_order)
     return xs
 
 

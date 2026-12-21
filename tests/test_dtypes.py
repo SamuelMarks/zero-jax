@@ -90,3 +90,35 @@ def test_result_type_and_scalar_type_of() -> None:
     assert mod.scalar_type_of(1) is int
     assert mod.scalar_type_of(True) is bool
     assert mod.scalar_type_of(1 + 2j) is complex
+
+
+def test_tier0_dtype_identity_and_witness_roundtrips() -> None:
+    """Verify ``zero_jax.dtypes``, ``numpy._dtypes``, and ``lax.types`` share Tier-0 ``ml_switcheroo_types`` identity."""
+    import ml_switcheroo_types as mst
+
+    import zero_jax.lax.types as lax_types
+    import zero_jax.numpy._dtypes as np_dtypes
+
+    for target_mod in (mod, np_dtypes, lax_types):
+        assert target_mod.DType is mst.DType
+        assert target_mod.DTYPE_FLOATING is mst.DTYPE_FLOATING
+        assert target_mod.DTYPE_INEXACT is mst.DTYPE_INEXACT
+        assert target_mod.DTYPE_INTEGER is mst.DTYPE_INTEGER
+        assert target_mod.DTYPE_COMPLEX_FLOATING is mst.DTYPE_COMPLEX_FLOATING
+        assert target_mod.DTYPE_NUMBER is mst.DTYPE_NUMBER
+        assert target_mod.DTYPE_EQ is mst.DTYPE_EQ
+        assert target_mod.DTYPE_ORD is mst.DTYPE_ORD
+        assert target_mod.DTYPE_HASH is mst.DTYPE_HASH
+        assert target_mod.DTYPE_STR_CODEC is mst.DTYPE_STR_CODEC
+        assert target_mod.parse_dtype_result is mst.parse_dtype_result
+
+    parsed_bf16 = mod.parse_dtype_result("bf16")
+    assert isinstance(parsed_bf16, mst.Ok) and parsed_bf16.value is mst.DType.bfloat16
+    wire = mod.DTYPE_STR_CODEC.encode(mst.DType.float32)
+    decoded = mod.DTYPE_STR_CODEC.decode(wire)
+    assert isinstance(decoded, mst.Ok) and mod.DTYPE_EQ.eq(decoded.value, mst.DType.float32)
+    assert mod.DTYPE_HASH.hash_value(mst.DType.int32) == mod.DTYPE_HASH.hash_value(mst.DType.Int32)
+    assert np_dtypes.float8_e4m3fn.canonical_dtype is mst.DType.float8_e4m3fn
+    assert mod._resolve_dtype_name("bf16") == "bfloat16"
+    assert mod._resolve_dtype_name("float8_e4m3fnuz") == "float8_e4m3fnuz"
+    assert mod._resolve_dtype_name("unknown_custom_dtype") == "unknown_custom_dtype"

@@ -14,8 +14,6 @@ from ml_switcheroo_compiler.contracts import (
     FunctionalizedModule,
     PureForwardFn,
     RNGDisciplineWitness,
-    SpatialLayout,
-    StateParadigm,
     TensorTree,
     verify_frontend_dialect_laws,
 )
@@ -29,7 +27,7 @@ from ml_switcheroo_compiler.core.errors import (
 from ml_switcheroo_compiler.core.tensor import Tensor
 from ml_switcheroo_compiler.ops import array as _compiler_array
 from ml_switcheroo_compiler.serialization.codecs import FrozenTensorArchive
-from ml_switcheroo_ir import (
+from ml_switcheroo_types import (
     Codec,
     CodecError,
     Eq,
@@ -39,6 +37,7 @@ from ml_switcheroo_ir import (
     Result,
     Validation,
 )
+from ml_switcheroo_types.contracts import ConvKernelLayout, SpatialLayout, StateParadigm
 
 from zero_jax._algebra.errors import PyTreeStructureFault, raise_jax_boundary
 from zero_jax._device import Device

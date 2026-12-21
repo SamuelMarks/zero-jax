@@ -183,7 +183,7 @@ def test_frontend_dialect_contract_and_error_branches() -> None:
     assert dialect_mod.ZERO_JAX_DTYPE_CODEC.encode("unknown_dtype") == CompilerDType.float32
 
     # Device Codec error branch on negative device index
-    neg_dev = CompilerDevice("cpu", -1)
+    neg_dev = CompilerDevice.model_construct(device_type=alg.DeviceType.CPU, index=-1)
     assert isinstance(dialect_mod.ZERO_JAX_DEVICE_CODEC.decode(neg_dev), Err)
 
     # RNG discipline error branches
@@ -441,3 +441,107 @@ def test_pytree_leaf_protocol_subtyping_complexity_guards() -> None:
     assert len(protocol_property_returns) > 0
     assert all("PyTree" not in ast.unparse(ret_node) for ret_node in protocol_property_returns)
     assert all("ConfigValue" not in ast.unparse(ret_node) and "DType" not in ast.unparse(ret_node) for ret_node in protocol_property_returns if isinstance(ret_node, ast.BinOp))
+
+
+def test_tier0_ml_switcheroo_types_identity_and_roundtrips() -> None:
+    """Assert Tier-0 ``ml_switcheroo_types`` identity and witness round-trips across ``zero_jax``."""
+    import ml_switcheroo_types as mst
+
+    import zero_jax._device as zdev
+    import zero_jax._types as ztypes
+
+    assert alg.NonNegativeInt is mst.NonNegativeInt
+    assert alg.PositiveInt is mst.PositiveInt
+    assert alg.CanonicalAxisIndex is mst.CanonicalAxisIndex
+    assert alg.ValidatedShape is mst.ValidatedShape
+    assert alg.NonNegativeFloat is mst.NonNegativeFloat
+    assert alg.UnitIntervalFloat is mst.UnitIntervalFloat
+    assert alg.SeedU32 is mst.SeedU32
+
+    assert alg.parse_canonical_axis is mst.parse_canonical_axis
+    assert alg.validate_concrete_shape is mst.validate_concrete_shape
+    assert alg.parse_non_negative_float is mst.parse_non_negative_float
+    assert alg.parse_unit_interval_float is mst.parse_unit_interval_float
+    assert alg.parse_seed_u32 is mst.parse_seed_u32
+
+    assert alg.NON_NEGATIVE_INT_EQ is mst.NON_NEGATIVE_INT_EQ
+    assert alg.NON_NEGATIVE_INT_ORD is mst.NON_NEGATIVE_INT_ORD
+    assert alg.NON_NEGATIVE_INT_HASH is mst.NON_NEGATIVE_INT_HASH
+    assert alg.POSITIVE_INT_EQ is mst.POSITIVE_INT_EQ
+    assert alg.POSITIVE_INT_ORD is mst.POSITIVE_INT_ORD
+    assert alg.POSITIVE_INT_HASH is mst.POSITIVE_INT_HASH
+    assert alg.CANONICAL_AXIS_INDEX_EQ is mst.CANONICAL_AXIS_INDEX_EQ
+    assert alg.CANONICAL_AXIS_INDEX_ORD is mst.CANONICAL_AXIS_INDEX_ORD
+    assert alg.CANONICAL_AXIS_INDEX_HASH is mst.CANONICAL_AXIS_INDEX_HASH
+    assert alg.VALIDATED_SHAPE_EQ is mst.VALIDATED_SHAPE_EQ
+    assert alg.VALIDATED_SHAPE_ORD is mst.VALIDATED_SHAPE_ORD
+    assert alg.VALIDATED_SHAPE_HASH is mst.VALIDATED_SHAPE_HASH
+    assert alg.VALIDATED_SHAPE_MONOID is mst.VALIDATED_SHAPE_MONOID
+    assert alg.NON_NEGATIVE_FLOAT_EQ is mst.NON_NEGATIVE_FLOAT_EQ
+    assert alg.NON_NEGATIVE_FLOAT_ORD is mst.NON_NEGATIVE_FLOAT_ORD
+    assert alg.NON_NEGATIVE_FLOAT_HASH is mst.NON_NEGATIVE_FLOAT_HASH
+    assert alg.UNIT_INTERVAL_FLOAT_EQ is mst.UNIT_INTERVAL_FLOAT_EQ
+    assert alg.UNIT_INTERVAL_FLOAT_ORD is mst.UNIT_INTERVAL_FLOAT_ORD
+    assert alg.UNIT_INTERVAL_FLOAT_HASH is mst.UNIT_INTERVAL_FLOAT_HASH
+    assert alg.SEED_U32_EQ is mst.SEED_U32_EQ
+    assert alg.SEED_U32_ORD is mst.SEED_U32_ORD
+    assert alg.SEED_U32_HASH is mst.SEED_U32_HASH
+
+    assert ztypes.TreeDef is mst.TreeDef
+    assert ztypes.TREE_DEF_EQ is mst.TREE_DEF_EQ
+    assert ztypes.TREE_DEF_HASH is mst.TREE_DEF_HASH
+    assert ztypes.TREE_DEF_PRETTY is mst.TREE_DEF_PRETTY
+    assert ztypes.PyTreeNodeTypeclass is mst.PyTreeNodeTypeclass
+    assert ztypes.SpatialLayout is mst.SpatialLayout
+    assert ztypes.ConvKernelLayout is mst.ConvKernelLayout
+    assert ztypes.StateParadigm is mst.StateParadigm
+    assert ztypes.PartitionSpec is mst.PartitionSpec
+    assert ztypes.LogicalMesh is mst.LogicalMesh
+
+    assert zdev.DeviceType is mst.DeviceType
+    assert zdev.Tier0Device is mst.Device
+    assert zdev.parse_device_spec is mst.parse_device_spec
+    assert zdev.DEVICE_EQ is mst.DEVICE_EQ
+    assert zdev.DEVICE_ORD is mst.DEVICE_ORD
+    assert zdev.DEVICE_HASH is mst.DEVICE_HASH
+    assert zdev.DEVICE_PRETTY is mst.DEVICE_PRETTY
+    assert zdev.DEVICE_STR_CODEC is mst.DEVICE_STR_CODEC
+    assert issubclass(zero_jax.Device, mst.Device)
+    assert zero_jax.lax.Device is zero_jax.Device
+
+    dev_cpu = zero_jax.Device("cpu", 0)
+    dev_tpu = zero_jax.Device(mst.DeviceType.TPU, 2)
+    dev_gpu_str = zero_jax.Device("gpu:3")
+    dev_custom = zero_jax.Device("numpy", 1)
+    dev_empty = zero_jax.Device("   ", 0)
+    tier0_cpu = mst.Device(device_type=mst.DeviceType.CPU, index=0)
+
+    assert dev_cpu.platform == "cpu" and dev_cpu.device_kind == "cpu" and dev_cpu.id == 0
+    assert dev_cpu.process_index == 0 and dev_cpu.host_id == 0 and dev_cpu.type == "cpu"
+    assert dev_cpu.format_spec() == "cpu:0" and repr(dev_cpu) == "cpu:0"
+    assert dev_tpu.platform == "tpu" and dev_tpu.id == 2
+    assert dev_gpu_str.platform == "gpu" and dev_gpu_str.id == 3
+    assert dev_custom.platform == "numpy" and dev_custom.id == 1 and repr(dev_custom) == "numpy:1"
+    assert dev_empty.platform == "cpu"
+    assert dev_cpu == zero_jax.Device("cpu", 0)
+    assert dev_cpu == tier0_cpu
+    assert (dev_cpu == "cpu:0") is False
+    assert hash(dev_cpu) == hash(zero_jax.Device("cpu", 0))
+
+    wire_dev = zdev.DEVICE_STR_CODEC.encode(dev_tpu)
+    assert wire_dev == "tpu:2"
+    decoded_dev = zdev.DEVICE_STR_CODEC.decode(wire_dev)
+    assert isinstance(decoded_dev, Ok) and zdev.DEVICE_EQ.eq(decoded_dev.value, dev_tpu)
+
+    nnf = alg.parse_non_negative_float(2.5)
+    uif = alg.parse_unit_interval_float(0.25)
+    seed = alg.parse_seed_u32(42)
+    assert isinstance(nnf, Ok) and alg.NON_NEGATIVE_FLOAT_EQ.eq(nnf.value, nnf.value)
+    assert isinstance(uif, Ok) and alg.UNIT_INTERVAL_FLOAT_EQ.eq(uif.value, uif.value)
+    assert isinstance(seed, Ok) and alg.SEED_U32_EQ.eq(seed.value, seed.value)
+
+    s1 = alg.validate_concrete_shape((2, 3))
+    s2 = alg.validate_concrete_shape((4,))
+    assert isinstance(s1, Valid) and isinstance(s2, Valid)
+    combined_shape = alg.VALIDATED_SHAPE_MONOID.semigroup.combine(s1.value, s2.value)
+    assert tuple(combined_shape) == (2, 3, 4)

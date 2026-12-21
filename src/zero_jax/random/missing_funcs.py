@@ -161,6 +161,7 @@ def bits(
     shape: ShapeSpec | ArrayLikeSpec = (),
     dtype: DTypeSpec = None,
     *,
+    num_streams: int | None = None,
     out_sharding: ConfigValue = None,
 ) -> ndarray:
     """Execute ``bits``.
@@ -169,12 +170,13 @@ def bits(
         key: Input parameter ``key``.
         shape: Input parameter ``shape``.
         dtype: Input parameter ``dtype``.
+        num_streams: Optional number of parallel PRNG streams.
         out_sharding: Optional output sharding specification.
 
     Returns:
         The operation result.
     """
-    _ = out_sharding
+    _ = (num_streams, out_sharding)
     import zero_jax._compiler_proxy_ops as ops
     from zero_jax.numpy.lax_numpy import _to_tensor, _wrap
 

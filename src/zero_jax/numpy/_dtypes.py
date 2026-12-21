@@ -8,9 +8,26 @@ from collections.abc import Callable
 import ml_switcheroo_compiler as _ml_switcheroo_compiler
 from ml_switcheroo_compiler import Tensor
 from ml_switcheroo_compiler.core.config import config
-from ml_switcheroo_compiler.core.dtype import DType as _DType
 from ml_switcheroo_compiler.core.shape import OpValue
 from ml_switcheroo_compiler.core.tensor import TensorConfig as _TensorConfig
+from ml_switcheroo_types import (
+    DTYPE_COMPLEX_FLOATING,
+    DTYPE_EQ,
+    DTYPE_FLOATING,
+    DTYPE_HASH,
+    DTYPE_INEXACT,
+    DTYPE_INTEGER,
+    DTYPE_NUMBER,
+    DTYPE_ORD,
+    DTYPE_STR_CODEC,
+    parse_dtype_result,
+)
+from ml_switcheroo_types import (
+    DType as _DType,
+)
+from ml_switcheroo_types import (
+    Ok as _Ok,
+)
 
 import zero_jax._compiler_proxy_ops as ops
 from zero_jax._proxy._canonical import _resolve_cast_dtype
@@ -36,9 +53,10 @@ class _ExtendedDType(str):
 
     name: str
     storage_dtype: _DType
+    canonical_dtype: _DType
 
     def __new__(cls, name: str, storage_dtype: _DType) -> _ExtendedDType:
-        """Create a new ``_ExtendedDType`` instance.
+        """Create a new ``_ExtendedDType`` instance backed by Tier-0 ``ml_switcheroo_types.DType``.
 
         Args:
             name: Canonical extended dtype name.
@@ -50,6 +68,7 @@ class _ExtendedDType(str):
         obj = super().__new__(cls, storage_dtype.value)
         obj.name = name
         obj.storage_dtype = storage_dtype
+        obj.canonical_dtype = _DType.from_str(name)
         return obj
 
 
@@ -164,13 +183,13 @@ def dtype(
         CompilerDType | DTypeSpec | ArrayLikeSpec: A new dtype object.
     """
     _ = (names, module, qualname, type, start)
-    try:
-        if isinstance(value, _DType):
-            return value
-        name_str = value if isinstance(value, str) else (value.__name__ if isinstance(value, builtins.type) else str(value))
-        return _DType(name_str.lower())
-    except Exception:
+    if isinstance(value, _DType):
         return value
+    name_str = value if isinstance(value, str) else (value.__name__ if isinstance(value, builtins.type) else str(value))
+    parsed = parse_dtype_result(name_str)
+    if isinstance(parsed, _Ok):
+        return parsed.value
+    return value
 
 
 def finfo(dtype: DTypeSpec) -> _DtypesFInfo:
@@ -540,6 +559,16 @@ def savez(file: ArrayLikeSpec, *args: ArrayLikeSpec, **kwds: ArrayLikeSpec) -> N
 
 __all__ = [
     "ComplexWarning",
+    "DTYPE_COMPLEX_FLOATING",
+    "DTYPE_EQ",
+    "DTYPE_FLOATING",
+    "DTYPE_HASH",
+    "DTYPE_INEXACT",
+    "DTYPE_INTEGER",
+    "DTYPE_NUMBER",
+    "DTYPE_ORD",
+    "DTYPE_STR_CODEC",
+    "DType",
     "_ExtendedDType",
     "_safe_bool",
     "array_repr",
@@ -592,6 +621,7 @@ __all__ = [
     "load",
     "number",
     "object_",
+    "parse_dtype_result",
     "promote_types",
     "result_type",
     "save",

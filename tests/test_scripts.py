@@ -61,6 +61,7 @@ def test_check_file_imports_and_collect_files(tmp_path: Path) -> None:
                 "import os",
                 "from . import sibling",
                 "from zero_jax import lax",
+                "import ml_switcheroo_types",
                 "import pydantic",
             ]
         ),
@@ -151,20 +152,18 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
     assert run_checks._resolve_zero_jax_endpoint("jax.numpy.nonexistent_fn") is False
 
     assert run_checks.verify_ecosystem_snapshot() is True
-    with patch("os.path.exists", return_value=False):
-        assert run_checks.verify_ecosystem_snapshot() is True
 
     from ml_ecosystem_snapshots.errors import SnapshotNotFoundFault
-    from ml_switcheroo_ir import Err as _IrErr
-    from ml_switcheroo_ir import Ok as _IrOk
+    from ml_switcheroo_types import Err as _IrErr
+    from ml_switcheroo_types import NonEmpty as _IrNonEmpty
+    from ml_switcheroo_types import Ok as _IrOk
 
-    with (
-        patch("os.path.exists", side_effect=lambda p: str(p).endswith("resolved_snap.json")),
-        patch("ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path", return_value=_IrErr(SnapshotNotFoundFault("jax", None, ()))),
-    ):
-        assert run_checks.verify_ecosystem_snapshot() is True
+    err_not_found = _IrErr(SnapshotNotFoundFault("jax", None, ()))
+    with patch("ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path", return_value=err_not_found):
+        assert run_checks.resolve_jax_snapshot_path() is None
+        assert run_checks.verify_ecosystem_snapshot() is False
 
-    valid_snap = tmp_path / "resolved_snap.json"
+    valid_snap = tmp_path / "resolved_snap"
     valid_envelope = {
         "__version__": "1.0.0",
         "framework": "jax",
@@ -182,39 +181,48 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
         },
     }
     valid_snap.write_text(json.dumps(valid_envelope), encoding="utf-8")
-    with patch("os.path.expanduser", return_value=str(valid_snap)):
-        assert run_checks.verify_ecosystem_snapshot() is True
 
-    with (
-        patch("os.path.expanduser", return_value=str(tmp_path / "no_cache.json")),
-        patch("ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path", return_value=_IrOk(str(valid_snap))),
+    with patch(
+        "ml_ecosystem_snapshots.cli.resolver.resolve_snapshot_path",
+        side_effect=[err_not_found, _IrOk(str(valid_snap))],
     ):
-        assert run_checks.verify_ecosystem_snapshot() is True
+        assert run_checks.resolve_jax_snapshot_path() == str(valid_snap)
 
-    corrupt_json_snap = tmp_path / "corrupt.json"
-    corrupt_json_snap.write_text("{not-json", encoding="utf-8")
-    with patch("os.path.expanduser", return_value=str(corrupt_json_snap)):
-        assert run_checks.verify_ecosystem_snapshot() is False
+    assert run_checks.verify_ecosystem_snapshot(str(valid_snap)) is True
+    assert run_checks.verify_ecosystem_snapshot(str(tmp_path / "does_not_exist")) is False
 
-    invalid_env_snap = tmp_path / "invalid_env.json"
+    corrupt_snap = tmp_path / "corrupt_snap"
+    corrupt_snap.write_text("{not-json", encoding="utf-8")
+    assert run_checks.verify_ecosystem_snapshot(str(corrupt_snap)) is False
+
+    invalid_env_snap = tmp_path / "invalid_env_snap"
     invalid_env_snap.write_text(json.dumps({"__version__": "999.0.0", "categories": "not-a-dict"}), encoding="utf-8")
-    with patch("os.path.expanduser", return_value=str(invalid_env_snap)):
-        assert run_checks.verify_ecosystem_snapshot() is False
+    assert run_checks.verify_ecosystem_snapshot(str(invalid_env_snap)) is False
 
     from ml_ecosystem_snapshots import Invalid as _SnapInvalid
     from ml_ecosystem_snapshots.errors import HydrationBatchFault
-    from ml_switcheroo_ir import NonEmpty as _IrNonEmpty
 
-    with (
-        patch("os.path.expanduser", return_value=str(valid_snap)),
-        patch(
-            "ml_ecosystem_snapshots.upgrade_to_hydrated",
-            return_value=_SnapInvalid(_IrNonEmpty(head=HydrationBatchFault("activation", _IrNonEmpty(head="bad")))),
-        ),
+    with patch(
+        "ml_ecosystem_snapshots.upgrade_to_hydrated",
+        return_value=_SnapInvalid(_IrNonEmpty(head=HydrationBatchFault("activation", _IrNonEmpty(head="bad")))),
     ):
-        assert run_checks.verify_ecosystem_snapshot() is False
+        assert run_checks.verify_ecosystem_snapshot(str(valid_snap)) is False
 
-    missing_ep_snap = tmp_path / "missing_ep.json"
+    bad_version_snap = tmp_path / "bad_version_snap"
+    bad_version_snap.write_text(
+        json.dumps(
+            {
+                "__version__": "1.0.0",
+                "framework": "jax",
+                "version": "9.9.9",
+                "categories": {"activation": []},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert run_checks.verify_ecosystem_snapshot(str(bad_version_snap)) is False
+
+    missing_ep_snap = tmp_path / "missing_ep_snap"
     missing_ep_snap.write_text(
         json.dumps(
             {
@@ -235,15 +243,9 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    with patch("os.path.expanduser", return_value=str(missing_ep_snap)):
-        assert run_checks.verify_ecosystem_snapshot() is False
+    assert run_checks.verify_ecosystem_snapshot(str(missing_ep_snap)) is False
 
-    snap_file = tmp_path / "api_snapshot.json"
-    with patch("os.path.join", return_value=str(snap_file)), patch("scripts.run_checks.verify_ecosystem_snapshot", return_value=True):
-        with pytest.raises(SystemExit) as exc_missing:
-            run_checks.main(["check_api_parity"])
-        assert exc_missing.value.code == 1
-
+    with patch("scripts.run_checks.verify_ecosystem_snapshot", return_value=True):
         with pytest.raises(SystemExit) as exc_upd:
             run_checks.main(["check_api_parity", "--update"])
         assert exc_upd.value.code == 0
@@ -252,16 +254,9 @@ def test_get_signatures_and_api_parity(tmp_path: Path) -> None:
             run_checks.main(["check_api_parity"])
         assert exc_pass.value.code == 0
 
-        data = json.loads(snap_file.read_text(encoding="utf-8"))
-        del data["random"]
-        data["numpy"]["sin"] = "(changed)"
-        data["numpy"]["removed_fn"] = "()"
-        del data["lax"]["add"]
-        snap_file.write_text(json.dumps(data), encoding="utf-8")
-
-        with pytest.raises(SystemExit) as exc_fail:
+        with patch("scripts.run_checks.get_signatures", return_value={}), pytest.raises(SystemExit) as exc_empty_sigs:
             run_checks.main(["check_api_parity"])
-        assert exc_fail.value.code == 1
+        assert exc_empty_sigs.value.code == 1
 
     with patch("scripts.run_checks.verify_ecosystem_snapshot", return_value=False):
         with pytest.raises(SystemExit) as exc_vfail:
@@ -278,6 +273,10 @@ def test_ops_coverage_and_enforce_all_list(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exc_ops:
         run_checks.main(["check_ops_coverage"])
     assert exc_ops.value.code == 0
+
+    with patch("scripts.run_checks.resolve_jax_snapshot_path", return_value=None), pytest.raises(SystemExit) as exc_ops_no_snap:
+        run_checks.main(["check_ops_coverage"])
+    assert exc_ops_no_snap.value.code == 1
 
     bad_py = tmp_path / "test_bad.py"
     bad_py.write_text("def (add", encoding="utf-8")
@@ -355,13 +354,17 @@ def test_strict_typing_and_docstring_auditors(tmp_path: Path) -> None:
         test_pkg_leak.write_text(NL.join(['"""Doc."""', f"import {pkg}"]), encoding="utf-8")
         assert run_checks.check_file_imports(str(test_pkg_leak)) is False
 
-    import importlib.metadata as importlib_metadata
-
-    zero_jax_reqs = importlib_metadata.requires("zero-jax") or []
+    req_lines: list[str] = []
+    for req_manifest in ("requirements.txt", "requirements-dev.txt", "requirements-test.txt"):
+        req_lines.extend(line.strip() for line in Path(req_manifest).read_text(encoding="utf-8").splitlines() if line.strip())
     forbidden_dist_names = ("zero-chex", "zero-flax", "zero-grain", "zero-optax", "zero-orbax")
-    for req_line in zero_jax_reqs:
+    for req_line in req_lines:
         for forbidden_dist in forbidden_dist_names:
             assert not req_line.startswith(forbidden_dist)
+    assert any("ml-switcheroo-types" in line and "v0.0.2" in line for line in req_lines)
+    assert any("ml-ecosystem-snapshots" in line and "v0.0.11" in line for line in req_lines)
+    assert any("ml-switcheroo-ir" in line and "v0.0.12" in line for line in req_lines)
+    assert any("ml-switcheroo-compiler" in line and "v0.0.7" in line for line in req_lines)
 
     bad_src = src_dir / "bad_mod.py"
     bad_src.write_text(

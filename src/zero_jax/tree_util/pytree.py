@@ -7,8 +7,14 @@ import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Protocol, TypeGuard, TypeVar, runtime_checkable
 
-from ml_switcheroo_ir import Eq, HashableWitness, Pretty
-from ml_switcheroo_ir.typeclasses import BOOL_ALL_MONOID, BOOL_ANY_MONOID
+from ml_switcheroo_types import BOOL_ALL_MONOID, BOOL_ANY_MONOID, Eq, HashableWitness, Pretty
+from ml_switcheroo_types.pytree import (
+    TREE_DEF_EQ,
+    TREE_DEF_HASH,
+    TREE_DEF_PRETTY,
+    PyTreeNodeTypeclass,
+    TreeDef,
+)
 
 from zero_jax._types import (
     ComparableProtocol,

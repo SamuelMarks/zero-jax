@@ -57,7 +57,7 @@ repos:
         types: [python]
 
       - id: check-api-parity
-        name: Check API Parity against ml-ecosystem-snapshots (v0.0.9)
+        name: Check API Parity against ml-ecosystem-snapshots (v0.0.11)
         entry: sh -c 'PATH="$PWD/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" PYTHONPATH=".:src" exec python3 scripts/run_checks.py check_api_parity'
         language: system
         types: [python]

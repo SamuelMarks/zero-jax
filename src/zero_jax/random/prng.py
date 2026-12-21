@@ -342,6 +342,7 @@ def truncated_normal(
     shape: ShapeSpec | ArrayLikeSpec = None,
     dtype: DTypeSpec = None,
     *,
+    mode: str = "low",
     out_sharding: ConfigValue = None,
 ) -> ndarray:
     """Samples truncated normal random values from a given key.
@@ -352,12 +353,13 @@ def truncated_normal(
         upper: The upper bound.
         shape: The shape of the output array.
         dtype: The dtype of the output array.
+        mode: Truncated normal sampling algorithm mode.
         out_sharding: Optional output sharding specification.
 
     Returns:
         An array of truncated normal random values.
     """
-    _ = out_sharding
+    _ = (mode, out_sharding)
     from ml_switcheroo_compiler.core.config import config
 
     if dtype is None:

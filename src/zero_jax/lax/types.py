@@ -2,6 +2,46 @@
 
 from __future__ import annotations
 
+from ml_switcheroo_types import (
+    DTYPE_COMPLEX_FLOATING as DTYPE_COMPLEX_FLOATING,
+)
+from ml_switcheroo_types import (
+    DTYPE_EQ as DTYPE_EQ,
+)
+from ml_switcheroo_types import (
+    DTYPE_FLOATING as DTYPE_FLOATING,
+)
+from ml_switcheroo_types import (
+    DTYPE_HASH as DTYPE_HASH,
+)
+from ml_switcheroo_types import (
+    DTYPE_INEXACT as DTYPE_INEXACT,
+)
+from ml_switcheroo_types import (
+    DTYPE_INTEGER as DTYPE_INTEGER,
+)
+from ml_switcheroo_types import (
+    DTYPE_NUMBER as DTYPE_NUMBER,
+)
+from ml_switcheroo_types import (
+    DTYPE_ORD as DTYPE_ORD,
+)
+from ml_switcheroo_types import (
+    DTYPE_STR_CODEC as DTYPE_STR_CODEC,
+)
+from ml_switcheroo_types import (
+    DType as DType,
+)
+from ml_switcheroo_types import (
+    parse_dtype_result as parse_dtype_result,
+)
+from ml_switcheroo_types.contracts import (
+    ConvKernelLayout as ConvKernelLayout,
+)
+from ml_switcheroo_types.contracts import (
+    SpatialLayout as SpatialLayout,
+)
+
 from zero_jax._types import ArrayLikeSpec, ConfigValue
 
 

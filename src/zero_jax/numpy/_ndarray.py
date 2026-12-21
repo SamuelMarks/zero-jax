@@ -1072,6 +1072,8 @@ class ndarray:
         unique_indices: builtins.bool = False,
         indices_are_sorted: builtins.bool = False,
         fill_value: ArrayLikeSpec = None,
+        *,
+        out_sharding: ConfigValue = None,
     ) -> ndarray:
         """Take elements from an array along an axis.
 
@@ -1083,13 +1085,14 @@ class ndarray:
             unique_indices: Whether indices are guaranteed unique.
             indices_are_sorted: Whether indices are sorted in ascending order.
             fill_value: Optional fill value for out-of-bounds indices.
+            out_sharding: Optional output sharding specification.
 
         Returns:
             ndarray: Indexed sub-array.
         """
         from zero_jax.numpy._indexing_set import take
 
-        _ = (out, unique_indices, indices_are_sorted, fill_value)
+        _ = (out, unique_indices, indices_are_sorted, fill_value, out_sharding)
         return take(self, indices, axis=axis, mode=mode)
 
     def to_device(

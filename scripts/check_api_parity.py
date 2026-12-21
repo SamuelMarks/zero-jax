@@ -1,4 +1,4 @@
-"""API parity checker against JAX snapshots and ml-ecosystem-snapshots (v0.0.9)."""
+"""API parity checker against ml-ecosystem-snapshots (v0.0.11 ``jax_v0.12.1.json``)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from collections.abc import Sequence
 
 from scripts.run_checks import get_signatures as get_signatures
 from scripts.run_checks import main as _run_checks_main
+from scripts.run_checks import resolve_jax_snapshot_path as resolve_jax_snapshot_path
+from scripts.run_checks import verify_ecosystem_snapshot as verify_ecosystem_snapshot
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -19,7 +21,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     _run_checks_main(["check_api_parity", *args])
 
 
-__all__ = ["get_signatures", "main"]
+__all__ = [
+    "get_signatures",
+    "main",
+    "resolve_jax_snapshot_path",
+    "verify_ecosystem_snapshot",
+]
 
 if __name__ == "__main__":
     main()

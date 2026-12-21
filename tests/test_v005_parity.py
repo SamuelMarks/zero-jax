@@ -69,7 +69,7 @@ def test_array_methods_v005_coverage() -> None:
     assert float(arr.std().item().real) > 0.0
     assert float(arr.std(correction=1).item().real) > 0.0
     assert arr.swapaxes(0, 1).shape == (3, 2)
-    assert arr.take(jnp.array([0, 2])).shape == (2,)
+    assert arr.take(jnp.array([0, 2]), out_sharding=None).shape == (2,)
     assert arr.to_device("cpu:0").shape == (2, 3)
     assert float(arr.trace().item().real) == 7.0
     assert float(arr.var().item().real) > 0.0
@@ -263,7 +263,7 @@ def test_sharding_v005_coverage() -> None:
     assert sds.memory_kind == "device"
     with sharding.no_collectives(True) as nc:
         assert nc is True
-    assert sharding.reshard(42, sds) == 42
+    assert sharding.reshard(42, sds, reduction_order=None) == 42
 
 
 def test_nn_and_random_v005_coverage() -> None:
@@ -302,6 +302,8 @@ def test_nn_and_random_v005_coverage() -> None:
     assert mn1.shape == (2,)
     mn2 = random.multinomial(k_int, 10, jnp.array([0.5, 0.5]), shape=(3,))
     assert mn2.shape == (3, 2)
+    assert jax.jit(lambda k: random.bits(k, (2,), num_streams=1, out_sharding=None)).lower(k_int) is not None
+    assert random.truncated_normal(k_int, -1.0, 1.0, (2,), mode="low", out_sharding=None).shape == (2,)
 
 
 def test_lax_and_numpy_v005_coverage() -> None:
@@ -437,3 +439,48 @@ def test_jax_v0121_snapshot_parity_coverage() -> None:
     assert isinstance(padded_arr, jax.Array)
     assert padded_arr.shape == (4, 5)
     assert float(padded_arr.sum().item().real) == 6.0
+
+
+def test_authoritative_ml_ecosystem_snapshots_jax_v0121_conformance() -> None:
+    """Verify 100% conformance against all 815 APIs in ``ml_ecosystem_snapshots`` ``v0.0.11`` ``jax_v0.12.1.json``."""
+    from ml_ecosystem_snapshots import Valid, prove_envelope_valid, upgrade_to_hydrated
+    from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
+    from ml_ecosystem_snapshots.serialization import load_json_data
+    from ml_switcheroo_types import Ok
+
+    from scripts.run_checks import _resolve_zero_jax_endpoint, resolve_jax_snapshot_path, verify_ecosystem_snapshot
+
+    res_explicit = resolve_snapshot_path("jax_v0.12.1.json")
+    res_short = resolve_snapshot_path("jax")
+    assert isinstance(res_explicit, Ok) and isinstance(res_short, Ok)
+    assert res_explicit.value == res_short.value
+    assert resolve_jax_snapshot_path() == res_explicit.value
+
+    loaded = load_json_data(res_explicit.value)
+    assert isinstance(loaded, Ok) and isinstance(loaded.value, dict)
+    env_val = prove_envelope_valid(loaded.value)
+    assert isinstance(env_val, Valid)
+    hyd_val = upgrade_to_hydrated(env_val.value)
+    assert isinstance(hyd_val, Valid)
+
+    assert jax.__version__ == "0.12.1"
+    assert str(hyd_val.value.version) == jax.__version__
+
+    api_paths = [ref.api_path for _cat, items in (hyd_val.value.hydrated_categories or ()) for ref in items]
+    assert len(api_paths) == 815
+
+    required_lax_types = (
+        "jax.lax.ConvDimensionNumbers",
+        "jax.lax.DotDimensionNumbers",
+        "jax.lax.GatherDimensionNumbers",
+        "jax.lax.ScatterDimensionNumbers",
+        "jax.lax.GatherScatterMode",
+        "jax.lax.Precision",
+        "jax.lax.RoundingMethod",
+    )
+    for lax_sym in required_lax_types:
+        assert lax_sym in api_paths
+        assert _resolve_zero_jax_endpoint(lax_sym) is True
+
+    assert all(_resolve_zero_jax_endpoint(path) for path in api_paths)
+    assert verify_ecosystem_snapshot() is True

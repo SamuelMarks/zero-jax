@@ -1,11 +1,27 @@
-"""Frontend API routing for jax.dtypes."""
+"""Frontend API routing for ``jax.dtypes`` backed by Tier-0 ``ml_switcheroo_types``."""
 
 from __future__ import annotations
 
 import inspect
 
-from ml_switcheroo_compiler.core.dtype import DType as CompilerDType
-from ml_switcheroo_ir import DType
+from ml_switcheroo_types import (
+    DTYPE_COMPLEX_FLOATING,
+    DTYPE_EQ,
+    DTYPE_FLOATING,
+    DTYPE_GENERIC,
+    DTYPE_HASH,
+    DTYPE_INEXACT,
+    DTYPE_INTEGER,
+    DTYPE_NUMBER,
+    DTYPE_ORD,
+    DTYPE_PRETTY,
+    DTYPE_SIGNED_INTEGER,
+    DTYPE_STR_CODEC,
+    DTYPE_UNSIGNED_INTEGER,
+    DType,
+    Ok,
+    parse_dtype_result,
+)
 
 from zero_jax._config_internal import config as _internal_config
 from zero_jax._types import ArrayLikeSpec, ArrayProtocol, ConfigValue, DTypeSpec, NamedProtocol, PyTree
@@ -35,9 +51,14 @@ _INT_INFO: dict[str, tuple[int, int, int]] = {
     "uint64": (64, 0, 18446744073709551615),
 }
 
+_FLOATING_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_FLOATING} | {"float8_e4m3fnuz", "float8_e5m2fnuz", "floating", "inexact", "number"})
+_SIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_SIGNED_INTEGER} | {"signedinteger", "integer", "number"})
+_UNSIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_UNSIGNED_INTEGER} | {"unsignedinteger", "integer", "number"})
+_COMPLEX_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_COMPLEX_FLOATING} | {"complexfloating", "inexact", "number"})
+
 
 def _resolve_dtype_name(dtype: DTypeSpec | ConfigValue | PyTree = None) -> str:
-    """Resolve a dtype-like object to its normalized lowercase string name.
+    """Resolve a dtype-like object to its normalized lowercase string name via ``ml_switcheroo_types``.
 
     Args:
         dtype: Input dtype specification or scalar class.
@@ -49,7 +70,7 @@ def _resolve_dtype_name(dtype: DTypeSpec | ConfigValue | PyTree = None) -> str:
         return "float32"
     if inspect.isfunction(dtype):
         return dtype.__name__.lower()
-    if isinstance(dtype, (DType, CompilerDType)):
+    if isinstance(dtype, DType):
         return str(dtype.value).lower()
     if isinstance(dtype, type):
         if issubclass(dtype, _ExtendedScalar):
@@ -66,7 +87,11 @@ def _resolve_dtype_name(dtype: DTypeSpec | ConfigValue | PyTree = None) -> str:
     if isinstance(dtype, NamedProtocol):
         return dtype.name.lower()
     if isinstance(dtype, str):
-        return dtype.lower()
+        raw_lower = dtype.strip().lower()
+        if raw_lower in ("float8_e4m3fnuz", "float8_e5m2fnuz"):
+            return raw_lower
+        parsed = parse_dtype_result(raw_lower)
+        return parsed.value.value if isinstance(parsed, Ok) else raw_lower
     return str(dtype).lower()
 
 
@@ -83,26 +108,8 @@ class _ExtendedScalar:
         """
         self.value: int | float = value
         self.name: str = self.dtype_name
-        self.dtype: DType | str = (
-            DType(self.dtype_name)
-            if self.dtype_name
-            in (
-                "bfloat16",
-                "float16",
-                "float32",
-                "float64",
-                "int8",
-                "int16",
-                "int32",
-                "int64",
-                "uint8",
-                "uint16",
-                "uint32",
-                "uint64",
-                "bool",
-            )
-            else self.dtype_name
-        )
+        parsed = parse_dtype_result(self.dtype_name)
+        self.dtype: DType | str = self.dtype_name if self.dtype_name in ("float8_e4m3fnuz", "float8_e5m2fnuz") or not isinstance(parsed, Ok) else parsed.value
 
 
 class bfloat16(_ExtendedScalar):
@@ -223,24 +230,20 @@ def canonicalize_dtype(dtype: DTypeSpec = "float32", allow_extended_dtype: bool 
     _ = allow_extended_dtype
     name = _resolve_dtype_name(dtype)
     if _internal_config.jax_enable_x64:
-        if name == "double":
-            return "float64"
-        if name == "long":
-            return "int64"
         return name
-    if name in ("float64", "double"):
+    if name == "float64":
         return "float32"
-    if name in ("int64", "long"):
+    if name == "int64":
         return "int32"
-    if name in ("uint64",):
+    if name == "uint64":
         return "uint32"
-    if name in ("complex128",):
+    if name == "complex128":
         return "complex64"
     return name
 
 
 def issubdtype(arg1: DTypeSpec = "float32", arg2: DTypeSpec = "float32") -> bool:
-    """Return ``True`` if ``arg1`` is equal to or a subtype of ``arg2`` in the dtype hierarchy.
+    """Return ``True`` if ``arg1`` is equal to or a subtype of ``arg2`` in the Tier-0 dtype hierarchy.
 
     Args:
         arg1: First dtype or category name.
@@ -253,30 +256,13 @@ def issubdtype(arg1: DTypeSpec = "float32", arg2: DTypeSpec = "float32") -> bool
     n2 = _resolve_dtype_name(arg2)
     if n1 == n2:
         return True
-    floating = {
-        "bfloat16",
-        "float16",
-        "float32",
-        "float64",
-        "float8_e4m3b11fnuz",
-        "float8_e4m3fn",
-        "float8_e4m3fnuz",
-        "float8_e5m2",
-        "float8_e5m2fnuz",
-        "floating",
-        "inexact",
-        "number",
-    }
-    signed_int = {"int4", "int8", "int16", "int32", "int64", "signedinteger", "integer", "number"}
-    unsigned_int = {"uint4", "uint8", "uint16", "uint32", "uint64", "unsignedinteger", "integer", "number"}
-    complex_types = {"complex64", "complex128", "complexfloating", "inexact", "number"}
-    if n1 in floating and n2 in ("floating", "inexact", "number", "generic"):
+    if n1 in _FLOATING_NAMES and n2 in ("floating", "inexact", "number", "generic"):
         return True
-    if n1 in signed_int and n2 in ("signedinteger", "integer", "number", "generic"):
+    if n1 in _SIGNED_INT_NAMES and n2 in ("signedinteger", "integer", "number", "generic"):
         return True
-    if n1 in unsigned_int and n2 in ("unsignedinteger", "integer", "number", "generic"):
+    if n1 in _UNSIGNED_INT_NAMES and n2 in ("unsignedinteger", "integer", "number", "generic"):
         return True
-    return bool(n1 in complex_types and n2 in ("complexfloating", "inexact", "number", "generic"))
+    return bool(n1 in _COMPLEX_NAMES and n2 in ("complexfloating", "inexact", "number", "generic"))
 
 
 def result_type(*args: ArrayLikeSpec | DTypeSpec | PyTree) -> str:
@@ -327,6 +313,20 @@ def scalar_type_of(x: ArrayLikeSpec | DTypeSpec | PyTree = 0.0) -> type[bool | i
 
 
 __all__ = [
+    "DTYPE_COMPLEX_FLOATING",
+    "DTYPE_EQ",
+    "DTYPE_FLOATING",
+    "DTYPE_GENERIC",
+    "DTYPE_HASH",
+    "DTYPE_INEXACT",
+    "DTYPE_INTEGER",
+    "DTYPE_NUMBER",
+    "DTYPE_ORD",
+    "DTYPE_PRETTY",
+    "DTYPE_SIGNED_INTEGER",
+    "DTYPE_STR_CODEC",
+    "DTYPE_UNSIGNED_INTEGER",
+    "DType",
     "bfloat16",
     "canonicalize_dtype",
     "extended",
@@ -340,6 +340,7 @@ __all__ = [
     "iinfo",
     "int4",
     "issubdtype",
+    "parse_dtype_result",
     "prng_key",
     "result_type",
     "scalar_type_of",

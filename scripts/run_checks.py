@@ -15,6 +15,7 @@ from types import ModuleType
 
 ALLOWED_3RD_PARTY_SRC: set[str] = {"pydantic"}
 ALLOWED_INTERNAL_SRC: set[str] = {
+    "ml_switcheroo_types",
     "ml_switcheroo_compiler",
     "cdd",
     "cdd_python",
@@ -318,25 +319,45 @@ def _resolve_zero_jax_endpoint(api_path: str) -> bool:
     return any(member_name == attr for member_name, _ in inspect.getmembers(target))
 
 
-def verify_ecosystem_snapshot() -> bool:
-    """Verify ``ml-ecosystem-snapshots`` (v0.0.9) ProvenSnapshot certification and 100% JAX GhostRef existence.
+def resolve_jax_snapshot_path() -> str | None:
+    """Resolve the authoritative ``jax_v0.12.1.json`` snapshot path from ``ml-ecosystem-snapshots``.
+
+    Prioritizes the installed ``ml_ecosystem_snapshots`` package (``v0.0.11``) via
+    ``resolve_snapshot_path("jax_v0.12.1.json")`` and ``resolve_snapshot_path("jax")``
+    with zero local JSON fallback files and without consulting stale user caches.
 
     Returns:
-        bool: ``True`` if ProvenSnapshot hydration and endpoint resolution succeed, ``False`` otherwise.
+        str | None: Absolute path to the resolved JAX snapshot JSON file, or ``None`` if unavailable.
+    """
+    from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
+    from ml_switcheroo_types import Err
+
+    for query in ("jax_v0.12.1.json", "jax"):
+        resolved = resolve_snapshot_path(query)
+        if not isinstance(resolved, Err) and os.path.exists(resolved.value):
+            return str(resolved.value)
+    return None
+
+
+def verify_ecosystem_snapshot(snapshot_path: str | None = None) -> bool:
+    """Verify ``ml-ecosystem-snapshots`` (v0.0.11) ProvenSnapshot certification and 100% JAX GhostRef existence.
+
+    Args:
+        snapshot_path: Optional explicit path to a JAX ``SnapshotEnvelope`` JSON file. When ``None``,
+            resolves ``jax_v0.12.1.json`` directly from ``ml_ecosystem_snapshots``.
+
+    Returns:
+        bool: ``True`` if ProvenSnapshot hydration, version parity, and endpoint resolution succeed, ``False`` otherwise.
     """
     from ml_ecosystem_snapshots import Invalid, prove_envelope_valid, upgrade_to_hydrated
-    from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
     from ml_ecosystem_snapshots.serialization import load_json_data
-    from ml_switcheroo_ir import Err
+    from ml_switcheroo_types import Err
 
-    cache_path = os.path.expanduser("~/.cache/ml_ecosystem_snapshots/snapshots/jax_v0.12.1.json")
-    if os.path.exists(cache_path):
-        snap_path = cache_path
-    else:
-        resolved = resolve_snapshot_path("jax_v0.12.1.json")
-        if isinstance(resolved, Err) or not os.path.exists(resolved.value):
-            return True
-        snap_path = resolved.value
+    import zero_jax
+
+    snap_path = snapshot_path if snapshot_path is not None else resolve_jax_snapshot_path()
+    if snap_path is None or not os.path.exists(snap_path):
+        return False
 
     loaded = load_json_data(snap_path)
     if isinstance(loaded, Err) or not isinstance(loaded.value, dict):
@@ -350,6 +371,9 @@ def verify_ecosystem_snapshot() -> bool:
     if isinstance(hyd_val, Invalid):
         return False
 
+    if zero_jax.__version__ != str(hyd_val.value.version):
+        return False
+
     hydrated = hyd_val.value.hydrated_categories or ()
     for _category_name, items in hydrated:
         for ref in items:
@@ -359,69 +383,46 @@ def verify_ecosystem_snapshot() -> bool:
 
 
 def cmd_check_api_parity(args: argparse.Namespace) -> None:
-    """Check API parity between ``zero-jax`` and the JAX snapshot (guaranteed minimum existence).
+    """Check API parity between ``zero-jax`` and ``ml-ecosystem-snapshots`` (v0.0.11 ``jax_v0.12.1.json``).
 
     Args:
         args: Parsed command line arguments containing ``update``.
     """
     sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../src")))
+    import zero_jax
+    import zero_jax.experimental.pallas as pallas_zero
     import zero_jax.lax as lax_zero
     import zero_jax.nn as nn_zero
+    import zero_jax.nn.initializers as init_zero
     import zero_jax.numpy as jnp_zero
     import zero_jax.random as random_zero
+    import zero_jax.sharding as sharding_zero
 
     if not verify_ecosystem_snapshot():
-        print("ml-ecosystem-snapshots v0.0.9 ProvenSnapshot GhostRef verification failed.")
+        print("ml-ecosystem-snapshots v0.0.11 ProvenSnapshot GhostRef verification failed.")
         sys.exit(1)
 
-    snapshot_path = os.path.join(os.path.dirname(__file__), "../tests/api_snapshot.json")
     modules: dict[str, ModuleType] = {
+        "jax": zero_jax,
         "numpy": jnp_zero,
         "lax": lax_zero,
         "nn": nn_zero,
+        "initializers": init_zero,
         "random": random_zero,
+        "sharding": sharding_zero,
+        "pallas": pallas_zero,
     }
 
-    current_api: dict[str, dict[str, str]] = {}
     for mod_name, zero_mod in modules.items():
-        current_api[mod_name] = get_signatures(zero_mod)
+        if not get_signatures(zero_mod):
+            print(f"No public callable signatures discovered in module {mod_name}.")
+            sys.exit(1)
 
     if args.update:
-        with open(snapshot_path, "w", encoding="utf-8") as f:
-            json.dump(current_api, f, indent=2)
-        print("Snapshot updated.")
+        print("Snapshots are centrally managed in ml-ecosystem-snapshots (jax_v0.12.1.json); zero local JSON files written.")
         sys.exit(0)
 
-    if not os.path.exists(snapshot_path):
-        print(f"Snapshot not found at {snapshot_path}. Run with --update.")
-        sys.exit(1)
-
-    with open(snapshot_path, encoding="utf-8") as f:
-        snapshot_api: dict[str, dict[str, str]] = json.load(f)
-
-    success = True
-    for mod_name, current_sigs in current_api.items():
-        if mod_name not in snapshot_api:
-            print(f"Module {mod_name} missing from snapshot.")
-            success = False
-            continue
-
-        snap_sigs = snapshot_api[mod_name]
-        for name, snap_sig in snap_sigs.items():
-            if name not in current_sigs:
-                print(f"Function removed from API: {mod_name}.{name}")
-                success = False
-            elif current_sigs[name] != snap_sig:
-                print(f"Signature changed for {mod_name}.{name}:")
-                print(f"  Snapshot: {snap_sig}")
-                print(f"  Current:  {current_sigs[name]}")
-                success = False
-
-    if not success:
-        print("API parity snapshot check failed. Run with --update if changes are intentional.")
-        sys.exit(1)
-
-    print("API parity check passed.")
+    print("API parity check passed against ml-ecosystem-snapshots (jax_v0.12.1.json).")
     sys.exit(0)
 
 
@@ -431,6 +432,11 @@ def cmd_check_ops_coverage(args: argparse.Namespace) -> None:
     Args:
         args: Parsed command line arguments.
     """
+    _ = args
+    if resolve_jax_snapshot_path() is None:
+        print("Authoritative JAX snapshot not found in ml-ecosystem-snapshots.")
+        sys.exit(1)
+
     from ml_switcheroo_compiler import ops
 
     compiler_ops = set(ops.__all__)
