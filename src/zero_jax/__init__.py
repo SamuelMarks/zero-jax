@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.12.1"
+__version__ = "0.12.2"
 __version_info__: tuple[int, ...] = tuple(int(part) for part in __version__.split("."))
 
 import os as _os

@@ -26,6 +26,20 @@ from zero_jax.numpy._ndarray import ndarray
 _StateT = TypeVar("_StateT", bound=PyTree)
 
 
+class RefUnion:
+    """Sequence of reference trees allowed to alias and reuse the same Pallas scratch memory."""
+
+    def __init__(self, *refs: PyTree, memory_space: ConfigValue = None) -> None:
+        """Initialize ``RefUnion``.
+
+        Args:
+            *refs: Trees of memory references with disjoint lifetimes sharing underlying storage.
+            memory_space: Optional target memory space identifier.
+        """
+        self.refs: tuple[PyTree, ...] = refs
+        self.memory_space: ConfigValue = memory_space
+
+
 class RevisitMode:
     """Enumeration of Pallas buffer revisit modes."""
 
@@ -1211,6 +1225,7 @@ __all__ = [
     "Indirect",
     "MemoryRef",
     "MemorySpace",
+    "RefUnion",
     "RevisitMode",
     "Slice",
     "Squeezed",

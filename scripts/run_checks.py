@@ -320,10 +320,10 @@ def _resolve_zero_jax_endpoint(api_path: str) -> bool:
 
 
 def resolve_jax_snapshot_path() -> str | None:
-    """Resolve the authoritative ``jax_v0.12.1.json`` snapshot path from ``ml-ecosystem-snapshots``.
+    """Resolve the authoritative ``jax_v0.12.2.json`` snapshot path from ``ml-ecosystem-snapshots``.
 
     Prioritizes the installed ``ml_ecosystem_snapshots`` package (``v0.0.11``) via
-    ``resolve_snapshot_path("jax_v0.12.1.json")`` and ``resolve_snapshot_path("jax")``
+    ``resolve_snapshot_path("jax_v0.12.2.json")`` and ``resolve_snapshot_path("jax")``
     with zero local JSON fallback files and without consulting stale user caches.
 
     Returns:
@@ -332,7 +332,7 @@ def resolve_jax_snapshot_path() -> str | None:
     from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
     from ml_switcheroo_types import Err
 
-    for query in ("jax_v0.12.1.json", "jax"):
+    for query in ("jax_v0.12.2.json", "jax"):
         resolved = resolve_snapshot_path(query)
         if not isinstance(resolved, Err) and os.path.exists(resolved.value):
             return str(resolved.value)
@@ -344,7 +344,7 @@ def verify_ecosystem_snapshot(snapshot_path: str | None = None) -> bool:
 
     Args:
         snapshot_path: Optional explicit path to a JAX ``SnapshotEnvelope`` JSON file. When ``None``,
-            resolves ``jax_v0.12.1.json`` directly from ``ml_ecosystem_snapshots``.
+            resolves ``jax_v0.12.2.json`` directly from ``ml_ecosystem_snapshots``.
 
     Returns:
         bool: ``True`` if ProvenSnapshot hydration, version parity, and endpoint resolution succeed, ``False`` otherwise.
@@ -383,7 +383,7 @@ def verify_ecosystem_snapshot(snapshot_path: str | None = None) -> bool:
 
 
 def cmd_check_api_parity(args: argparse.Namespace) -> None:
-    """Check API parity between ``zero-jax`` and ``ml-ecosystem-snapshots`` (v0.0.11 ``jax_v0.12.1.json``).
+    """Check API parity between ``zero-jax`` and ``ml-ecosystem-snapshots`` (v0.0.11 ``jax_v0.12.2.json``).
 
     Args:
         args: Parsed command line arguments containing ``update``.
@@ -419,10 +419,10 @@ def cmd_check_api_parity(args: argparse.Namespace) -> None:
             sys.exit(1)
 
     if args.update:
-        print("Snapshots are centrally managed in ml-ecosystem-snapshots (jax_v0.12.1.json); zero local JSON files written.")
+        print("Snapshots are centrally managed in ml-ecosystem-snapshots (jax_v0.12.2.json); zero local JSON files written.")
         sys.exit(0)
 
-    print("API parity check passed against ml-ecosystem-snapshots (jax_v0.12.1.json).")
+    print("API parity check passed against ml-ecosystem-snapshots (jax_v0.12.2.json).")
     sys.exit(0)
 
 

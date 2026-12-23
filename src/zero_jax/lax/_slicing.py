@@ -57,6 +57,55 @@ def _flat_ints(val: PyTree) -> list[int]:
     return [int(arr[i].item().real) for i in range(arr.size)]
 
 
+def block_slice(
+    src: ArrayLikeSpec,
+    block_shape: Sequence[int],
+    index: Sequence[ArrayLikeSpec],
+    *,
+    revisits_tile: bool = True,
+) -> ndarray:
+    """Read a tile of shape ``block_shape`` from ``src`` at tile grid coordinates ``index``.
+
+    Args:
+        src: Source array to slice.
+        block_shape: Static tile dimensions along each axis of ``src``.
+        index: Per-axis 0-based tile grid coordinates.
+        revisits_tile: Hint indicating whether the same tile may be read multiple times.
+
+    Returns:
+        ndarray: Extracted tile of shape ``tuple(block_shape)``.
+    """
+    _ = revisits_tile
+    b_shape = [int(dim) for dim in block_shape]
+    starts: list[ArrayLikeSpec] = [asarray(idx) * b_sz for idx, b_sz in zip(index, b_shape)]
+    return dynamic_slice(src, starts, b_shape)
+
+
+def block_update(
+    dst: ArrayLikeSpec,
+    tile: ArrayLikeSpec,
+    index: Sequence[ArrayLikeSpec],
+    *,
+    disjoint: bool = True,
+) -> ndarray:
+    """Write ``tile`` into ``dst`` at tile grid coordinates ``index``.
+
+    Args:
+        dst: Destination array to update.
+        tile: Tile array to write into ``dst``.
+        index: Per-axis 0-based tile grid coordinates.
+        disjoint: Hint indicating whether tile updates across loop iterations are disjoint.
+
+    Returns:
+        ndarray: Updated array with ``tile`` written at ``index``.
+    """
+    _ = disjoint
+    tile_arr = asarray(tile)
+    t_shape = [int(str(dim)) for dim in tile_arr.shape]
+    starts: list[ArrayLikeSpec] = [asarray(idx) * b_sz for idx, b_sz in zip(index, t_shape)]
+    return dynamic_update_slice(dst, tile_arr, starts)
+
+
 def broadcast_like(arr: ArrayLikeSpec, like_arr: ArrayLikeSpec) -> ndarray:
     """Broadcast ``arr`` to the shape of ``like_arr``.
 
@@ -610,6 +659,8 @@ def zeros_like_array(x: ArrayLikeSpec, dtype: DTypeSpec = None) -> ndarray:
 
 
 __all__ = [
+    "block_slice",
+    "block_update",
     "broadcast_like",
     "broadcast_to_rank",
     "broadcasted_iota",

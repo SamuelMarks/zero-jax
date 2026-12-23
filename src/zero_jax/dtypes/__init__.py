@@ -31,14 +31,25 @@ _FLOAT_INFO: dict[str, tuple[int, float, float, float]] = {
     "float16": (16, 0.0009765625, -65504.0, 65504.0),
     "float32": (32, 1.1920928955078125e-07, -3.4028234663852886e38, 3.4028234663852886e38),
     "float64": (64, 2.220446049250313e-16, -1.7976931348623157e308, 1.7976931348623157e308),
+    "float4_e2m1fn": (4, 0.5, -6.0, 6.0),
+    "float6_e2m3fn": (6, 0.125, -7.5, 7.5),
+    "float6_e3m2fn": (6, 0.25, -28.0, 28.0),
+    "float8_e3m4": (8, 0.0625, -15.5, 15.5),
+    "float8_e4m3": (8, 0.125, -448.0, 448.0),
     "float8_e4m3b11fnuz": (8, 0.125, -30.0, 30.0),
     "float8_e4m3fn": (8, 0.125, -448.0, 448.0),
     "float8_e4m3fnuz": (8, 0.125, -240.0, 240.0),
     "float8_e5m2": (8, 0.25, -57344.0, 57344.0),
     "float8_e5m2fnuz": (8, 0.25, -57344.0, 57344.0),
+    "float8_e5m3fnu": (8, 0.125, 0.0, 114688.0),
+    "float8_e8m0fnu": (8, 1.0, float(2.0**-127), float(2.0**127)),
 }
 
 _INT_INFO: dict[str, tuple[int, int, int]] = {
+    "int1": (1, -1, 0),
+    "uint1": (1, 0, 1),
+    "int2": (2, -2, 1),
+    "uint2": (2, 0, 3),
     "int4": (4, -8, 7),
     "uint4": (4, 0, 15),
     "int8": (8, -128, 127),
@@ -51,10 +62,10 @@ _INT_INFO: dict[str, tuple[int, int, int]] = {
     "uint64": (64, 0, 18446744073709551615),
 }
 
-_FLOATING_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_FLOATING} | {"float8_e4m3fnuz", "float8_e5m2fnuz", "floating", "inexact", "number"})
-_SIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_SIGNED_INTEGER} | {"signedinteger", "integer", "number"})
-_UNSIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_UNSIGNED_INTEGER} | {"unsignedinteger", "integer", "number"})
-_COMPLEX_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_COMPLEX_FLOATING} | {"complexfloating", "inexact", "number"})
+_FLOATING_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_FLOATING} | set(_FLOAT_INFO) | {"floating", "inexact", "number"})
+_SIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_SIGNED_INTEGER} | {"int1", "int2", "signedinteger", "integer", "number"})
+_UNSIGNED_INT_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_UNSIGNED_INTEGER} | {"uint1", "uint2", "unsignedinteger", "integer", "number"})
+_COMPLEX_NAMES: frozenset[str] = frozenset({dt.value for dt in DTYPE_COMPLEX_FLOATING} | {"bcomplex32", "complex32", "complexfloating", "inexact", "number"})
 
 
 def _resolve_dtype_name(dtype: DTypeSpec | ConfigValue | PyTree = None) -> str:
@@ -100,22 +111,64 @@ class _ExtendedScalar:
 
     dtype_name: str = "extended"
 
-    def __init__(self, value: int | float = 0) -> None:
+    def __init__(self, value: int | float | complex = 0) -> None:
         """Initialize an extended scalar value.
 
         Args:
             value: Numerical scalar value.
         """
-        self.value: int | float = value
+        self.value: int | float | complex = value
         self.name: str = self.dtype_name
         parsed = parse_dtype_result(self.dtype_name)
         self.dtype: DType | str = self.dtype_name if self.dtype_name in ("float8_e4m3fnuz", "float8_e5m2fnuz") or not isinstance(parsed, Ok) else parsed.value
+
+
+class bcomplex32(_ExtendedScalar):
+    """32-bit complex scalar type composed of two bfloat16 components."""
+
+    dtype_name = "bcomplex32"
 
 
 class bfloat16(_ExtendedScalar):
     """bfloat16 floating-point scalar type."""
 
     dtype_name = "bfloat16"
+
+
+class complex32(_ExtendedScalar):
+    """32-bit complex scalar type composed of two float16 components."""
+
+    dtype_name = "complex32"
+
+
+class float4_e2m1fn(_ExtendedScalar):
+    """4-bit floating-point scalar type (E2M1FN)."""
+
+    dtype_name = "float4_e2m1fn"
+
+
+class float6_e2m3fn(_ExtendedScalar):
+    """6-bit floating-point scalar type (E2M3FN)."""
+
+    dtype_name = "float6_e2m3fn"
+
+
+class float6_e3m2fn(_ExtendedScalar):
+    """6-bit floating-point scalar type (E3M2FN)."""
+
+    dtype_name = "float6_e3m2fn"
+
+
+class float8_e3m4(_ExtendedScalar):
+    """8-bit floating-point scalar type (E3M4)."""
+
+    dtype_name = "float8_e3m4"
+
+
+class float8_e4m3(_ExtendedScalar):
+    """8-bit floating-point scalar type (E4M3)."""
+
+    dtype_name = "float8_e4m3"
 
 
 class float8_e4m3b11fnuz(_ExtendedScalar):
@@ -148,10 +201,46 @@ class float8_e5m2fnuz(_ExtendedScalar):
     dtype_name = "float8_e5m2fnuz"
 
 
+class float8_e5m3fnu(_ExtendedScalar):
+    """8-bit unsigned floating-point scalar type (E5M3FNU)."""
+
+    dtype_name = "float8_e5m3fnu"
+
+
+class float8_e8m0fnu(_ExtendedScalar):
+    """8-bit block-scale floating-point scalar type (E8M0FNU)."""
+
+    dtype_name = "float8_e8m0fnu"
+
+
+class int1(_ExtendedScalar):
+    """1-bit signed integer scalar type."""
+
+    dtype_name = "int1"
+
+
+class int2(_ExtendedScalar):
+    """2-bit signed integer scalar type."""
+
+    dtype_name = "int2"
+
+
 class int4(_ExtendedScalar):
     """4-bit signed integer scalar type."""
 
     dtype_name = "int4"
+
+
+class uint1(_ExtendedScalar):
+    """1-bit unsigned integer scalar type."""
+
+    dtype_name = "uint1"
+
+
+class uint2(_ExtendedScalar):
+    """2-bit unsigned integer scalar type."""
+
+    dtype_name = "uint2"
 
 
 class uint4(_ExtendedScalar):
@@ -327,22 +416,35 @@ __all__ = [
     "DTYPE_STR_CODEC",
     "DTYPE_UNSIGNED_INTEGER",
     "DType",
+    "bcomplex32",
     "bfloat16",
     "canonicalize_dtype",
+    "complex32",
     "extended",
     "finfo",
     "float0",
+    "float4_e2m1fn",
+    "float6_e2m3fn",
+    "float6_e3m2fn",
+    "float8_e3m4",
+    "float8_e4m3",
     "float8_e4m3b11fnuz",
     "float8_e4m3fn",
     "float8_e4m3fnuz",
     "float8_e5m2",
     "float8_e5m2fnuz",
+    "float8_e5m3fnu",
+    "float8_e8m0fnu",
     "iinfo",
+    "int1",
+    "int2",
     "int4",
     "issubdtype",
     "parse_dtype_result",
     "prng_key",
     "result_type",
     "scalar_type_of",
+    "uint1",
+    "uint2",
     "uint4",
 ]

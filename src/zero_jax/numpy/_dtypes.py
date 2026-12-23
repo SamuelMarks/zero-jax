@@ -49,7 +49,7 @@ from zero_jax.numpy.tensor_utils import to_array as _to_array
 
 
 class _ExtendedDType(str):
-    """Distinct dtype descriptor for extended integer and 8-bit floating-point types."""
+    """Distinct dtype descriptor and scalar constructor for extended sub-byte, FP8, and 32-bit complex types."""
 
     name: str
     storage_dtype: _DType
@@ -68,22 +68,45 @@ class _ExtendedDType(str):
         obj = super().__new__(cls, storage_dtype.value)
         obj.name = name
         obj.storage_dtype = storage_dtype
-        obj.canonical_dtype = _DType.from_str(name)
+        parsed = parse_dtype_result(name)
+        obj.canonical_dtype = parsed.value if isinstance(parsed, _Ok) else storage_dtype
         return obj
+
+    def __call__(self, x: ArrayLikeSpec = 0) -> ndarray:
+        """Construct a 0-D (or shaped) ``ndarray`` using this extended dtype's storage representation.
+
+        Args:
+            x: Scalar or array-like input value.
+
+        Returns:
+            ndarray: Array cast to ``storage_dtype``.
+        """
+        from zero_jax.numpy._creation import array
+
+        return array(x, dtype=self.storage_dtype)
 
 
 bool = _DType.Bool
 bool_ = _DType.Bool
+bcomplex32 = _ExtendedDType("bcomplex32", _DType.Complex64)
+complex32 = _ExtendedDType("complex32", _DType.Complex64)
 complex128 = _DType.Complex128
 complex64 = _DType.Complex64
 complex_ = _DType.Complex128
 float16 = _DType.Float16
 bfloat16 = _DType.BFloat16
+float4_e2m1fn = _ExtendedDType("float4_e2m1fn", _DType.Float16)
+float6_e2m3fn = _ExtendedDType("float6_e2m3fn", _DType.Float16)
+float6_e3m2fn = _ExtendedDType("float6_e3m2fn", _DType.Float16)
+float8_e3m4 = _ExtendedDType("float8_e3m4", _DType.Float16)
+float8_e4m3 = _ExtendedDType("float8_e4m3", _DType.Float16)
 float8_e4m3b11fnuz = _ExtendedDType("float8_e4m3b11fnuz", _DType.Float16)
 float8_e4m3fn = _ExtendedDType("float8_e4m3fn", _DType.Float16)
 float8_e4m3fnuz = _ExtendedDType("float8_e4m3fnuz", _DType.Float16)
 float8_e5m2 = _ExtendedDType("float8_e5m2", _DType.Float16)
 float8_e5m2fnuz = _ExtendedDType("float8_e5m2fnuz", _DType.Float16)
+float8_e5m3fnu = _ExtendedDType("float8_e5m3fnu", _DType.Float16)
+float8_e8m0fnu = _ExtendedDType("float8_e8m0fnu", _DType.Float32)
 float32 = _DType.Float32
 float64 = _DType.Float64
 float_ = _DType.Float64
@@ -92,11 +115,15 @@ int32 = _DType.Int32
 int64 = _DType.Int64
 int8 = _DType.Int8
 int4 = _ExtendedDType("int4", _DType.Int8)
+int2 = _ExtendedDType("int2", _DType.Int8)
+int1 = _ExtendedDType("int1", _DType.Int8)
 int_ = _DType.Int64
 uint16 = _ExtendedDType("uint16", _DType.Int16)
 uint32 = _DType.UInt32
 uint64 = _ExtendedDType("uint64", _DType.Int64)
 uint8 = _DType.UInt8
+uint2 = _ExtendedDType("uint2", _DType.UInt8)
+uint1 = _ExtendedDType("uint1", _DType.UInt8)
 double = float64
 single = float32
 csingle = complex64
@@ -574,6 +601,7 @@ __all__ = [
     "array_repr",
     "array_str",
     "astype",
+    "bcomplex32",
     "bfloat16",
     "bool",
     "bool_",
@@ -581,6 +609,7 @@ __all__ = [
     "cdouble",
     "character",
     "complex128",
+    "complex32",
     "complex64",
     "complex_",
     "complexfloating",
@@ -591,19 +620,28 @@ __all__ = [
     "flexible",
     "float16",
     "float32",
+    "float4_e2m1fn",
     "float64",
+    "float6_e2m3fn",
+    "float6_e3m2fn",
+    "float8_e3m4",
+    "float8_e4m3",
     "float8_e4m3b11fnuz",
     "float8_e4m3fn",
     "float8_e4m3fnuz",
     "float8_e5m2",
     "float8_e5m2fnuz",
+    "float8_e5m3fnu",
+    "float8_e8m0fnu",
     "float_",
     "floating",
     "generic",
     "get_printoptions",
     "iinfo",
     "inexact",
+    "int1",
     "int16",
+    "int2",
     "int32",
     "int4",
     "int64",
@@ -629,7 +667,9 @@ __all__ = [
     "signedinteger",
     "single",
     "uint",
+    "uint1",
     "uint16",
+    "uint2",
     "uint32",
     "uint4",
     "uint64",

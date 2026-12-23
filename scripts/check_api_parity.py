@@ -1,4 +1,4 @@
-"""API parity checker against ml-ecosystem-snapshots (v0.0.11 ``jax_v0.12.1.json``)."""
+"""API parity checker against ml-ecosystem-snapshots (v0.0.11 ``jax_v0.12.2.json``)."""
 
 from __future__ import annotations
 

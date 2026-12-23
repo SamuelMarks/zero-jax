@@ -72,7 +72,7 @@ graph TD
 ```
 
 ### 1. `ml-switcheroo-types`, `ml-switcheroo-ir` & `ml-ecosystem-snapshots` (Tiers 0 & 1)
-The universal, canonical dialect and anti-hallucination grounding contract. `ml-switcheroo-types` (`v0.0.2`) provides the Tier-0 pure algebraic prelude (`DType`, `Device`, `TreeDef`, `PartitionSpec`, `LogicalMesh`, refined identifiers, and typeclass witnesses). `ml-switcheroo-ir` (`v0.0.12`) defines Pydantic v2 `LogicalNode`, `LogicalGraph`, `GhostRef`, and `SnapshotEnvelope` models enforcing ONNX and StableHLO spec compliance without requiring heavy external binaries. `ml-ecosystem-snapshots` (`v0.0.11`) provides canonical API signature snapshots (`jax_v0.12.1.json`) used to verify 100% structural and semantic API parity.
+The universal, canonical dialect and anti-hallucination grounding contract. `ml-switcheroo-types` (`v0.0.2`) provides the Tier-0 pure algebraic prelude (`DType`, `Device`, `TreeDef`, `PartitionSpec`, `LogicalMesh`, refined identifiers, and typeclass witnesses). `ml-switcheroo-ir` (`v0.0.12`) defines Pydantic v2 `LogicalNode`, `LogicalGraph`, `GhostRef`, and `SnapshotEnvelope` models enforcing ONNX and StableHLO spec compliance without requiring heavy external binaries. `ml-ecosystem-snapshots` (`v0.0.11`) provides canonical API signature snapshots (`jax_v0.12.2.json`) used to verify 100% structural and semantic API parity.
 
 ### 2. `ml-switcheroo-compiler` (Tier 2)
 The computational heart. Implements:

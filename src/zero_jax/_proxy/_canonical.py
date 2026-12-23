@@ -794,13 +794,15 @@ def _resolve_cast_dtype(dtype: DTypeSpec | ArrayLikeSpec) -> DType:
         return DType.Complex64
     raw_name = dtype.name if isinstance(dtype, NamedProtocol) else (dtype.__name__ if isinstance(dtype, type) else str(dtype))
     cleaned = raw_name.strip().lower().removeprefix("dtype.")
-    if "bfloat" in cleaned:
+    if cleaned in ("bcomplex32", "complex32"):
+        return DType.Complex64
+    if "bfloat" in cleaned or cleaned == "float8_e8m0fnu":
         return DType.Float32
-    if "float8" in cleaned:
+    if cleaned.startswith(("float4", "float6", "float8")):
         return DType.Float16
-    if cleaned == "int4":
+    if cleaned in ("int1", "int2", "int4"):
         return DType.Int8
-    if cleaned == "uint4":
+    if cleaned in ("uint1", "uint2", "uint4"):
         return DType.UInt8
     if cleaned == "uint16":
         return DType.Int16

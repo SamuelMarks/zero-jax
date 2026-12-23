@@ -441,8 +441,128 @@ def test_jax_v0121_snapshot_parity_coverage() -> None:
     assert float(padded_arr.sum().item().real) == 6.0
 
 
+def test_jax_v0122_lax_pallas_and_dtype_endpoints() -> None:
+    """Test all 27 new JAX v0.12.2 endpoints across ``lax``, ``numpy``, and ``experimental.pallas``."""
+    assert lax.AccuracyMode.HIGHEST.value == 1 and lax.AccuracyMode.DEFAULT.value == 2
+    assert lax.AccuracyMode(1) is lax.AccuracyMode.HIGHEST
+    assert lax.FftType.FFT.value == 0 and lax.FftType.IFFT.value == 1 and lax.FftType.RFFT.value == 2 and lax.FftType.IRFFT.value == 3
+    assert lax.FftType(2) is lax.FftType.RFFT
+    assert lax.DotAlgorithmPreset.F16_F16_F32.value == "F16_F16_F32"
+    algo = lax.DotAlgorithm(jnp.float16, jnp.float16, jnp.float32)
+    assert algo.lhs_component_count == 1 and algo.allow_imprecise_accumulation is False
+    tol = lax.Tolerance(atol=1e-4, rtol=1e-3, ulps=2)
+    assert tol.atol == 1e-4 and tol.ulps == 2
+    tpu_params = lax.TpuPipelineParams(pipelined=True, buffering_level=3, scoped_vmem_limit_kib=64)
+    assert tpu_params.buffering_level == 3 and tpu_params.scoped_vmem_limit_kib == 64
+    rddn = lax.RaggedDotDimensionNumbers(
+        dot_dimension_numbers=lax.DotDimensionNumbers((1,), (0,), (), ()),
+        lhs_ragged_dimensions=(0,),
+        rhs_group_dimensions=(0,),
+    )
+    assert rddn.lhs_ragged_dimensions == (0,)
+
+    ref_a = pl.MemoryRef("a", "smem")
+    ref_b = pl.MemoryRef("b", "smem")
+    ru = pl.RefUnion(ref_a, ref_b, memory_space="smem")
+    assert ru.refs == (ref_a, ref_b) and ru.memory_space == "smem"
+
+    # block_slice, block_update, and nd_loop (direct call + decorator, stateless + carry, 1D + 2D grid)
+    base_mat = jnp.arange(16, dtype=jnp.float32).reshape((4, 4))
+    tile_01 = lax.block_slice(base_mat, (2, 2), (0, 1), revisits_tile=False)
+    assert tile_01.tolist() == [[2.0, 3.0], [6.0, 7.0]]
+    updated_mat = lax.block_update(jnp.zeros((4, 4)), tile_01, (1, 0), disjoint=True)
+    assert lax.block_slice(updated_mat, (2, 2), (1, 0)).tolist() == [[2.0, 3.0], [6.0, 7.0]]
+
+    def _tile_double(i: int, j: int, carry: jax.Array) -> jax.Array:
+        """Double the ``(i, j)`` 2x2 tile of ``base_mat`` into ``carry``.
+
+        Args:
+            i: Row tile coordinate.
+            j: Column tile coordinate.
+            carry: Accumulator output matrix.
+
+        Returns:
+            jax.Array: Updated accumulator matrix.
+        """
+        tile = lax.block_slice(base_mat, (2, 2), (i, j))
+        return lax.block_update(carry, tile * 2.0, (i, j))
+
+    doubled = lax.nd_loop((2, 2), _tile_double, jnp.zeros((4, 4)), compiler_params=tpu_params)
+    assert isinstance(doubled, jax.Array) and doubled.tolist() == (base_mat * 2.0).tolist()
+
+    visited_1d: list[int] = []
+
+    @lax.nd_loop(3)
+    def _visit_1d(idx: int) -> None:
+        """Record 1-D grid coordinate ``idx``.
+
+        Args:
+            idx: 1-D loop index.
+        """
+        visited_1d.append(idx)
+
+    assert visited_1d == [0, 1, 2]
+
+    # dot_general_ext: contiguous block scaling, zero_point, padded block_sizes, strided blocks, and 1:4 sparsity
+    lhs_q = jnp.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]], dtype=jnp.float8_e4m3fn)
+    rhs_q = jnp.ones((8, 1), dtype=jnp.float8_e4m3fn)
+    lhs_bs = lax.BlockScaling(
+        scale_factor=jnp.array([[2.0, 3.0]], dtype=jnp.float8_e8m0fnu),
+        zero_point=jnp.array([[1.0, 5.0]], dtype=jnp.float32),
+    )
+    rhs_bs = lax.BlockScaling(
+        scale_factor=jnp.array([[0.5], [2.0], [99.0]], dtype=jnp.float32),
+        block_sizes=(4,),
+    )
+    res_bs = lax.dot_general_ext(
+        lhs_q,
+        rhs_q,
+        (((1,), (0,)), ((), ())),
+        precision=algo,
+        preferred_element_type=jnp.float32,
+        lhs_block_scaling=lhs_bs,
+        rhs_block_scaling=rhs_bs,
+    )
+    # block 0: ((1-1)+(2-1)+(3-1)+(4-1)) * 2.0 * 0.5 = 6.0; block 1: ((5-5)+(6-5)+(7-5)+(8-5)) * 3.0 * 2.0 = 36.0
+    assert res_bs.shape == (1, 1) and res_bs.dtype == jnp.float32
+    assert float(res_bs.item().real) == pytest.approx(42.0)
+
+    # Strided BlockScaling matching JAX docstring example (K=8, bk=4, step=2, stride=4)
+    lhs_strided = jnp.array([[1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0]], dtype=jnp.float32)
+    rhs_strided = jnp.ones((8, 1), dtype=jnp.float32)
+    strided_bs = lax.BlockScaling(
+        scale_factor=jnp.array([[10.0, 1.0]], dtype=jnp.float32),
+        block_stride=(4,),
+        block_steps=(2,),
+    )
+    res_strided = lax.dot_general_ext(
+        lhs_strided,
+        rhs_strided,
+        lax.DotDimensionNumbers((1,), (0,), (), ()),
+        lhs_block_scaling=strided_bs,
+    )
+    # block 0 (indices 0,1,4,5) has four 1s * 10 = 40; block 1 (indices 2,3,6,7) has four 2s * 1 = 8 -> 48
+    assert float(res_strided.item().real) == pytest.approx(48.0)
+
+    # StructuredSparsity (1:4 with stride=2 on lhs, 1:2 contiguous on rhs) matching JAX docstring example
+    lhs_sparse = jnp.array([[7.0, 9.0]], dtype=jnp.float32)
+    lhs_sp = lax.StructuredSparsity(indices=jnp.array([[0, 2]], dtype=jnp.int32), n=1, m=4, stride=2, dimension=1)
+    rhs_sparse = jnp.array([[10.0], [1.0], [100.0], [1.0]], dtype=jnp.float32)
+    rhs_sp = lax.StructuredSparsity(indices=jnp.array([[0], [0], [1], [0]], dtype=jnp.int32), n=1, m=2, stride=1, dimension=0)
+    # lhs densifies to [7, 0, 0, 0, 0, 9, 0, 0]; rhs densifies to [10, 0, 1, 0, 0, 100, 1, 0] -> 7*10 + 9*100 = 970
+    res_sparse = lax.dot_general_ext(
+        lhs_sparse,
+        rhs_sparse,
+        (((1,), (0,)), ((), ())),
+        precision=lax.DotAlgorithmPreset.F32_F32_F32,
+        lhs_sparsity=lhs_sp,
+        rhs_sparsity=rhs_sp,
+    )
+    assert float(res_sparse.item().real) == pytest.approx(970.0)
+
+
 def test_authoritative_ml_ecosystem_snapshots_jax_v0121_conformance() -> None:
-    """Verify 100% conformance against all 815 APIs in ``ml_ecosystem_snapshots`` ``v0.0.11`` ``jax_v0.12.1.json``."""
+    """Verify 100% conformance against all 822 APIs in ``ml_ecosystem_snapshots`` ``v0.0.11`` ``jax_v0.12.2.json``."""
     from ml_ecosystem_snapshots import Valid, prove_envelope_valid, upgrade_to_hydrated
     from ml_ecosystem_snapshots.cli.resolver import resolve_snapshot_path
     from ml_ecosystem_snapshots.serialization import load_json_data
@@ -450,7 +570,7 @@ def test_authoritative_ml_ecosystem_snapshots_jax_v0121_conformance() -> None:
 
     from scripts.run_checks import _resolve_zero_jax_endpoint, resolve_jax_snapshot_path, verify_ecosystem_snapshot
 
-    res_explicit = resolve_snapshot_path("jax_v0.12.1.json")
+    res_explicit = resolve_snapshot_path("jax_v0.12.2.json")
     res_short = resolve_snapshot_path("jax")
     assert isinstance(res_explicit, Ok) and isinstance(res_short, Ok)
     assert res_explicit.value == res_short.value
@@ -463,20 +583,47 @@ def test_authoritative_ml_ecosystem_snapshots_jax_v0121_conformance() -> None:
     hyd_val = upgrade_to_hydrated(env_val.value)
     assert isinstance(hyd_val, Valid)
 
-    assert jax.__version__ == "0.12.1"
+    assert jax.__version__ == "0.12.2"
     assert str(hyd_val.value.version) == jax.__version__
 
     api_paths = [ref.api_path for _cat, items in (hyd_val.value.hydrated_categories or ()) for ref in items]
-    assert len(api_paths) == 815
+    assert len(api_paths) == 822
 
     required_lax_types = (
+        "jax.lax.AccuracyMode",
+        "jax.lax.BlockScaling",
         "jax.lax.ConvDimensionNumbers",
+        "jax.lax.DotAlgorithm",
+        "jax.lax.DotAlgorithmPreset",
         "jax.lax.DotDimensionNumbers",
+        "jax.lax.FftType",
         "jax.lax.GatherDimensionNumbers",
+        "jax.lax.RaggedDotDimensionNumbers",
         "jax.lax.ScatterDimensionNumbers",
+        "jax.lax.StructuredSparsity",
+        "jax.lax.Tolerance",
+        "jax.lax.TpuPipelineParams",
         "jax.lax.GatherScatterMode",
         "jax.lax.Precision",
         "jax.lax.RoundingMethod",
+        "jax.lax.block_slice",
+        "jax.lax.block_update",
+        "jax.lax.dot_general_ext",
+        "jax.lax.nd_loop",
+        "jax.experimental.pallas.RefUnion",
+        "jax.numpy.bcomplex32",
+        "jax.numpy.complex32",
+        "jax.numpy.float4_e2m1fn",
+        "jax.numpy.float6_e2m3fn",
+        "jax.numpy.float6_e3m2fn",
+        "jax.numpy.float8_e3m4",
+        "jax.numpy.float8_e4m3",
+        "jax.numpy.float8_e5m3fnu",
+        "jax.numpy.float8_e8m0fnu",
+        "jax.numpy.int1",
+        "jax.numpy.int2",
+        "jax.numpy.uint1",
+        "jax.numpy.uint2",
     )
     for lax_sym in required_lax_types:
         assert lax_sym in api_paths

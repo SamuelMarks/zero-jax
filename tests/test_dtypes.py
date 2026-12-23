@@ -19,12 +19,25 @@ def test_extended_scalar_types() -> None:
     bf = mod.bfloat16(1.5)
     assert bf.value == 1.5
     assert bf.name == "bfloat16"
+    assert mod.bcomplex32(1.0 + 2.0j).dtype == "bcomplex32"
+    assert mod.complex32(1.0 + 2.0j).dtype == "complex32"
+    assert mod.float4_e2m1fn(1.0).dtype == "float4_e2m1fn"
+    assert mod.float6_e2m3fn(1.0).dtype == "float6_e2m3fn"
+    assert mod.float6_e3m2fn(1.0).dtype == "float6_e3m2fn"
+    assert mod.float8_e3m4(1.0).dtype == "float8_e3m4"
+    assert mod.float8_e4m3(1.0).dtype == "float8_e4m3"
     assert mod.float8_e4m3b11fnuz(1.0).dtype == "float8_e4m3b11fnuz"
     assert mod.float8_e4m3fn(1.0).dtype == "float8_e4m3fn"
     assert mod.float8_e4m3fnuz(1.0).dtype == "float8_e4m3fnuz"
     assert mod.float8_e5m2(1.0).dtype == "float8_e5m2"
     assert mod.float8_e5m2fnuz(1.0).dtype == "float8_e5m2fnuz"
+    assert mod.float8_e5m3fnu(1.0).dtype == "float8_e5m3fnu"
+    assert mod.float8_e8m0fnu(2.0).dtype == "float8_e8m0fnu"
+    assert mod.int1(0).dtype == "int1"
+    assert mod.int2(1).dtype == "int2"
     assert mod.int4(2).dtype == "int4"
+    assert mod.uint1(1).dtype == "uint1"
+    assert mod.uint2(2).dtype == "uint2"
     assert mod.uint4(2).dtype == "uint4"
     assert mod.extended(0).dtype == "extended"
     assert mod.prng_key(0).dtype == "prng_key"
@@ -119,6 +132,36 @@ def test_tier0_dtype_identity_and_witness_roundtrips() -> None:
     assert isinstance(decoded, mst.Ok) and mod.DTYPE_EQ.eq(decoded.value, mst.DType.float32)
     assert mod.DTYPE_HASH.hash_value(mst.DType.int32) == mod.DTYPE_HASH.hash_value(mst.DType.Int32)
     assert np_dtypes.float8_e4m3fn.canonical_dtype is mst.DType.float8_e4m3fn
+    assert np_dtypes.int2.canonical_dtype is mst.DType.int2
+    assert np_dtypes.uint2.canonical_dtype is mst.DType.uint2
+    assert np_dtypes.float4_e2m1fn.canonical_dtype is mst.DType.Float16
+    assert mod.finfo(jnp.float4_e2m1fn).bits == 4
+    assert mod.finfo(jnp.float6_e2m3fn).bits == 6
+    assert mod.finfo(jnp.float6_e3m2fn).bits == 6
+    assert mod.finfo(jnp.float8_e3m4).bits == 8
+    assert mod.finfo(jnp.float8_e4m3).bits == 8
+    assert mod.finfo(jnp.float8_e5m3fnu).bits == 8
+    assert mod.finfo(jnp.float8_e8m0fnu).bits == 8
+    assert mod.iinfo(jnp.int1).bits == 1
+    assert mod.iinfo(jnp.uint1).bits == 1
+    assert mod.iinfo(jnp.int2).bits == 2
+    assert mod.iinfo(jnp.uint2).bits == 2
+    assert mod.issubdtype(jnp.bcomplex32, "complexfloating") is True
+    assert mod.issubdtype(jnp.complex32, "complexfloating") is True
+    assert mod.issubdtype(jnp.float4_e2m1fn, "floating") is True
+    assert mod.issubdtype(jnp.int1, "signedinteger") is True
+    assert mod.issubdtype(jnp.uint1, "unsignedinteger") is True
+    assert float(jnp.float4_e2m1fn(1.5).item().real) == 1.5
+    assert float(jnp.float8_e8m0fnu(4.0).item().real) == 4.0
+    assert int(jnp.int2(-1).item().real) == -1
+    assert int(jnp.uint1(1).item().real) == 1
+    assert jnp.bcomplex32(1.0 + 2.0j).tolist() == (1.0 + 2.0j)
+    assert jnp.complex32(3.0 - 1.0j).tolist() == (3.0 - 1.0j)
+    assert jnp.ones((2,), dtype=jnp.bcomplex32).shape == (2,)
+    assert jnp.ones((2,), dtype=jnp.float8_e8m0fnu).shape == (2,)
+    assert jnp.ones((2,), dtype=jnp.float6_e2m3fn).shape == (2,)
+    assert jnp.ones((2,), dtype=jnp.int1).shape == (2,)
+    assert jnp.ones((2,), dtype=jnp.uint2).shape == (2,)
     assert mod._resolve_dtype_name("bf16") == "bfloat16"
     assert mod._resolve_dtype_name("float8_e4m3fnuz") == "float8_e4m3fnuz"
     assert mod._resolve_dtype_name("unknown_custom_dtype") == "unknown_custom_dtype"

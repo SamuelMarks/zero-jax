@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import typing
 from collections.abc import Callable, Sequence
 from typing import ParamSpec, TypeVar
@@ -18,13 +19,21 @@ _MapYT = TypeVar("_MapYT", bound=PyTree)
 from zero_jax.lax._slicing import _flat_ints, padtype_to_pads
 from zero_jax.lax.control_flow import cond, scan
 from zero_jax.lax.primitives import (
+    _parse_dot_general_dims,
     conv_general_dilated,
     cumsum,
     dot_general,
     reduce,
     reduce_window,
 )
-from zero_jax.lax.types import ConvDimensionNumbers
+from zero_jax.lax.types import (
+    BlockScaling,
+    ConvDimensionNumbers,
+    DotAlgorithm,
+    DotDimensionNumbers,
+    StructuredSparsity,
+    TpuPipelineParams,
+)
 from zero_jax.numpy import (
     all as jnp_all,
 )
@@ -32,12 +41,17 @@ from zero_jax.numpy import (
     any as jnp_any,
 )
 from zero_jax.numpy import (
+    arange,
+    array,
     asarray,
     astype,
     bitwise_xor,
     convolve,
     einsum,
+    expand_dims,
     matmul,
+    moveaxis,
+    take,
     where,
 )
 from zero_jax.numpy import (
@@ -1023,6 +1037,237 @@ def while_loop(
     return _wrap(raw_wl) if isinstance(raw_wl, Tensor) else (raw_wl if isinstance(raw_wl, ndarray) else _wrap(ensure_tensor(_to_tensor(raw_wl))))
 
 
+def _normalize_dot_dims(
+    dimension_numbers: DotDimensionNumbers | PyTree,
+) -> tuple[tuple[list[int], list[int]], tuple[list[int], list[int]]]:
+    """Normalize a :class:`DotDimensionNumbers` object or nested tuple into integer axis lists.
+
+    Args:
+        dimension_numbers: :class:`DotDimensionNumbers` instance or ``((lhs_c, rhs_c), (lhs_b, rhs_b))`` tuple.
+
+    Returns:
+        tuple[tuple[list[int], list[int]], tuple[list[int], list[int]]]: Contracting and batch axis pairs.
+    """
+    if isinstance(dimension_numbers, DotDimensionNumbers):
+        return (
+            (_flat_ints(dimension_numbers.lhs_contracting), _flat_ints(dimension_numbers.rhs_contracting)),
+            (_flat_ints(dimension_numbers.lhs_batch), _flat_ints(dimension_numbers.rhs_batch)),
+        )
+    ((lc, rc), (lb, rb)) = _parse_dot_general_dims(dimension_numbers)
+    return (([int(d) for d in lc], [int(d) for d in rc]), ([int(d) for d in lb], [int(d) for d in rb]))
+
+
+def _dequantize_block_scaled_operand(
+    operand: ndarray,
+    scaling: BlockScaling,
+    contracting_dims: Sequence[int],
+) -> ndarray:
+    """Dequantize ``operand`` using per-block scales and optional zero points from ``scaling``.
+
+    Args:
+        operand: Quantized input operand array.
+        scaling: :class:`BlockScaling` configuration for ``operand``.
+        contracting_dims: Contracting dimension indices of ``operand``.
+
+    Returns:
+        ndarray: Floating-point dequantized array matching ``operand.shape``.
+    """
+    op = astype(operand, "float32")
+    scale = astype(asarray(scaling.scale_factor), "float32")
+    zp: ndarray | None = astype(asarray(scaling.zero_point), "float32") if scaling.zero_point is not None else None
+    for c_idx, raw_dim in enumerate(contracting_dims):
+        dim = raw_dim % op.ndim
+        op_len = int(str(op.shape[dim]))
+        scale_len = int(str(scale.shape[dim]))
+        bk = int(scaling.block_sizes[c_idx]) if scaling.block_sizes is not None else max(1, op_len // max(1, scale_len))
+        if scaling.block_steps is not None and scaling.block_stride is not None:
+            step = int(scaling.block_steps[c_idx])
+            stride = int(scaling.block_stride[c_idx])
+            superblock = (bk // step) * stride
+            blocks_per_sb = stride // step
+            block_indices = array(
+                [(k // superblock) * blocks_per_sb + ((k % superblock) % stride) // step for k in range(op_len)],
+                dtype="int32",
+            )
+        else:
+            block_indices = array([k // bk for k in range(op_len)], dtype="int32")
+        scale = take(scale, block_indices, axis=dim)
+        if zp is not None:
+            zp = take(zp, block_indices, axis=dim)
+    centered = op - zp if zp is not None else op
+    return centered * scale
+
+
+def _densify_structured_sparse_operand(
+    operand: ndarray,
+    sparsity: StructuredSparsity,
+) -> ndarray:
+    """Expand a compressed ``n:m`` structured-sparse ``operand`` into its dense representation.
+
+    Args:
+        operand: Compressed operand storing ``n`` kept values per ``m``-element group.
+        sparsity: :class:`StructuredSparsity` descriptor holding slot indices and group geometry.
+
+    Returns:
+        ndarray: Densified floating-point array with expanded ``sparsity.dimension``.
+    """
+    dim = int(sparsity.dimension) % operand.ndim
+    op_last = moveaxis(astype(operand, "float32"), dim, -1)
+    idx_last = moveaxis(astype(asarray(sparsity.indices), "int32"), dim, -1)
+    g_len = int(str(op_last.shape[-1]))
+    m_val = int(sparsity.m)
+    n_val = max(1, int(sparsity.n))
+    st = max(1, int(sparsity.stride))
+    dense_len = (g_len * m_val) // n_val
+    regions = array([(g // st) * (m_val * st) for g in range(g_len)], dtype="int32")
+    lanes = array([g % st for g in range(g_len)], dtype="int32")
+    dense_coords = regions + idx_last * st + lanes
+    coord_grid = arange(dense_len, dtype="int32")
+    mask = astype(expand_dims(dense_coords, axis=-1) == coord_grid, "float32")
+    dense_last = jnp_sum(expand_dims(op_last, axis=-1) * mask, axis=-2)
+    return moveaxis(dense_last, -1, dim)
+
+
+def dot_general_ext(
+    lhs: ArrayLikeSpec,
+    rhs: ArrayLikeSpec,
+    dimension_numbers: DotDimensionNumbers | PyTree,
+    precision: PrecisionType | DotAlgorithm = None,
+    preferred_element_type: DTypeSpec = None,
+    *,
+    out_sharding: PyTree = None,
+    lhs_block_scaling: BlockScaling | None = None,
+    rhs_block_scaling: BlockScaling | None = None,
+    lhs_sparsity: StructuredSparsity | None = None,
+    rhs_sparsity: StructuredSparsity | None = None,
+) -> ndarray:
+    """Compute generalized dot product with block-scaled dequantization and structured ``n:m`` sparsity.
+
+    Args:
+        lhs: Left-hand side array (stored compressed when ``lhs_sparsity`` is supplied).
+        rhs: Right-hand side array (stored compressed when ``rhs_sparsity`` is supplied).
+        dimension_numbers: Contracting and batch dimension specification.
+        precision: Optional dot precision level, preset, or :class:`DotAlgorithm`.
+        preferred_element_type: Optional accumulation and output dtype specification.
+        out_sharding: Optional output sharding specification.
+        lhs_block_scaling: Optional :class:`BlockScaling` descriptor for ``lhs``.
+        rhs_block_scaling: Optional :class:`BlockScaling` descriptor for ``rhs``.
+        lhs_sparsity: Optional :class:`StructuredSparsity` descriptor for ``lhs``.
+        rhs_sparsity: Optional :class:`StructuredSparsity` descriptor for ``rhs``.
+
+    Returns:
+        ndarray: Contracted output array matching dense ``dot_general`` shape and requested dtype.
+    """
+    _ = out_sharding
+    ((lhs_c, rhs_c), (lhs_b, rhs_b)) = _normalize_dot_dims(dimension_numbers)
+    l_arr = asarray(lhs)
+    r_arr = asarray(rhs)
+    if lhs_block_scaling is not None:
+        l_arr = _dequantize_block_scaled_operand(l_arr, lhs_block_scaling, lhs_c)
+    if rhs_block_scaling is not None:
+        r_arr = _dequantize_block_scaled_operand(r_arr, rhs_block_scaling, rhs_c)
+    if lhs_sparsity is not None:
+        l_arr = _densify_structured_sparse_operand(l_arr, lhs_sparsity)
+    if rhs_sparsity is not None:
+        r_arr = _densify_structured_sparse_operand(r_arr, rhs_sparsity)
+    eff_prec: PrecisionType = None if isinstance(precision, DotAlgorithm) else precision
+    out = dot_general(
+        l_arr,
+        r_arr,
+        dimension_numbers=((lhs_c, rhs_c), (lhs_b, rhs_b)),
+        precision=eff_prec,
+        preferred_element_type=preferred_element_type,
+    )
+    if preferred_element_type is not None:
+        return astype(out, preferred_element_type)
+    return out
+
+
+@typing.overload
+def nd_loop(
+    grid: int | Sequence[int],
+    body_fun: None = None,
+    init: PyTree = None,
+    *,
+    compiler_params: TpuPipelineParams | None = None,
+) -> Callable[[Callable[P, R]], PyTree]:
+    """Overload for :func:`nd_loop` when invoked as a decorator (``body_fun`` omitted).
+
+    Args:
+        grid: Static 0-based grid dimension or sequence of grid dimensions.
+        body_fun: ``None`` when used in decorator form.
+        init: Optional initial loop carry PyTree.
+        compiler_params: Optional :class:`TpuPipelineParams` pipelining configuration.
+
+    Returns:
+        Callable[[Callable[P, R]], PyTree]: Decorator executing the decorated loop body over ``grid``.
+    """
+
+
+@typing.overload
+def nd_loop(
+    grid: int | Sequence[int],
+    body_fun: Callable[P, R] | PyTree,
+    init: PyTree = None,
+    *,
+    compiler_params: TpuPipelineParams | None = None,
+) -> PyTree:
+    """Overload for :func:`nd_loop` when ``body_fun`` is passed directly.
+
+    Args:
+        grid: Static 0-based grid dimension or sequence of grid dimensions.
+        body_fun: Loop body callable accepting ``(*coords)`` or ``(*coords, carry)``.
+        init: Optional initial loop carry PyTree.
+        compiler_params: Optional :class:`TpuPipelineParams` pipelining configuration.
+
+    Returns:
+        PyTree: Final loop carry value, or ``None`` when ``init`` is ``None``.
+    """
+
+
+def nd_loop(
+    grid: int | Sequence[int],
+    body_fun: Callable[P, R] | PyTree = None,
+    init: PyTree = None,
+    *,
+    compiler_params: TpuPipelineParams | None = None,
+) -> Callable[[Callable[P, R]], PyTree] | PyTree:
+    """Run ``body_fun`` over a static 0-based ``grid`` in row-major order.
+
+    Args:
+        grid: Static 0-based grid dimension or sequence of grid dimensions.
+        body_fun: Optional loop body callable; when ``None``, returns a decorator.
+        init: Optional initial loop carry PyTree threaded as ``body_fun(*coords, carry)``.
+        compiler_params: Optional :class:`TpuPipelineParams` pipelining configuration.
+
+    Returns:
+        Callable[[Callable[P, R]], PyTree] | PyTree: Decorator when ``body_fun`` is ``None``, else final carry.
+    """
+    _ = compiler_params
+    dims: tuple[int, ...] = (int(grid),) if isinstance(grid, int) else tuple(int(d) for d in grid)
+
+    def _run_body(fn: Callable[P, R] | PyTree) -> PyTree:
+        """Execute ``fn`` across all row-major coordinates of ``dims``.
+
+        Args:
+            fn: Loop body callable.
+
+        Returns:
+            PyTree: Final carry value, or ``None`` when ``init`` is ``None``.
+        """
+        carry: PyTree = init
+        for coords in itertools.product(*(range(d) for d in dims)):
+            if init is None:
+                call_pytree_target(fn, coords)
+            else:
+                carry = call_pytree_target(fn, (*coords, carry))
+        return carry
+
+    if body_fun is None:
+        return _run_body
+    return _run_body(body_fun)
+
+
 def xeinsum(subscripts: str, *operands: ArrayLikeSpec) -> ndarray:
     """Evaluate Einstein summation ``subscripts`` on ``operands``.
 
@@ -1060,8 +1305,10 @@ __all__ = [
     "cumsum",
     "custom_linear_solve",
     "custom_root",
+    "dot_general_ext",
     "fori_loop",
     "map",
+    "nd_loop",
     "ragged_dot",
     "ragged_dot_general",
     "reduce",
